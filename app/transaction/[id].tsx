@@ -15,6 +15,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useTheme } from '@shopify/restyle';
+
 import { fetchTxDetails } from '@/src/api/tx-details';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
@@ -23,6 +25,8 @@ import { ACTIVE_NETWORK, getTransactionExplorerUrl } from '@/src/constants/confi
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { usePrices } from '@/src/hooks/use-prices';
 import { useTokenIcon } from '@/src/hooks/use-token-list';
+import { Theme } from '@/src/theme/theme';
+import { useAppTheme } from '@/src/theme/ThemeContext';
 import { shortenAddress } from '@/src/utils';
 import { copyToClipboard } from '@/src/utils/copy-to-clipboard';
 
@@ -36,7 +40,7 @@ const ICONS = {
 const STEPS = ['Initiated', 'Submitted', 'Confirmed'];
 const GREEN = '#8BB101';
 
-const Dot = () => <Box width={4} height={4} borderRadius={2} style={styles.dot} />;
+const Dot = () => <Box width={4} height={4} borderRadius={2} backgroundColor="dotInactive" />;
 
 const DetailRow = ({
   label,
@@ -88,6 +92,8 @@ const Value = ({ children }: { children: React.ReactNode }) => (
 const TransactionDetailScreen = () => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const theme = useTheme<Theme>();
+  const { isDark } = useAppTheme();
   const { hash, from, to, amount, createdAt, assetCode } = useLocalSearchParams<{
     id: string;
     hash: string;
@@ -134,182 +140,197 @@ const TransactionDetailScreen = () => {
   return (
     <Box flex={1}>
       <StatusBar style="light" />
-      <Pressable accessibilityLabel="Close" onPress={close} style={styles.backdrop} />
+      <Pressable
+        accessibilityLabel="Close"
+        onPress={close}
+        style={[styles.backdrop, { opacity: isDark ? 0.9 : 0.5 }]}
+      />
 
       <Animated.View
-        style={[styles.sheet, { marginTop: insets.top - 5, transform: [{ translateY }] }]}
+        style={[
+          styles.sheet,
+          {
+            backgroundColor: theme.colors.surfaceBase,
+            marginTop: insets.top - 5,
+            transform: [{ translateY }],
+          },
+        ]}
       >
-
-      <Box alignItems="center" style={styles.grabberWrap}>
-        <Box width={126} height={8} borderRadius={69} backgroundColor="inputOutline" />
-      </Box>
-
-      <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
-        <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
-          Transaction Details
-        </Text>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          hitSlop={8}
-          onPress={close}
-          style={styles.close}
-        >
-          <Image source={ICONS.close} contentFit="contain" style={styles.closeIcon} />
-        </TouchableOpacity>
-      </Box>
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
-      >
-        <Box alignItems="center" gap="m">
-          <Box width={64} height={64} borderRadius={32} overflow="hidden">
-            <TokenIcon iconUrl={iconUrl} size={64} />
-          </Box>
-          <Box alignItems="center">
-            <Box flexDirection="row" alignItems="flex-end">
-              <Text
-                fontFamily="SFproSemibold"
-                fontSize={56}
-                lineHeight={72}
-                letterSpacing={-1.4}
-                color="textPrimary"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={styles.amount}
-              >
-                {parseFloat(amount || '0').toLocaleString('en-US', { maximumFractionDigits: 7 })}
-              </Text>
-              <Text
-                fontFamily="SFproSemibold"
-                fontSize={16}
-                lineHeight={24}
-                color="textPrimary"
-                style={styles.code}
-              >
-                {code}
-              </Text>
-            </Box>
-            {fiat && (
-              <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textSubheading">
-                {fiat}
-              </Text>
-            )}
-          </Box>
+        <Box alignItems="center" style={styles.grabberWrap}>
+          <Box width={126} height={8} borderRadius={69} backgroundColor="inputOutline" />
         </Box>
 
-        {/* Only confirmed transactions reach history, so every step is complete; the
-            chain records one timestamp, shown under each. */}
-        <Box flexDirection="row" justifyContent="space-between" style={styles.timeline}>
-          {STEPS.slice(1).map((step, i) => (
-            <LinearGradient
-              key={step}
-              colors={[GREEN, 'rgba(139,177,1,0)']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[styles.connector, { left: `${(i * 100) / 3 + 100 / 6 + 6}%` }]}
+        <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
+          <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+            Transaction Details
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            hitSlop={8}
+            onPress={close}
+            style={[styles.close, { backgroundColor: theme.colors.controlBg }]}
+          >
+            <Image
+              source={ICONS.close}
+              contentFit="contain"
+              tintColor={theme.colors.iconPrimary}
+              style={styles.closeIcon}
             />
-          ))}
-          {STEPS.map((step) => (
-            <Box key={step} flex={1} alignItems="center" style={styles.step}>
-              <Box style={styles.tickRing}>
-                <Box style={styles.tickDot}>
-                  <Image source={ICONS.tick} contentFit="contain" style={styles.tickIcon} />
+          </TouchableOpacity>
+        </Box>
+
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
+        >
+          <Box alignItems="center" gap="m">
+            <Box width={64} height={64} borderRadius={32} overflow="hidden">
+              <TokenIcon iconUrl={iconUrl} size={64} />
+            </Box>
+            <Box alignItems="center">
+              <Box flexDirection="row" alignItems="flex-end">
+                <Text
+                  fontFamily="SFproSemibold"
+                  fontSize={56}
+                  lineHeight={72}
+                  letterSpacing={-1.4}
+                  color="textPrimary"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={styles.amount}
+                >
+                  {parseFloat(amount || '0').toLocaleString('en-US', { maximumFractionDigits: 7 })}
+                </Text>
+                <Text
+                  fontFamily="SFproSemibold"
+                  fontSize={16}
+                  lineHeight={24}
+                  color="textPrimary"
+                  style={styles.code}
+                >
+                  {code}
+                </Text>
+              </Box>
+              {fiat && (
+                <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textSubheading">
+                  {fiat}
+                </Text>
+              )}
+            </Box>
+          </Box>
+
+          {/* Only confirmed transactions reach history, so every step is complete; the
+            chain records one timestamp, shown under each. */}
+          <Box flexDirection="row" justifyContent="space-between" style={styles.timeline}>
+            {STEPS.slice(1).map((step, i) => (
+              <LinearGradient
+                key={step}
+                colors={[GREEN, 'rgba(139,177,1,0)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={[styles.connector, { left: `${(i * 100) / 3 + 100 / 6 + 6}%` }]}
+              />
+            ))}
+            {STEPS.map((step) => (
+              <Box key={step} flex={1} alignItems="center" style={styles.step}>
+                <Box style={styles.tickRing}>
+                  <Box style={styles.tickDot}>
+                    <Image source={ICONS.tick} contentFit="contain" style={styles.tickIcon} />
+                  </Box>
+                </Box>
+                <Box alignItems="center" style={styles.stepText}>
+                  <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textPrimary">
+                    {step}
+                  </Text>
+                  {stepStamp && (
+                    <Box flexDirection="row" alignItems="center" gap="xs">
+                      <Text fontSize={10} lineHeight={18} color="textSubheading">
+                        {stepStamp.day}
+                      </Text>
+                      <Dot />
+                      <Text fontSize={10} lineHeight={18} color="textSubheading">
+                        {stepStamp.time}
+                      </Text>
+                    </Box>
+                  )}
                 </Box>
               </Box>
-              <Box alignItems="center" style={styles.stepText}>
-                <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textPrimary">
-                  {step}
-                </Text>
-                {stepStamp && (
-                  <Box flexDirection="row" alignItems="center" gap="xs">
-                    <Text fontSize={10} lineHeight={18} color="textSubheading">
-                      {stepStamp.day}
-                    </Text>
-                    <Dot />
-                    <Text fontSize={10} lineHeight={18} color="textSubheading">
-                      {stepStamp.time}
-                    </Text>
-                  </Box>
-                )}
-              </Box>
-            </Box>
-          ))}
-        </Box>
+            ))}
+          </Box>
 
-        <Box
-          backgroundColor="inputBox"
-          borderColor="inputOutline"
-          borderWidth={1}
-          borderRadius={20}
-          style={styles.card}
-        >
-          <DetailRow
-            label="Transaction Hash"
-            icon={ICONS.open}
-            iconLabel="View on Stellar Expert"
-            onIconPress={() => hash && Linking.openURL(getTransactionExplorerUrl(hash))}
-          >
-            <Value>{hash ? shortenAddress(hash) : '—'}</Value>
-          </DetailRow>
-          <DetailRow label="Date">
-            {date ? (
-              <Box flexDirection="row" alignItems="center" gap="s">
-                <Value>{format(date, 'HH:mm')}</Value>
-                <Box width={6} height={6} borderRadius={3} style={styles.dot} />
-                <Value>{format(date, 'dd/MM/yy')}</Value>
-              </Box>
-            ) : (
-              <Value>—</Value>
-            )}
-          </DetailRow>
-          <DetailRow
-            label="From"
-            icon={from ? ICONS.copy : undefined}
-            iconLabel="Copy sender address"
-            onIconPress={() => copyToClipboard(from)}
-          >
-            <Value>{from ? shortenAddress(from) : '—'}</Value>
-          </DetailRow>
-          <DetailRow
-            label="To"
-            icon={to ? ICONS.copy : undefined}
-            iconLabel="Copy recipient address"
-            onIconPress={() => copyToClipboard(to)}
-          >
-            <Value>{to ? shortenAddress(to) : '—'}</Value>
-          </DetailRow>
-          <DetailRow label="Network Fee">
-            <Value>{feeXlm ? (feeFiat ? `${feeFiat} (${feeXlm})` : feeXlm) : '—'}</Value>
-          </DetailRow>
-          <DetailRow label="Block Number">
-            <Value>{txDetails?.ledger ?? '—'}</Value>
-          </DetailRow>
           <Box
-            flexDirection="row"
-            alignItems="center"
-            justifyContent="space-between"
-            style={styles.row}
+            backgroundColor="inputBox"
+            borderColor="inputOutline"
+            borderWidth={1}
+            borderRadius={20}
+            style={styles.card}
           >
-            <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textSubheading">
-              Network
-            </Text>
-            <Box flexDirection="row" alignItems="center" gap="s">
-              <Image source={ICONS.stellar} contentFit="contain" style={styles.networkLogo} />
-              <Text
-                fontSize={16}
-                lineHeight={24}
-                letterSpacing={0.32}
-                fontFamily="SFproMedium"
-                color="textPrimary"
-              >
-                Stellar {ACTIVE_NETWORK.network === 'TESTNET' ? 'Testnet' : 'Mainnet'}
+            <DetailRow
+              label="Transaction Hash"
+              icon={ICONS.open}
+              iconLabel="View on Stellar Expert"
+              onIconPress={() => hash && Linking.openURL(getTransactionExplorerUrl(hash))}
+            >
+              <Value>{hash ? shortenAddress(hash) : '—'}</Value>
+            </DetailRow>
+            <DetailRow label="Date">
+              {date ? (
+                <Box flexDirection="row" alignItems="center" gap="s">
+                  <Value>{format(date, 'HH:mm')}</Value>
+                  <Box width={6} height={6} borderRadius={3} backgroundColor="dotInactive" />
+                  <Value>{format(date, 'dd/MM/yy')}</Value>
+                </Box>
+              ) : (
+                <Value>—</Value>
+              )}
+            </DetailRow>
+            <DetailRow
+              label="From"
+              icon={from ? ICONS.copy : undefined}
+              iconLabel="Copy sender address"
+              onIconPress={() => copyToClipboard(from)}
+            >
+              <Value>{from ? shortenAddress(from) : '—'}</Value>
+            </DetailRow>
+            <DetailRow
+              label="To"
+              icon={to ? ICONS.copy : undefined}
+              iconLabel="Copy recipient address"
+              onIconPress={() => copyToClipboard(to)}
+            >
+              <Value>{to ? shortenAddress(to) : '—'}</Value>
+            </DetailRow>
+            <DetailRow label="Network Fee">
+              <Value>{feeXlm ? (feeFiat ? `${feeFiat} (${feeXlm})` : feeXlm) : '—'}</Value>
+            </DetailRow>
+            <DetailRow label="Block Number">
+              <Value>{txDetails?.ledger ?? '—'}</Value>
+            </DetailRow>
+            <Box
+              flexDirection="row"
+              alignItems="center"
+              justifyContent="space-between"
+              style={styles.row}
+            >
+              <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textSubheading">
+                Network
               </Text>
+              <Box flexDirection="row" alignItems="center" gap="s">
+                <Image source={ICONS.stellar} contentFit="contain" style={styles.networkLogo} />
+                <Text
+                  fontSize={16}
+                  lineHeight={24}
+                  letterSpacing={0.32}
+                  fontFamily="SFproMedium"
+                  color="textPrimary"
+                >
+                  Stellar {ACTIVE_NETWORK.network === 'TESTNET' ? 'Testnet' : 'Mainnet'}
+                </Text>
+              </Box>
             </Box>
           </Box>
-        </Box>
-      </ScrollView>
+        </ScrollView>
       </Animated.View>
     </Box>
   );
@@ -318,11 +339,10 @@ const TransactionDetailScreen = () => {
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(18,18,18,0.9)',
+    backgroundColor: '#121212',
   },
   sheet: {
     flex: 1,
-    backgroundColor: '#020202',
     borderTopLeftRadius: 40,
     borderTopRightRadius: 40,
     overflow: 'hidden',
@@ -341,7 +361,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1A1A1A',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -396,9 +415,6 @@ const styles = StyleSheet.create({
   },
   stepText: {
     gap: 2,
-  },
-  dot: {
-    backgroundColor: '#363636',
   },
   card: {
     marginTop: 44,

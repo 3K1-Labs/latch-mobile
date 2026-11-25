@@ -73,7 +73,7 @@ const FieldInput = (props: TextInputProps) => {
       placeholderTextColor={theme.colors.textPlaceholder}
       autoCorrect={false}
       {...props}
-      style={styles.input}
+      style={[styles.input, { color: theme.colors.textPrimary }]}
     />
   );
 };
@@ -90,7 +90,18 @@ const AddressBookForm = ({
     validateOnMount={!!initialAddress}
     onSubmit={onSubmit}
   >
-    {({ handleChange, handleBlur, handleSubmit, values, setFieldValue, errors, touched, isValid, dirty, isSubmitting }) => {
+    {({
+      handleChange,
+      handleBlur,
+      handleSubmit,
+      values,
+      setFieldValue,
+      errors,
+      touched,
+      isValid,
+      dirty,
+      isSubmitting,
+    }) => {
       const canSave = isValid && (dirty || !!initialAddress) && !isSubmitting;
       return (
         <Box flex={1} style={styles.body}>
@@ -173,7 +184,6 @@ const styles = StyleSheet.create({
     // Keeps the bundled SF Pro vertically centred in an iOS TextInput.
     lineHeight: 20,
     fontFamily: 'SFproRegular',
-    color: '#FFFFFF',
   },
   pasteIcon: {
     width: 16,
