@@ -6,7 +6,60 @@ const epochTimeInSeconds = Math.round(Date.now() / 1000);
 const versionCode = epochTimeInSeconds;
 const buildNumber = String(epochTimeInSeconds);
 const buildVersion = packageJson.version;
-const appName = env.APP_NAME;
+const CAMERA_USAGE = '$(PRODUCT_NAME) uses the camera to scan wallet addresses and WalletConnect QR codes.';
+
+// Three installs can sit side by side on one device, each with its own bundle
+// id, name, icon and URL scheme (so its own keychain and storage). EAS sets
+// APP_VARIANT per build profile (eas.json); a local run defaults to development
+// so it never replaces an installed production or staging build.
+const VARIANTS = {
+  production: {
+    name: 'Latch',
+    ios: 'co.getlatch.latchapp',
+    android: 'app.getlatch.app',
+    scheme: 'latch',
+    icon: './assets/images/icon.png',
+    adaptiveIcon: {
+      foregroundImage: './assets/images/android-icon-foreground.png',
+      backgroundImage: './assets/images/android-icon-background.png',
+    },
+  },
+  staging: {
+    name: 'Latch Staging',
+    ios: 'co.getlatch.latchapp.staging',
+    android: 'app.getlatch.app.staging',
+    scheme: 'latch-staging',
+    icon: './assets/images/iconStaging.png',
+    // Launchers crop to a circle or squircle, so the label band is redrawn
+    // inside the adaptive-icon safe zone (assets/images/android/).
+    adaptiveIcon: { foregroundImage: './assets/images/android/staging-foreground.png' },
+  },
+  development: {
+    name: 'Latch Dev',
+    ios: 'co.getlatch.latchapp.dev',
+    android: 'app.getlatch.app.dev',
+    scheme: 'latch-dev',
+    icon: './assets/images/dev.png',
+    adaptiveIcon: { foregroundImage: './assets/images/android/dev-foreground.png' },
+  },
+};
+const variantKey = env.APP_VARIANT ?? (env.isShippingBuild ? 'production' : 'development');
+const variant = VARIANTS[variantKey];
+
+// Firebase config files name one bundle id / package, and the Android build
+// fails outright on a mismatch. The plain GOOGLE_SERVICES_* files (and the
+// checked-out ones) belong to production; staging and development only get
+// Firebase (push) when their own GOOGLE_SERVICES_<PLATFORM>_<VARIANT> is set.
+const googleServicesFile = (platform, localPath) => {
+  if (variantKey !== 'production') {
+    return process.env[`GOOGLE_SERVICES_${platform}_${variantKey.toUpperCase()}`];
+  }
+  return (
+    process.env[`GOOGLE_SERVICES_${platform}`] ?? (existsSync(localPath) ? localPath : undefined)
+  );
+};
+const iosGoogleServices = googleServicesFile('IOS', './GoogleService-Info.plist');
+const androidGoogleServices = googleServicesFile('ANDROID', './google-services.json');
 const sentry = env.SENTRY_AUTH_TOKEN;
 // Must match PASSKEY_RP_ID in src/constants/config.ts — the associated domain
 // is how iOS proves this app is authorized to create/use passkeys scoped to
@@ -36,14 +89,15 @@ const associatedDomainMode = env.isShippingBuild ? '' : '?mode=developer';
 export default {
   expo: {
     owner: 'frankiepower',
-    name: appName === 'Latch' ? 'Latch' : 'Latch QA',
+    name: variant.name,
     slug: 'latch-mobile',
     version: buildVersion,
     orientation: 'portrait',
-    icon: appName === 'Latch' ? './assets/images/icon.png' : './assets/images/iconStaging.png',
+    icon: variant.icon,
+    // The first scheme is the variant's own (read back by src/constants/app-variant.ts).
     // 'wc' lets Latch be offered as a handler for raw WalletConnect URIs
-    // (e.g. a wc: link shared outside of a QR code) in addition to its own latch:// scheme.
-    scheme: ['latch', 'wc'],
+    // (e.g. a wc: link shared outside of a QR code).
+    scheme: [variant.scheme, 'wc'],
     // Must stay 'automatic' so the app can follow the phone's light/dark setting
     // (Settings → Appearance → System).
     userInterfaceStyle: 'automatic',
@@ -51,17 +105,15 @@ export default {
       backgroundColor: '#F3F3F3',
     },
     ios: {
-      supportsTablet: true,
-      bundleIdentifier: 'co.getlatch.latchapp',
+      supportsTablet: false,
+      bundleIdentifier: variant.ios,
       appleTeamId: 'P5QF5H77W5',
       associatedDomains: [`webcredentials:${passkeyRpId}${associatedDomainMode}`],
-      ...(process.env.GOOGLE_SERVICES_IOS || existsSync('./GoogleService-Info.plist')
-        ? { googleServicesFile: process.env.GOOGLE_SERVICES_IOS ?? './GoogleService-Info.plist' }
-        : {}),
+      ...(iosGoogleServices ? { googleServicesFile: iosGoogleServices } : {}),
       buildNumber,
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
-        NSFaceIDUsageDescription: 'Allow $(PRODUCT_NAME) to use FaceID for secure access.',
+        NSFaceIDUsageDescription: '$(PRODUCT_NAME) uses Face ID to unlock your wallet and approve transactions.',
         // Allow outbound HTTPS to Stellar RPC + Horizon endpoints.
         // ATS by default requires forward-secrecy ciphers; some Stellar infrastructure
         // doesn't advertise them, causing xhr.onerror at the TLS handshake stage.
@@ -80,24 +132,27 @@ export default {
     android: {
       versionCode,
       usescleartexttraffic: true, // Allow outbound HTTP to local dev servers; testnet RPCs should be HTTPS and won't be affected.
-      package: appName === 'Latch' ? 'app.getlatch.app' : 'qa.getlatch.app',
+      package: variant.android,
       adaptiveIcon: {
         backgroundColor: '#000000',
-        foregroundImage: './assets/images/android-icon-foreground.png',
-        backgroundImage: './assets/images/android-icon-background.png',
+        ...variant.adaptiveIcon,
         monochromeImage: './assets/images/android-icon-monochrome.png',
       },
       predictiveBackGestureEnabled: false,
-      ...(process.env.GOOGLE_SERVICES_ANDROID || existsSync('./google-services.json')
-        ? { googleServicesFile: process.env.GOOGLE_SERVICES_ANDROID ?? './google-services.json' }
-        : {}),
+      ...(androidGoogleServices ? { googleServicesFile: androidGoogleServices } : {}),
       permissions: [
         'android.permission.USE_BIOMETRIC',
         'android.permission.USE_FINGERPRINT',
         'android.permission.CAMERA',
         'android.permission.POST_NOTIFICATIONS',
+      ],
+      blockedPermissions: [
         'android.permission.READ_EXTERNAL_STORAGE',
         'android.permission.WRITE_EXTERNAL_STORAGE',
+        'android.permission.RECORD_AUDIO',
+        'android.permission.ACCESS_COARSE_LOCATION',
+        'android.permission.ACCESS_FINE_LOCATION',
+        'android.permission.SYSTEM_ALERT_WINDOW',
       ],
     },
     web: {
@@ -148,8 +203,18 @@ export default {
       [
         'expo-camera',
         {
-          cameraPermission: 'Allow $(PRODUCT_NAME) to access your camera',
+          cameraPermission: CAMERA_USAGE,
+          microphonePermission: false,
+          recordAudioAndroid: false,
           barcodeScannerEnabled: true,
+        },
+      ],
+      [
+        'expo-image-picker',
+        {
+          photosPermission: '$(PRODUCT_NAME) uses your photos to set a wallet profile picture.',
+          cameraPermission: CAMERA_USAGE,
+          microphonePermission: false,
         },
       ],
       // [
@@ -214,6 +279,7 @@ export default {
       reactCompiler: true,
     },
     extra: {
+      appVariant: variantKey,
       otaCritical: true,
       eas: {
         projectId: '8b122713-0d94-4940-a71c-58da86f923ad',

@@ -63,3 +63,5 @@ GoogleService-Info.plist
 
 .env.local
 .playwright-mcp
+# Google Play upload key for eas submit
+play-service-account.json

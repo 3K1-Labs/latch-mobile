@@ -128,7 +128,8 @@ const runtimeEnv = z.object({ ...requiredEnv, ...optionalEnv });
 
 // Build-time only (never inlined into the bundle).
 const buildtimeEnv = z.object({
-  APP_NAME: z.string().default('Latch'),
+  // production | staging | development; see VARIANTS in app.config.js.
+  APP_VARIANT: z.enum(['production', 'staging', 'development']).optional(),
   SENTRY_AUTH_TOKEN: z.string().optional(),
 });
 
