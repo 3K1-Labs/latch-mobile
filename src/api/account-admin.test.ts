@@ -1,6 +1,11 @@
 import { Address, StrKey, xdr } from '@stellar/stellar-sdk';
 
-import { fetchContextRuleSigners, fetchDefaultContextRule } from './account-admin';
+import {
+  fetchContextRuleSigners,
+  fetchDefaultContextRule,
+  fetchFactoryVerifiers,
+  fetchRuleThreshold,
+} from './account-admin';
 
 // account-admin.ts imports sorobanCall/txToBase64 from ./smart-account, which
 // transitively pulls in smart-account-deploy.ts -> @sentry/react-native (ESM
@@ -51,7 +56,7 @@ function contextRuleResult(opts: { id: number; signers: xdr.ScVal[]; signerIds: 
   return scalarResult(rule);
 }
 
-// fetchFactoryVerifiers issues its 4 get_verifier/get_threshold_policy calls
+// fetchFactoryVerifiers issues its 3 get_verifier/get_threshold_policy calls
 // via Promise.all, but each is a single non-overlapping await inside
 // simulateRead — so they still reach the mock in the order the array
 // literal lists them. A FIFO queue of responses is enough to stand in for
@@ -66,17 +71,57 @@ afterEach(() => {
 
 const ED25519_VERIFIER = contractAddress(1);
 const WEBAUTHN_VERIFIER = contractAddress(2);
-const SECP256K1_VERIFIER = contractAddress(3);
 const THRESHOLD_POLICY = contractAddress(4);
 
 function verifierResponses(): object[] {
   return [
     scalarResult(new Address(ED25519_VERIFIER).toScVal()),
     scalarResult(new Address(WEBAUTHN_VERIFIER).toScVal()),
-    scalarResult(new Address(SECP256K1_VERIFIER).toScVal()),
     scalarResult(new Address(THRESHOLD_POLICY).toScVal()),
   ];
 }
+
+describe('fetchFactoryVerifiers', () => {
+  it('queries only Ed25519, WebAuthn, and thresholdPolicy (3 calls, no Secp256k1)', async () => {
+    queueResponses(...verifierResponses());
+
+    const verifiers = await fetchFactoryVerifiers(RPC_CFG);
+
+    expect(mockSorobanCall).toHaveBeenCalledTimes(3);
+    expect(verifiers).toEqual({
+      ed25519: ED25519_VERIFIER,
+      webauthn: WEBAUTHN_VERIFIER,
+      thresholdPolicy: THRESHOLD_POLICY,
+    });
+    expect('secp256k1' in verifiers).toBe(false);
+  });
+
+  it('rejects when a factory simulation returns an error', async () => {
+    queueResponses(
+      scalarResult(new Address(ED25519_VERIFIER).toScVal()),
+      { error: 'HostError: Error(Value, MissingValue)' },
+      scalarResult(new Address(THRESHOLD_POLICY).toScVal()),
+    );
+
+    await expect(fetchFactoryVerifiers(RPC_CFG)).rejects.toThrow(
+      'get_verifier simulation failed',
+    );
+  });
+});
+
+describe('fetchRuleThreshold', () => {
+  it('resolves threshold using the factory thresholdPolicy address', async () => {
+    queueResponses(
+      ...verifierResponses(),
+      scalarResult(xdr.ScVal.scvU32(2)),
+    );
+
+    const threshold = await fetchRuleThreshold(RPC_CFG, contractAddress(8), 1);
+
+    expect(threshold).toBe(2);
+    expect(mockSorobanCall).toHaveBeenCalledTimes(4);
+  });
+});
 
 describe('fetchContextRuleSigners', () => {
   it('reads each signer id from signer_ids, not its position in the Vec', async () => {
