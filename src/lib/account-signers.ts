@@ -32,7 +32,7 @@ export type AccountSigner =
   | { kind: 'delegated'; address: string };
 
 /** External signer kinds (the contract's SignerKind enum). */
-type ExternalSignerKind = 'Ed25519' | 'WebAuthn' | 'Secp256k1';
+type ExternalSignerKind = 'Ed25519' | 'WebAuthn';
 
 function externalSignerScVal(kind: ExternalSignerKind, keyDataHex: string): xdr.ScVal {
   // ExternalSignerInit struct — fields must be in alphabetical key order

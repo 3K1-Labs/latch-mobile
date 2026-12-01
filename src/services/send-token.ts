@@ -4,7 +4,6 @@ import { bundlerAddress, submitViaBundler } from '@/src/api/transaction-relay';
 import {
   getNetworkId,
   PASSKEY_RP_ID,
-  STELLAR_AUTH_PREFIX,
   STELLAR_FACTORY_ADDRESS,
   STELLAR_NETWORK_PASSPHRASE,
   STELLAR_RPC_URL,
@@ -68,8 +67,8 @@ function hashAuthPayload(entry: xdr.SorobanAuthorizationEntry): Buffer {
 //   }
 //
 // do_check_auth computes authDigest = sha256(payloadHash || toXDR(Vec[u32(0)])) and
-// passes it to verifier.verify(authDigest, pk, sig). The verifier then checks
-// ed25519_verify(pk, "Stellar Smart Account Auth:\n" + hex(authDigest), sig).
+// passes it to verifier.verify(authDigest, pk, sig). The plain Ed25519 verifier
+// verifies ed25519_verify(pk, authDigest, sig) over the raw 32-byte hash.
 // Count every invocation node in the auth entry's tree. Soroban flattens this
 // tree into the `auth_contexts` Vec passed to __check_auth (one Context per
 // node), and OZ's do_check_auth requires context_rule_ids.len() ==
@@ -141,8 +140,7 @@ export function signSmartAccountAuthEntry(
   combined.set(ruleIdsXdr, payloadHash.length);
   const authDigest = Buffer.from(sha256(combined));
 
-  const message = STELLAR_AUTH_PREFIX + authDigest.toString('hex').toLowerCase();
-  const sigBytes = keypair.sign(Buffer.from(message, 'utf8'));
+  const sigBytes = keypair.sign(authDigest);
   const pkBytes = StrKey.decodeEd25519PublicKey(keypair.publicKey());
 
   const signerKey = xdr.ScVal.scvVec([

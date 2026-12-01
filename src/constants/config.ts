@@ -6,9 +6,6 @@ import { ACTIVE_NETWORK_STORAGE_KEY } from './network-storage-key';
 
 export { ACTIVE_NETWORK_STORAGE_KEY };
 
-// ─── Stellar / Soroban ────────────────────────────────────────────────────────
-const STELLAR_AUTH_PREFIX = 'Stellar Smart Account Auth:\n';
-
 // ─── Network configuration ────────────────────────────────────────────────────
 export interface NetworkDetails {
   network: 'TESTNET' | 'PUBLIC';
@@ -246,7 +243,6 @@ export {
   SOROSWAP_API_KEY,
   SOROSWAP_API_URL,
   SOROSWAP_NETWORK,
-  STELLAR_AUTH_PREFIX,
   STELLAR_FACTORY_ADDRESS,
   STELLAR_NETWORK_PASSPHRASE,
   STELLAR_RPC_URL,

@@ -86,7 +86,6 @@ function stubChainState(opts: {
   mockFetchFactoryVerifiers.mockResolvedValue({
     ed25519: 'CED25519',
     webauthn: 'CWEBAUTHN',
-    secp256k1: 'CSECP256K1',
     thresholdPolicy: THRESHOLD_POLICY,
   });
   mockFetchRuleThreshold.mockResolvedValue(1);
