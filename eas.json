@@ -10,6 +10,10 @@
       "environment": "preview",
       "env": {
         "APP_VARIANT": "development"
+      },
+      "ios": {
+        "distribution": "store",
+        "autoIncrement": true
       }
     },
     "preview": {
@@ -31,6 +35,10 @@
       "channel": "staging",
       "env": {
         "APP_VARIANT": "staging"
+      },
+      "ios": {
+        "distribution": "store",
+        "autoIncrement": true
       }
     },
     "production": {
@@ -52,6 +60,18 @@
         "serviceAccountKeyPath": "./play-service-account.json",
         "track": "internal",
         "releaseStatus": "draft"
+      }
+    },
+    "staging": {
+      "ios": {
+        "appleTeamId": "P5QF5H77W5",
+        "ascAppId": "6839938193"
+      }
+    },
+    "development": {
+      "ios": {
+        "appleTeamId": "P5QF5H77W5",
+        "ascAppId": "6839938574"
       }
     }
   }
