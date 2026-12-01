@@ -272,7 +272,16 @@ const TransactionDetailScreen = () => {
               iconLabel="View on Stellar Expert"
               onIconPress={() => hash && Linking.openURL(getTransactionExplorerUrl(hash))}
             >
-              <Value>{hash ? shortenAddress(hash) : '—'}</Value>
+              <TouchableOpacity
+                disabled={!hash}
+                accessibilityRole="link"
+                accessibilityLabel="View on Stellar Expert"
+                activeOpacity={0.7}
+                hitSlop={8}
+                onPress={() => hash && Linking.openURL(getTransactionExplorerUrl(hash))}
+              >
+                <Value>{hash ? shortenAddress(hash) : '—'}</Value>
+              </TouchableOpacity>
             </DetailRow>
             <DetailRow label="Date">
               {date ? (

@@ -13,7 +13,7 @@ import Box from '@/src/components/shared/Box';
 import LoadingBlur from '@/src/components/shared/LoadingBlur';
 import Text from '@/src/components/shared/Text';
 import TxAuthModal from '@/src/components/shared/TxAuthModal';
-import { getNetworkId } from '@/src/constants/config';
+import { getNetworkId, getTransactionExplorerUrl } from '@/src/constants/config';
 import { useAddressBookStore } from '@/src/store/address-book';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { usePortfolio } from '@/src/hooks/use-portfolio';
@@ -42,7 +42,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, TouchableOpacity } from 'react-native';
+import { Linking, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const ICONS = {
@@ -650,7 +650,14 @@ const SendToken = () => {
             { label: 'Network', value: networkLabel },
             { label: 'Network Fee', value: feeLabel },
             ...(status === 'success' && txHash
-              ? [{ label: 'Transaction', value: shortenAddress(txHash) }]
+              ? [
+                  {
+                    label: 'Transaction',
+                    value: shortenAddress(txHash),
+                    onPress: () => Linking.openURL(getTransactionExplorerUrl(txHash)),
+                    accessibilityLabel: 'View on Stellar Expert',
+                  },
+                ]
               : []),
           ]}
           primaryLabel={status === 'success' ? 'Back to Home' : 'Send'}

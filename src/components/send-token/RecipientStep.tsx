@@ -146,7 +146,7 @@ const RecipientStep = ({ onSelectWallet, initialAddress }: Props) => {
           flexDirection="row"
           alignItems="center"
           backgroundColor="inputBox"
-          borderRadius={40}
+          borderRadius={24}
           borderWidth={1}
           borderColor={showError ? 'inputError' : 'inputBox'}
           style={styles.input}
@@ -166,6 +166,11 @@ const RecipientStep = ({ onSelectWallet, initialAddress }: Props) => {
             placeholderTextColor={theme.colors.textPlaceholder}
             autoCapitalize="characters"
             autoCorrect={false}
+            // A full 56-char address wraps to two lines; let the field grow to show it.
+            multiline
+            scrollEnabled={false}
+            submitBehavior="blurAndSubmit"
+            returnKeyType="done"
             style={[styles.textInput, { color: theme.colors.textPrimary }]}
           />
         </Box>
@@ -237,8 +242,9 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   input: {
-    height: 48,
+    minHeight: 48,
     paddingHorizontal: 22,
+    paddingVertical: 12,
     gap: 10,
   },
   pasteIcon: {
@@ -247,11 +253,10 @@ const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
-    height: '100%',
     padding: 0,
     fontSize: 14,
-    // Keeps the bundled SF Pro vertically centred in an iOS TextInput.
-    lineHeight: 18,
+    lineHeight: 20,
+    textAlignVertical: 'center',
     fontFamily: 'SFproRegular',
   },
   error: {

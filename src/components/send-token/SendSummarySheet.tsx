@@ -12,6 +12,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SendToken } from './types';
 
 const CLOSE = require('@/src/assets/images/swap/close.svg');
+const OPEN = require('@/src/assets/images/transaction/open.svg');
+
+export interface SummaryRow {
+  label: string;
+  value: string;
+  /** Makes the value tappable, with an open icon after it (e.g. view on explorer). */
+  onPress?: () => void;
+  accessibilityLabel?: string;
+}
 
 interface Props {
   visible: boolean;
@@ -19,7 +28,7 @@ interface Props {
   token: SendToken;
   amount: string;
   fiatLabel?: string;
-  rows: { label: string; value: string }[];
+  rows: SummaryRow[];
   primaryLabel: string;
   onPrimary: () => void;
   /** Omit to hide the close button (the receipt can only be left via its button). */
@@ -159,18 +168,31 @@ const SendSummarySheet = ({
               <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textSubheading">
                 {row.label}
               </Text>
-              <Text
-                flexShrink={1}
-                fontSize={16}
-                lineHeight={24}
-                letterSpacing={0.32}
-                fontFamily="SFproMedium"
-                color="textPrimary"
-                textAlign="right"
-                numberOfLines={1}
+              <TouchableOpacity
+                disabled={!row.onPress}
+                accessibilityRole={row.onPress ? 'link' : undefined}
+                accessibilityLabel={row.accessibilityLabel}
+                activeOpacity={0.7}
+                hitSlop={8}
+                onPress={row.onPress}
+                style={styles.rowValue}
               >
-                {row.value}
-              </Text>
+                <Text
+                  flexShrink={1}
+                  fontSize={16}
+                  lineHeight={24}
+                  letterSpacing={0.32}
+                  fontFamily="SFproMedium"
+                  color="textPrimary"
+                  textAlign="right"
+                  numberOfLines={1}
+                >
+                  {row.value}
+                </Text>
+                {row.onPress && (
+                  <Image source={OPEN} contentFit="contain" style={styles.rowIcon} />
+                )}
+              </TouchableOpacity>
             </Box>
           ))}
         </Box>
@@ -250,6 +272,16 @@ const styles = StyleSheet.create({
   },
   row: {
     paddingVertical: 8,
+  },
+  rowValue: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  rowIcon: {
+    width: 18,
+    height: 18,
   },
   actions: {
     marginTop: 40,
