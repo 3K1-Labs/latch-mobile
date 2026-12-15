@@ -6,7 +6,7 @@ const epochTimeInSeconds = Math.round(Date.now() / 1000);
 const versionCode = epochTimeInSeconds;
 const buildNumber = String(epochTimeInSeconds);
 const buildVersion = packageJson.version;
-const CAMERA_USAGE = '$(PRODUCT_NAME) uses the camera to scan wallet addresses and WalletConnect QR codes.';
+const CAMERA_USAGE = '$(PRODUCT_NAME) uses the camera to scan wallet addresses and WalletConnect QR codes, and to verify your identity when you buy crypto.';
 
 // Three installs can sit side by side on one device, each with its own bundle
 // id, name, icon and URL scheme (so its own keychain and storage). EAS sets
