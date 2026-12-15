@@ -3,6 +3,7 @@ import { useTheme } from '@shopify/restyle';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
 import { TouchableOpacity } from 'react-native';
+import Toast from 'react-native-toast-message';
 
 import MoonPayAmountSheet, {
   MOONPAY_BASE_CURRENCY,
@@ -13,35 +14,24 @@ import Text from '@/src/components/shared/Text';
 import { Theme } from '@/src/theme/theme';
 import { useAppTheme } from '@/src/theme/ThemeContext';
 
-const MOONPAY_API_KEY = process.env.EXPO_PUBLIC_MOONPAY_API_KEY ?? '';
-
 interface Props {
   visible: boolean;
   onClose: () => void;
   onReceive: () => void;
-  poolAddress: string;
-  memo?: string;
   /**
-   * Mints a funding intent with an on-ramp-length TTL, resolving undefined if it
-   * can't. Awaited before handing the tag to a provider, since the intent the
-   * sheet was opened with is sized for a direct wallet send.
-   *
-   * Takes the fiat amount the user confirmed so the intent records what the
-   * deposit is expected to be worth; the caller owns converting it to the
-   * asset units the relayer stores.
+   * Resolves the signed MoonPay buy link for the fiat amount the user
+   * confirmed, or undefined if it can't (the caller logs why). The link comes
+   * from latch-api, which signs it, picks MoonPay's sandbox or production host
+   * to match its key, and mints the funding intent it pays into.
    */
-  prepareOnrampIntent?: (
-    fiatAmount: string,
-  ) => Promise<{ intent_id: string; pool_address: string; memo_id: string } | undefined>;
+  getMoonPayWidgetUrl: (fiatAmount: string, fiatCode: string) => Promise<string | undefined>;
 }
 
 const BuyXLMSheet = ({
   visible,
   onClose,
   onReceive,
-  poolAddress,
-  memo,
-  prepareOnrampIntent,
+  getMoonPayWidgetUrl,
 }: Props) => {
   const theme = useTheme<Theme>();
   const { isDark } = useAppTheme();
@@ -51,53 +41,31 @@ const BuyXLMSheet = ({
   const openMoonPay = async (amount: string) => {
     if (preparing) return;
     setPreparing(true);
-    let address = poolAddress;
-    let tag = memo;
-    let intentId: string | undefined;
+    let url: string | undefined;
     try {
-      // A bank transfer can outlive the default 1h intent, and an expired memo is
-      // swept to recovery rather than credited. Fall back to the intent we were
-      // opened with if this fails — a short tag still works for a fast card
-      // purchase, whereas no tag at all is swept unconditionally.
-      const fresh = await prepareOnrampIntent?.(amount);
-      if (fresh) {
-        address = fresh.pool_address;
-        tag = fresh.memo_id;
-        intentId = fresh.intent_id;
-      }
+      url = await getMoonPayWidgetUrl(amount, MOONPAY_BASE_CURRENCY.toUpperCase());
     } finally {
       setPreparing(false);
     }
-
-    const params: Record<string, string> = {
-      apiKey: MOONPAY_API_KEY,
-      currencyCode: 'xlm',
-      showOnlyCurrencies: 'xlm',
-      baseCurrencyCode: MOONPAY_BASE_CURRENCY,
-      baseCurrencyAmount: amount,
-      // The user set the amount on our own screen, so freeze it in the widget —
-      // an editable field there would silently diverge from what they confirmed.
-      lockAmount: 'true',
-    };
-    if (address) params.walletAddress = address;
-    // The relayer only credits deposits carrying a MEMO_ID; anything MoonPay
-    // sends as MEMO_TEXT is swept to its recovery address. Confirm MoonPay
-    // emits this tag as an ID memo for XLM before enabling on mainnet.
-    if (tag) params.walletAddressTag = tag;
-    // Carries our intent ID into MoonPay's record of the order, which is the only
-    // half of reconciliation we can do at handoff: their transaction ID does not
-    // exist until checkout completes. The return leg — binding that ID back to the
-    // intent — is a webhook calling the relayer's PATCH /intents/{memo_id}.
-    if (intentId) params.externalTransactionId = intentId;
+    // No link means no signed URL and no funding intent to pay into. Opening
+    // MoonPay anyway would either be rejected or send XLM with no memo, which
+    // the relayer sweeps to recovery instead of crediting.
+    if (!url) {
+      Toast.show({
+        type: 'error',
+        text1: 'MoonPay unavailable',
+        text2: 'Could not start the purchase. Please try again.',
+      });
+      return;
+    }
     // Present the browser from the amount screen and only dismiss that screen
     // once the browser closes. Dismissing it first races the presentation: the
     // browser ends up presented by a view controller that is already going away,
     // which leaves a black screen behind the MoonPay sheet.
     try {
-      await WebBrowser.openBrowserAsync(
-        `https://buy.moonpay.com?${new URLSearchParams(params).toString()}`,
-        { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET },
-      );
+      await WebBrowser.openBrowserAsync(url, {
+        presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+      });
     } finally {
       setAmountVisible(false);
     }

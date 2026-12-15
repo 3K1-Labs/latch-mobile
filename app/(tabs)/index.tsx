@@ -1,5 +1,5 @@
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
-import { isDepositIntentExpired, ONRAMP_INTENT_TTL_SECONDS } from '@/src/api/latch-auth';
+import { createMoonPayWidgetUrl, isDepositIntentExpired } from '@/src/api/latch-auth';
 import HistoryItem from '@/src/components/history/HistoryItem';
 import BuyXLMSheet from '@/src/components/home/BuyXLMSheet';
 import FundWalletSheet from '@/src/components/home/FundWalletSheet';
@@ -151,33 +151,6 @@ function TokenRow({
   );
 }
 
-/**
- * Convert the fiat amount the user entered into the XLM figure the relayer
- * expects on an intent's `expected_amt`.
- *
- * The on-ramp screen collects USD (MoonPay's baseCurrencyAmount) but the
- * relayer compares expected_amt against what actually lands in the pool, which
- * is XLM — handing it a dollar figure would flag a mismatch on every single
- * deposit, which is worse than sending nothing.
- *
- * Necessarily an estimate: it's the GROSS fiat figure, so the provider's card
- * and network fees mean the XLM that actually arrives is meaningfully lower,
- * and the price moves between checkout and settlement. That's tolerable because
- * expected_amt is advisory — the relayer logs a mismatch but still credits the
- * deposit — and an order-of-magnitude sanity check is the point.
- *
- * Returns undefined rather than a wrong number when either input is unusable,
- * since the field is optional and an omitted estimate beats a bogus one.
- */
-function estimateXlmForFiat(fiatAmount?: string, xlmUsdPrice?: string): string | undefined {
-  if (!fiatAmount || !xlmUsdPrice) return undefined;
-  const fiat = parseFloat(fiatAmount);
-  const price = parseFloat(xlmUsdPrice);
-  if (!Number.isFinite(fiat) || fiat <= 0) return undefined;
-  if (!Number.isFinite(price) || price <= 0) return undefined;
-  return (fiat / price).toFixed(7);
-}
-
 const Home = () => {
   const theme = useTheme<Theme>();
   const statusBarStyle = useStatusBarStyle();
@@ -253,42 +226,33 @@ const Home = () => {
     createDepositIntent.mutate({ smartAccountAddress: plan.address });
   };
 
-  // The Fund-sheet intent above is minted at the backend's default 1h TTL, which
-  // suits someone about to paste an address into a wallet they already hold funds
-  // in. An on-ramp is a different bet: card purchases usually settle inside the
-  // hour, but a bank transfer can take days, and an expired memo_id is swept to
-  // recovery just like an unknown one. So re-mint with a long TTL at the moment
-  // the user actually commits to a provider, rather than widening the window for
-  // every deposit.
+  // The MoonPay link comes from latch-api, which signs it with MoonPay's secret
+  // key, picks the sandbox or production host to match, and mints the funding
+  // intent (pool address + memo) the purchase pays into. A link built on the
+  // device can't be signed and used MoonPay's production host even with a
+  // test key.
   //
-  // Returns undefined on failure so the caller can fall back to the intent it
-  // already holds instead of opening a provider with no tag at all.
-  //
-  // fiatAmount is what the user typed on the amount screen (USD). expected_amt
-  // is denominated in the deposited asset, so it's converted here rather than
-  // passed straight through — see estimateXlmForFiat.
-  const prepareOnrampIntent = async (fiatAmount?: string) => {
+  // Returns undefined on failure; the sheet then tells the user rather than
+  // opening MoonPay with no signed link or memo.
+  const getMoonPayWidgetUrl = async (fiatAmount: string, fiatCode: string) => {
     if (!smartAccountAddress) {
-      if (__DEV__) console.log('[deposit] no on-ramp mint — no smart account address yet');
+      if (__DEV__) console.log('[moonpay] no widget url — no smart account address yet');
       return undefined;
     }
-    const expectedAmt = pricesArePlaceholder
-      ? undefined
-      : estimateXlmForFiat(fiatAmount, prices?.XLM?.price);
-    if (__DEV__) {
-      console.log('[deposit] minting on-ramp intent', { fiatAmount, expectedAmt });
-    }
     try {
-      return await createDepositIntent.mutateAsync({
-        smartAccountAddress,
-        expiresIn: ONRAMP_INTENT_TTL_SECONDS,
-        expectedAmt,
-      });
+      const widget = await createMoonPayWidgetUrl(smartAccountAddress, fiatAmount, fiatCode);
+      if (__DEV__) {
+        // Host and key mode only — enough to tell a sandbox link from a live one.
+        // Parsed by regex: React Native's URL polyfill lacks searchParams.
+        const host = widget.widget_url.match(/^https?:\/\/([^/?#]+)/)?.[1];
+        const keyMode = widget.widget_url.match(/[?&]apiKey=pk_(test|live)_/)?.[1];
+        console.log(
+          `[moonpay] widget url ok — memo=${widget.memo_id} host=${host} key=${keyMode ?? 'unknown'}`,
+        );
+      }
+      return widget.widget_url;
     } catch (err) {
-      // Swallowed so the caller can fall back to the intent it already holds,
-      // but the reason has to surface somewhere — a failed mint here is why a
-      // provider would open with no tag at all.
-      if (__DEV__) console.log('[deposit] on-ramp mint failed —', err);
+      if (__DEV__) console.log('[moonpay] widget url failed —', err);
       return undefined;
     }
   };
@@ -302,11 +266,7 @@ const Home = () => {
 
   const { tokens: trackedTokens } = useTrackedTokens();
 
-  const {
-    data: prices,
-    refetch: refetchPrices,
-    isPlaceholderData: pricesArePlaceholder,
-  } = usePrices();
+  const { data: prices, refetch: refetchPrices } = usePrices();
   const { formatUsdValue, formatToken, usedFallback } = useDisplayFiat();
   // No blocking overlay on either of these. Both render their own section
   // state, so balances are usable while the (far slower) history scan is still
@@ -773,9 +733,7 @@ const Home = () => {
           setFundVisible(false);
           setReceiveVisible(true);
         }}
-        poolAddress={depositIntent?.pool_address ?? ''}
-        memo={depositIntent?.memo_id}
-        prepareOnrampIntent={prepareOnrampIntent}
+        getMoonPayWidgetUrl={getMoonPayWidgetUrl}
       />
       <FundWalletSheet
         visible={receiveVisible}

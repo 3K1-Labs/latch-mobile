@@ -613,6 +613,52 @@ export async function createDepositIntent(
   }
 }
 
+export interface MoonPayWidget {
+  widget_url: string;
+  intent_id: string;
+  memo_id: string;
+  pool_address: string;
+  expires_at: string;
+}
+
+/**
+ * Asks latch-api for a signed MoonPay buy link that pays into a fresh funding
+ * intent for smartAccountAddress (POST /v1/on-ramp/moonpay/widget-url).
+ *
+ * The link has to come from the backend: it holds MoonPay's secret key, which
+ * signs the URL (MoonPay requires a signature once a wallet address is passed),
+ * and it picks MoonPay's sandbox or production host to match that key. A URL
+ * built on the device can do neither.
+ */
+export async function createMoonPayWidgetUrl(
+  smartAccountAddress: string,
+  fiatAmount: string,
+  fiatCode: string,
+): Promise<MoonPayWidget> {
+  const accessToken = await depositAccessToken(true);
+  const request = {
+    method: 'POST',
+    body: JSON.stringify({
+      smart_account_address: smartAccountAddress,
+      network: getNetworkId(),
+      fiat_amount: fiatAmount,
+      fiat_code: fiatCode,
+    }),
+  };
+
+  try {
+    return await latchFetch('/on-ramp/moonpay/widget-url', request, accessToken);
+  } catch (err) {
+    // Same wallet-scope 401 recovery as createDepositIntent. Safe to prompt:
+    // this only ever runs off the user confirming an amount to buy.
+    const account = activeWalletAccount();
+    if (err instanceof LatchAPIError && err.status === 401 && account) {
+      return latchFetch('/on-ramp/moonpay/widget-url', request, await reSignInWallet(account));
+    }
+    throw err;
+  }
+}
+
 /**
  * The relayer parses inbound deposits with `memo.ParseID` — it only recognises
  * MEMO_ID (numeric). A deposit sent with a TEXT memo, no memo, or an expired
