@@ -31,7 +31,7 @@ const FEATURES = [
     icon: require('@/src/assets/images/onboarding/create-wallet/icon-recovery.svg'),
     iconSize: { width: 25, height: 38, marginTop: 4 },
     title: 'Stress-Free Recovery',
-    description: 'Recover access to your wallet with your 4-Digit PIN',
+    description: 'Back up with your email and a recovery password.',
   },
 ];
 

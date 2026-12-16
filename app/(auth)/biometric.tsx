@@ -118,15 +118,16 @@ const Biometrics = () => {
 
   /** Record biometric-unlock capability (if any) and move on to PIN setup. */
   const finishPasskeySetup = useCallback(async () => {
-    // Recorded, not gated on: biometric unlock is offered on device
-    // capability alone. Written only when the device actually has enrolled
-    // biometrics so the flag stays meaningful.
+    // 'false' is an explicit opt-out and unlock honours it. No value means the
+    // user was never asked, so unlock goes by device capability.
     const hasHardware = await LocalAuthentication.hasHardwareAsync();
     const isEnrolled = await LocalAuthentication.isEnrolledAsync();
     if (!biometricUnlockOn) {
-      await AsyncStorage.removeItem(BIOMETRIC_ENABLED_KEY);
+      await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, 'false');
     } else if (hasHardware && isEnrolled) {
       await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, 'true');
+    } else {
+      await AsyncStorage.removeItem(BIOMETRIC_ENABLED_KEY);
     }
     if (from === 'new-wallet') {
       router.replace({
@@ -339,10 +340,11 @@ const Biometrics = () => {
         setBiometricIcon('finger-print');
       }
 
-      // 2. Use biometrics if the device has them enrolled; PIN is always the fallback.
+      // 2. Use biometrics if enrolled and not switched off in setup; PIN is always the fallback.
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
       const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-      const biometricAvailable = hasHardware && isEnrolled;
+      const optedOut = (await AsyncStorage.getItem(BIOMETRIC_ENABLED_KEY)) === 'false';
+      const biometricAvailable = hasHardware && isEnrolled && !optedOut;
       setBiometricEnabledForUnlock(biometricAvailable);
 
       if (biometricAvailable) {

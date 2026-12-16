@@ -1,7 +1,7 @@
 import { loadRpcAccount } from '@/src/api/soroban-rpc';
 import { sorobanCall, toBase64 } from '@/src/api/smart-account';
 import { submitBuiltTransaction } from '@/src/api/transaction-relay';
-import { buildSend, type NetworkFee } from '@/src/api/transaction-build';
+import { buildSend, type BuiltTransaction, type NetworkFee } from '@/src/api/transaction-build';
 import {
   getNetworkId,
   PASSKEY_RP_ID,
@@ -29,6 +29,13 @@ import {
 import * as Sentry from '@sentry/react-native';
 
 import { createLogger } from '@/src/lib/logger';
+import {
+  approvedTransfer,
+  BuiltTransactionMismatchError,
+  feeLimitForReview,
+  verifyApprovedAction,
+  type ApprovedAction,
+} from '@/src/services/verify-built-auth';
 
 const log = createLogger('send-token');
 
@@ -103,8 +110,12 @@ export function authDigestFor(
   entry: xdr.SorobanAuthorizationEntry,
   contextRuleId: number,
 ): Buffer {
+  return digestWithRuleIds(entry, buildContextRuleIds(entry, contextRuleId));
+}
+
+function digestWithRuleIds(entry: xdr.SorobanAuthorizationEntry, ruleIds: xdr.ScVal): Buffer {
   const payloadHash = hashAuthPayload(entry);
-  const ruleIdsXdr = new Uint8Array(buildContextRuleIds(entry, contextRuleId).toXDR());
+  const ruleIdsXdr = new Uint8Array(ruleIds.toXDR());
   const combined = new Uint8Array(payloadHash.length + ruleIdsXdr.length);
   combined.set(payloadHash);
   combined.set(ruleIdsXdr, payloadHash.length);
@@ -168,18 +179,6 @@ export function signSmartAccountAuthEntry(
 }
 
 /**
- * Sign a Soroban auth entry against a digest and context_rule_ids computed
- * SERVER-SIDE by `/v1/transaction/build-send` or `build-swap`, instead of
- * recomputing them locally like signSmartAccountAuthEntry does.
- *
- * The server's FeeForwarder-wrapped tree can assign a different rule id per
- * context (forward / approve / transfer) — recomputing with one repeated
- * ruleId here would sign a digest the chain never asked for and fail
- * on-chain auth (#3014). Does NOT set signatureExpirationLedger: it is
- * already baked into `entry` as returned by the build call, and changing it
- * would invalidate authDigestHex.
- */
-/**
  * Guards the entry at `smartAccountAuthEntryIndex` actually belongs to
  * `smartAccountAddress` before it gets signed. The old simulate-locally flow
  * filtered auth entries by this same check; the server now picks the index
@@ -191,7 +190,9 @@ export function assertCredentialsAddressMatches(
   smartAccountAddress: string,
 ): void {
   const creds = entry.credentials();
-  if (creds.switch().name !== 'sorobanCredentialsAddress') return;
+  if (creds.switch().name !== 'sorobanCredentialsAddress') {
+    throw new BuiltTransactionMismatchError('the entry is not for a smart account');
+  }
   const credsAddress = Address.fromScAddress(creds.address().address()).toString();
   if (credsAddress !== smartAccountAddress) {
     throw new Error(
@@ -200,6 +201,46 @@ export function assertCredentialsAddressMatches(
   }
 }
 
+/**
+ * Returns the smart account's entry and the digest to sign, once the entry is
+ * shown to authorize exactly what the user approved. The digest is computed
+ * here from that entry; the server's copy only has to agree with it.
+ */
+export function verifyBuiltTransaction(
+  built: BuiltTransaction,
+  smartAccountAddress: string,
+  action: ApprovedAction,
+  approvedFee?: NetworkFee,
+): { entry: xdr.SorobanAuthorizationEntry; authDigestHex: string; networkFee: NetworkFee } {
+  const entryXdr = built.authEntries[built.smartAccountAuthEntryIndex];
+  if (typeof entryXdr !== 'string') throw new BuiltTransactionMismatchError('no entry to sign');
+  const entry = xdr.SorobanAuthorizationEntry.fromXDR(entryXdr, 'base64');
+  assertCredentialsAddressMatches(entry, smartAccountAddress);
+  const networkFee = verifyApprovedAction({
+    entry,
+    account: smartAccountAddress,
+    action,
+    fee: built.networkFee,
+    approvedFee,
+  });
+
+  if (built.contextRuleIds.length !== countAuthContexts(entry.rootInvocation())) {
+    throw new BuiltTransactionMismatchError('wrong number of rule ids');
+  }
+  const ruleIds = xdr.ScVal.scvVec(built.contextRuleIds.map((id) => xdr.ScVal.scvU32(id)));
+  const authDigestHex = digestWithRuleIds(entry, ruleIds).toString('hex');
+  if (authDigestHex !== built.authDigestHex.toLowerCase()) {
+    throw new BuiltTransactionMismatchError('the digest differs');
+  }
+  return { entry, authDigestHex, networkFee };
+}
+
+/**
+ * Sign an entry already checked by verifyBuiltTransaction, with one rule id per
+ * context as the server assigned them (forward / approve / transfer can differ,
+ * so one repeated id would fail on-chain with #3014). Does NOT set
+ * signatureExpirationLedger: the digest already commits to it.
+ */
 export function signSmartAccountAuthEntryFromDigest(
   entry: xdr.SorobanAuthorizationEntry,
   keypair: Keypair,
@@ -262,6 +303,8 @@ export interface SendTokenParams {
   destinationAddress: string;
   /** Human-readable amount, e.g. "1.5" */
   amount: string;
+  /** The maximum fee shown on the review screen; signing above it is refused. */
+  approvedFee?: NetworkFee;
 }
 
 export interface SendTokenResult {
@@ -299,7 +342,7 @@ export async function estimateSendFee(params: {
     recipient: params.destinationAddress,
     amount: params.amount,
   });
-  return built.networkFee;
+  return feeLimitForReview(built.networkFee);
 }
 
 /**
@@ -314,11 +357,11 @@ export async function estimateSendFee(params: {
  * Flow:
  *  1. POST /v1/transaction/build-send — latch-api builds + simulates and
  *     returns the unsigned auth entries plus the digest to sign.
- *  2. Sign the smart account's auth entry against that digest.
+ *  2. Check the entry is exactly the approved transfer, then sign it.
  *  3. POST /v1/transaction/submit with the signed entry swapped in.
  */
 export async function sendTokenFromSmartAccount(params: SendTokenParams): Promise<SendTokenResult> {
-  const { smartAccountAddress, keypair, sacContractId, destinationAddress, amount } = params;
+  const { smartAccountAddress, keypair, sacContractId, destinationAddress, amount, approvedFee } = params;
 
   const keyDataHex = Buffer.from(StrKey.decodeEd25519PublicKey(keypair.publicKey())).toString('hex');
 
@@ -333,15 +376,21 @@ export async function sendTokenFromSmartAccount(params: SendTokenParams): Promis
 
   const verifier = await resolveRegisteredEd25519Verifier(smartAccountAddress, keyDataHex);
 
-  const entry = xdr.SorobanAuthorizationEntry.fromXDR(
-    built.authEntries[built.smartAccountAuthEntryIndex],
-    'base64',
+  const { entry, authDigestHex, networkFee } = verifyBuiltTransaction(
+    built,
+    smartAccountAddress,
+    approvedTransfer({
+      from: smartAccountAddress,
+      to: destinationAddress,
+      sacContractId,
+      amountRaw: toBaseUnits(amount),
+    }),
+    approvedFee,
   );
-  assertCredentialsAddressMatches(entry, smartAccountAddress);
   signSmartAccountAuthEntryFromDigest(
     entry,
     keypair,
-    built.authDigestHex,
+    authDigestHex,
     built.contextRuleIds,
     verifier,
   );
@@ -350,7 +399,7 @@ export async function sendTokenFromSmartAccount(params: SendTokenParams): Promis
   authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
   const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
-  return { hash, networkFee: built.networkFee };
+  return { hash, networkFee };
 }
 
 // ─── Passkey send ─────────────────────────────────────────────────────────────
@@ -606,6 +655,8 @@ export interface SendTokenPasskeyParams {
   sacContractId: string;
   destinationAddress: string;
   amount: string;
+  /** The maximum fee shown on the review screen; signing above it is refused. */
+  approvedFee?: NetworkFee;
 }
 
 /**
@@ -617,7 +668,7 @@ export interface SendTokenPasskeyParams {
 export async function sendTokenFromPasskeyAccount(
   params: SendTokenPasskeyParams,
 ): Promise<SendTokenResult> {
-  const { smartAccountAddress, listIndex, sacContractId, destinationAddress, amount } = params;
+  const { smartAccountAddress, listIndex, sacContractId, destinationAddress, amount, approvedFee } = params;
 
   // Breadcrumbs for the Sentry capture below: a passkey transfer that fails
   // only on a physical build reaches us as one flattened message, and these
@@ -644,15 +695,21 @@ export async function sendTokenFromPasskeyAccount(
     validUntilLedger = built.validUntilLedger;
 
     stage = 'sign-auth';
-    const entry = xdr.SorobanAuthorizationEntry.fromXDR(
-      built.authEntries[built.smartAccountAuthEntryIndex],
-      'base64',
+    const { entry, authDigestHex, networkFee } = verifyBuiltTransaction(
+      built,
+      smartAccountAddress,
+      approvedTransfer({
+        from: smartAccountAddress,
+        to: destinationAddress,
+        sacContractId,
+        amountRaw: toBaseUnits(amount),
+      }),
+      approvedFee,
     );
-    assertCredentialsAddressMatches(entry, smartAccountAddress);
     await signPasskeyAuthEntryFromDigest(
       entry,
       listIndex,
-      built.authDigestHex,
+      authDigestHex,
       built.contextRuleIds,
       webAuthnVerifier,
     );
@@ -662,7 +719,7 @@ export async function sendTokenFromPasskeyAccount(
 
     stage = 'submit';
     const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
-    return { hash, networkFee: built.networkFee };
+    return { hash, networkFee };
   } catch (err) {
     Sentry.captureException(err instanceof Error ? err : new Error(String(err)), {
       tags: {

@@ -1,18 +1,19 @@
 import { submitBuiltTransaction } from '@/src/api/transaction-relay';
 import { buildSwap, type NetworkFee } from '@/src/api/transaction-build';
-import { Keypair, StrKey, xdr } from '@stellar/stellar-sdk';
+import { Keypair, StrKey, type xdr } from '@stellar/stellar-sdk';
 
 import { toBase64 } from '@/src/api/smart-account';
 import { getStoredKeyDataHex } from '@/src/lib/passkey-webauthn';
 import {
-  assertCredentialsAddressMatches,
   buildSignerFields,
   type FeeSigner,
   resolveRegisteredEd25519Verifier,
   resolveRegisteredWebAuthnVerifier,
   signPasskeyAuthEntryFromDigest,
   signSmartAccountAuthEntryFromDigest,
+  verifyBuiltTransaction,
 } from '@/src/services/send-token';
+import { approvedSwap, feeLimitForReview } from '@/src/services/verify-built-auth';
 
 export interface ExecuteSwapResult {
   hash: string;
@@ -37,12 +38,16 @@ export interface ExecuteSwapParams extends SwapOperationInput {
   smartAccountAddress: string;
   /** Ed25519 signer registered on the smart account — signs the auth entry only */
   keypair: Keypair;
+  /** The maximum fee shown on the confirm screen; signing above it is refused. */
+  approvedFee?: NetworkFee;
 }
 
 export interface ExecuteSwapPasskeyParams extends SwapOperationInput {
   smartAccountAddress: string;
   /** Position of this account in the accounts array (selects the SecureStore keys) */
   listIndex: number;
+  /** The maximum fee shown on the confirm screen; signing above it is refused. */
+  approvedFee?: NetworkFee;
 }
 
 /** Fee preview for the confirm screen. build-swap only simulates, so nothing is signed or sent. */
@@ -60,7 +65,7 @@ export async function estimateSwapFee(
     amountOutMinRaw,
     routerContractId,
   });
-  return built.networkFee;
+  return feeLimitForReview(built.networkFee);
 }
 
 // Mirrors sendTokenFromSmartAccount: latch-api builds the FeeForwarder-wrapped
@@ -71,7 +76,7 @@ export async function estimateSwapFee(
 export async function executeSwapFromSmartAccount(
   params: ExecuteSwapParams,
 ): Promise<ExecuteSwapResult> {
-  const { smartAccountAddress, keypair, operation, swapChainXdr, tokenInContractId, amountInRaw, amountOutMinRaw, routerContractId } =
+  const { smartAccountAddress, keypair, operation, swapChainXdr, tokenInContractId, amountInRaw, amountOutMinRaw, routerContractId, approvedFee } =
     params;
 
   const keyDataHex = Buffer.from(StrKey.decodeEd25519PublicKey(keypair.publicKey())).toString('hex');
@@ -89,15 +94,23 @@ export async function executeSwapFromSmartAccount(
 
   const verifier = await resolveRegisteredEd25519Verifier(smartAccountAddress, keyDataHex);
 
-  const entry = xdr.SorobanAuthorizationEntry.fromXDR(
-    built.authEntries[built.smartAccountAuthEntryIndex],
-    'base64',
+  const { entry, authDigestHex, networkFee } = verifyBuiltTransaction(
+    built,
+    smartAccountAddress,
+    approvedSwap({
+      account: smartAccountAddress,
+      router: routerContractId,
+      swapChainXdr,
+      tokenIn: tokenInContractId,
+      amountInRaw,
+      amountOutMinRaw,
+    }),
+    approvedFee,
   );
-  assertCredentialsAddressMatches(entry, smartAccountAddress);
   signSmartAccountAuthEntryFromDigest(
     entry,
     keypair,
-    built.authDigestHex,
+    authDigestHex,
     built.contextRuleIds,
     verifier,
   );
@@ -106,7 +119,7 @@ export async function executeSwapFromSmartAccount(
   authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
   const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
-  return { hash, networkFee: built.networkFee };
+  return { hash, networkFee };
 }
 
 // Passkey-backed smart account. Identical to executeSwapFromSmartAccount except
@@ -114,7 +127,7 @@ export async function executeSwapFromSmartAccount(
 export async function executeSwapFromPasskeyAccount(
   params: ExecuteSwapPasskeyParams,
 ): Promise<ExecuteSwapResult> {
-  const { smartAccountAddress, listIndex, operation, swapChainXdr, tokenInContractId, amountInRaw, amountOutMinRaw, routerContractId } =
+  const { smartAccountAddress, listIndex, operation, swapChainXdr, tokenInContractId, amountInRaw, amountOutMinRaw, routerContractId, approvedFee } =
     params;
 
   const webAuthnVerifier = await resolveRegisteredWebAuthnVerifier(smartAccountAddress, listIndex);
@@ -131,15 +144,23 @@ export async function executeSwapFromPasskeyAccount(
     routerContractId,
   });
 
-  const entry = xdr.SorobanAuthorizationEntry.fromXDR(
-    built.authEntries[built.smartAccountAuthEntryIndex],
-    'base64',
+  const { entry, authDigestHex, networkFee } = verifyBuiltTransaction(
+    built,
+    smartAccountAddress,
+    approvedSwap({
+      account: smartAccountAddress,
+      router: routerContractId,
+      swapChainXdr,
+      tokenIn: tokenInContractId,
+      amountInRaw,
+      amountOutMinRaw,
+    }),
+    approvedFee,
   );
-  assertCredentialsAddressMatches(entry, smartAccountAddress);
   await signPasskeyAuthEntryFromDigest(
     entry,
     listIndex,
-    built.authDigestHex,
+    authDigestHex,
     built.contextRuleIds,
     webAuthnVerifier,
   );
@@ -148,5 +169,5 @@ export async function executeSwapFromPasskeyAccount(
   authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
   const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
-  return { hash, networkFee: built.networkFee };
+  return { hash, networkFee };
 }

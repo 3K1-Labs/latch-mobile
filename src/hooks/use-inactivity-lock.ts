@@ -30,6 +30,8 @@ export function useInactivityLock() {
       return;
     }
     guardedRef.current = false;
+    // Clear pushed screens first, or going back from the lock reveals the app.
+    if (router.canDismiss()) router.dismissAll();
     router.replace({ pathname: '/(auth)/biometric', params: { mode: 'unlock' } });
   }, [router]);
 

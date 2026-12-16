@@ -1,3 +1,4 @@
+import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { logout } from '@/src/api/latch-auth';
 import AccountSwitcherSheet from '@/src/components/account/AccountSwitcherSheet';
 import { RoundBackButton } from '@/src/components/onboarding/SetupChrome';
@@ -55,6 +56,7 @@ const ICONS = {
 
 const Settings = () => {
   const theme = useTheme<Theme>();
+  const statusBarStyle = useStatusBarStyle();
   const [search, setSearch] = useState('');
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -113,7 +115,7 @@ const Settings = () => {
 
   return (
     <Box flex={1} backgroundColor="surfaceBase" style={{ paddingTop: insets.top }}>
-      <StatusBar style="light" />
+      <StatusBar style={statusBarStyle} />
 
       <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} style={styles.back} />
@@ -142,7 +144,7 @@ const Settings = () => {
             placeholderTextColor={theme.colors.textPlaceholder}
             autoCorrect={false}
             autoCapitalize="none"
-            style={styles.searchInput}
+            style={[styles.searchInput, { color: theme.colors.textPrimary }]}
           />
         </Box>
         <DrawerProfileHeader
@@ -345,7 +347,6 @@ const styles = StyleSheet.create({
     // Keeps the bundled SF Pro vertically centred in an iOS TextInput.
     lineHeight: 18,
     fontFamily: 'SFproRegular',
-    color: '#FFFFFF',
   },
   groups: {
     marginTop: 34,

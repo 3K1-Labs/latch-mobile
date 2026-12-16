@@ -12,14 +12,17 @@ import {
   TextInput,
   TouchableOpacity,
 } from 'react-native';
+import { useTheme } from '@shopify/restyle';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import * as Yup from 'yup';
 
+import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { RoundBackButton } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { avatarKey, useWalletStore } from '@/src/store/wallet';
+import { Theme } from '@/src/theme/theme';
 import { shortenAddress } from '@/src/utils';
 import { copyToClipboard } from '@/src/utils/copy-to-clipboard';
 
@@ -81,6 +84,8 @@ const InfoCard = ({
 );
 
 const AccountInfo = () => {
+  const theme = useTheme<Theme>();
+  const statusBarStyle = useStatusBarStyle();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { accounts, activeAccountIndex, renameAccount, setAccountImage, avatars } =
@@ -130,7 +135,7 @@ const AccountInfo = () => {
 
   return (
     <Box flex={1} backgroundColor="surfaceBase" style={{ paddingTop: insets.top }}>
-      <StatusBar style="light" />
+      <StatusBar style={statusBarStyle} />
 
       <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} style={styles.back} />
@@ -215,7 +220,7 @@ const AccountInfo = () => {
                       autoCorrect={false}
                       returnKeyType="done"
                       maxLength={32}
-                      style={styles.nameInput}
+                      style={[styles.nameInput, { color: theme.colors.textPrimary }]}
                     />
                     {errors.walletName && (
                       <Text fontSize={12} lineHeight={18} color="inputError">
@@ -353,7 +358,6 @@ const styles = StyleSheet.create({
     // Keeps the bundled SF Pro vertically centred in an iOS TextInput.
     lineHeight: 22,
     fontFamily: 'SFproMedium',
-    color: '#FFFFFF',
   },
 });
 
