@@ -16,7 +16,7 @@ import {
   canApprove as p2pCanApprove,
   createSwapPacket,
   createTransferPacket,
-  getMySignerKey as p2pGetMySignerKey,
+  getMySignerKeyForWallet as p2pGetMySignerKeyForWallet,
   getPacket,
   onChainThreshold,
   type CreateSwapPacketParams,
@@ -144,4 +144,4 @@ export async function approvedKeyData(
 }
 
 // Shape-based, transport-agnostic — reused as-is.
-export const getMySignerKey = p2pGetMySignerKey;
+export const getMySignerKeyForWallet = p2pGetMySignerKeyForWallet;

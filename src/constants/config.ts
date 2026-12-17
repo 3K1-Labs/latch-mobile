@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Networks } from '@stellar/stellar-sdk';
 
 import { normalizePasskeyRpId } from '@/src/lib/passkey-rp-id';
+import { APP_VARIANT } from './app-variant';
 import { ACTIVE_NETWORK_STORAGE_KEY } from './network-storage-key';
 
 export { ACTIVE_NETWORK_STORAGE_KEY };
@@ -61,9 +62,10 @@ export const MAINNET_NETWORK: NetworkDetails = {
 // from the user's persisted choice. The app root gates rendering on that
 // hydration, so nothing reads a network value before it is applied.
 //
-// Mainnet is the default: account creation is mainnet-first, so a fresh
-// install with no persisted choice deploys a real account on mainnet rather
-// than testnet.
+// Mainnet is the default for production and staging: account creation is
+// mainnet-first, so a fresh install with no persisted choice deploys a real
+// account on mainnet. The dev variant starts on testnet instead — see
+// defaultNetworkForVariant().
 export let ACTIVE_NETWORK: NetworkDetails = MAINNET_NETWORK;
 
 // Convenience shortcuts derived from the active network
@@ -181,10 +183,26 @@ export async function hydrateActiveNetwork(): Promise<void> {
     // (idempotent) and keeps the two cases symmetric.
     if (stored === 'mainnet') applyNetworkDetails(MAINNET_NETWORK);
     else if (stored === 'testnet') applyNetworkDetails(TESTNET_NETWORK);
-    // No stored choice → keep the module default (mainnet).
+    // No stored choice → the variant's default network.
+    else applyNetworkDetails(defaultNetworkForVariant());
   } catch {
-    // Storage unavailable — keep the mainnet default rather than blocking launch.
+    // Storage unavailable — fall back to the variant's default rather than
+    // blocking launch.
+    applyNetworkDetails(defaultNetworkForVariant());
   }
+}
+
+/**
+ * The network a fresh install starts on, before the user has chosen one.
+ *
+ * Production and staging start on mainnet: account creation is mainnet-first.
+ * The dev variant (Latch Dev) starts on testnet, so onboarding there creates a
+ * testnet account against the testnet API instead of deploying a real mainnet
+ * wallet — and a fresh install has no way to switch network before onboarding.
+ * Not persisted: a later explicit switch is what gets stored.
+ */
+export function defaultNetworkForVariant(): NetworkDetails {
+  return APP_VARIANT === 'development' ? TESTNET_NETWORK : MAINNET_NETWORK;
 }
 
 // ─── Aquarius AMM (swap liquidity, both networks) ─────────────────────────────

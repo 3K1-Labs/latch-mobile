@@ -1,6 +1,5 @@
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
-import { SHEET_HEIGHT } from '@/src/constants/constants';
 import { useNow } from '@/src/hooks/use-now';
 import type { PendingPacketView } from '@/src/hooks/use-pending-packets';
 import { formatTimeRemaining, isExpiringSoon } from '@/src/lib/expiry';
@@ -8,7 +7,15 @@ import { Theme } from '@/src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+} from 'react-native';
+
+import HistoryEmptyState from './HistoryEmptyState';
 
 interface Props {
   requests: PendingPacketView[];
@@ -21,8 +28,6 @@ interface Props {
 
 const truncate = (addr: string): string =>
   addr.length > 10 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
-
-const height = SHEET_HEIGHT / 1.6;
 
 /**
  * History tab pending-filter content. Renders the cosign queue for the
@@ -65,7 +70,12 @@ const PendingCosignList: React.FC<Props> = ({
 
   return (
     <ScrollView
-      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insetBottom + 280 }}
+      contentContainerStyle={{
+        paddingHorizontal: 24,
+        // The empty state lines up with the other filters', which have no top gap.
+        paddingTop: requests.length === 0 ? 0 : 24,
+        paddingBottom: insetBottom + 280,
+      }}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
@@ -76,25 +86,10 @@ const PendingCosignList: React.FC<Props> = ({
       }
     >
       {requests.length === 0 ? (
-        <Box flex={1} justifyContent={'center'} height={height} paddingTop="xl" alignItems="center">
-          <Box
-            width={64}
-            height={64}
-            borderRadius={32}
-            backgroundColor={isDark ? 'gray900' : 'gray100'}
-            justifyContent="center"
-            alignItems="center"
-            mb="m"
-          >
-            <Ionicons name="checkmark-done-outline" size={28} color={theme.colors.textSecondary} />
-          </Box>
-          <Text variant="h10" color="textPrimary" fontWeight="700" textAlign="center" mb="xs">
-            Nothing pending
-          </Text>
-          <Text variant="p7" color="textSecondary" textAlign="center">
-            Transactions awaiting signature will appear here.
-          </Text>
-        </Box>
+        <HistoryEmptyState
+          title="Nothing Pending"
+          subtitle="Transactions awaiting signature will appear here."
+        />
       ) : (
         requests.map((req) => {
           const ready = req.signatureCount >= req.threshold;
@@ -104,7 +99,14 @@ const PendingCosignList: React.FC<Props> = ({
               activeOpacity={0.85}
               onPress={() => router.push({ pathname: '/cosign-review', params: { id: req.id } })}
             >
-              <Box backgroundColor="bg11" borderRadius={16} padding="m" mb="s">
+              <Box
+                backgroundColor="inputBox"
+                borderColor="inputOutline"
+                borderWidth={1}
+                borderRadius={16}
+                mb="s"
+                style={styles.card}
+              >
                 <Box flexDirection="row" alignItems="center" justifyContent="space-between" mb="s">
                   <Box flexDirection="row" alignItems="center" flex={1}>
                     <Box
@@ -163,5 +165,12 @@ const PendingCosignList: React.FC<Props> = ({
     </ScrollView>
   );
 };
+
+const styles = StyleSheet.create({
+  card: {
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+});
 
 export default PendingCosignList;

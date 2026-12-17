@@ -47,12 +47,24 @@ export interface SwapProviderMeta {
 
 export interface SwapBuildResult {
   /**
-   * Soroban operation that performs the swap, with NO auth attached. The
-   * smart-account auth entry is re-derived locally during simulation
-   * (see executeSwapFromSmartAccount), so we only take the routing intent from
-   * the provider and own the auth + fee model ourselves.
+   * Full pre-built Soroban operation, with NO auth attached. Used by the
+   * multisig cosign path (createSwapPacket), which is still bundler-sourced
+   * and needs the actual operation to assemble a packet from.
    */
   operation: xdr.Operation;
+  /**
+   * Base64 XDR of a bare ScVal: the Aquarius router's swap_chained(...)
+   * `swaps_chain` argument (Vec<(pool tokens, pool_index, token_out)>, one
+   * entry per hop). This is what POST /v1/transaction/build-swap's
+   * swap_chain_xdr field expects for the single-signer path — latch-api
+   * reconstructs the swap_chained call itself from this plus
+   * tokenInContractId/amountInRaw/amountOutMinRaw and wraps it in
+   * FeeForwarder.forward(). See BuildSwap in
+   * internal/service/webapp/build_swap_transaction.go (latch-api repo).
+   * Only Aquarius can populate this — Soroswap's aggregator contract has no
+   * equivalent call shape (see registry.ts), so it's optional here.
+   */
+  swapChainXdr?: string;
   /**
    * The quote the operation was actually built from. Equals the input quote
    * unless the provider had to re-route at build time (e.g. Soroswap's
@@ -60,6 +72,14 @@ export interface SwapBuildResult {
    * that will execute — show these, not the original estimate.
    */
   effectiveQuote: SwapQuote;
+  /** SAC contract id of the input token — build-swap's token_in_contract_id. */
+  tokenInContractId: string;
+  /** Input amount in SAC base units — build-swap's amount_in_raw. */
+  amountInRaw: string;
+  /** Minimum output in SAC base units — build-swap's amount_out_min_raw. */
+  amountOutMinRaw: string;
+  /** Router/aggregator contract the operation calls, if build-swap needs it named explicitly. */
+  routerContractId?: string;
 }
 
 export interface SwapProvider extends SwapProviderMeta {

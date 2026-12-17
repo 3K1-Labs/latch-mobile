@@ -15,11 +15,11 @@ import { logout, uploadBackup } from '@/src/api/latch-auth';
 import { deploySmartAccount as deploySmartAccountPasskey } from '@/src/api/passkey';
 import { deploySmartAccount as deploySmartAccountEd25519 } from '@/src/api/smart-account';
 import { discoverMigration } from '@/src/lib/migration';
+import { commitPendingAppearance, loadPendingAppearance } from '@/src/lib/wallet-customisation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { SetupButton, SetupHeading } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
-import Button from '@/src/components/shared/Button';
-import Text from '@/src/components/shared/Text';
 import DeployTimeline, { type DeployStep, type StepStatus } from '@/src/components/deploy/DeployTimeline';
 import {
   getStoredPasskeyLabel,
@@ -29,16 +29,19 @@ import {
 } from '@/src/lib/provision-passkey';
 import { getNetworkId } from '@/src/constants/config';
 import { restoreStellarWallet } from '@/src/lib/seed-wallet';
-import { ASYNC_KEYS, SECURE_KEYS, useWalletStore, type WalletAccount } from '@/src/store/wallet';
-import { Theme } from '@/src/theme/theme';
-import { useTheme } from '@shopify/restyle';
-import { LinearGradient } from 'expo-linear-gradient';
+import {
+  ASYNC_KEYS,
+  avatarKey,
+  SECURE_KEYS,
+  useWalletStore,
+  type WalletAccount,
+} from '@/src/store/wallet';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Image, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Stage =
@@ -129,7 +132,6 @@ async function getOrCreatePasskeyCredentials(): Promise<{
 }
 
 const DeployAccount = () => {
-  const theme = useTheme<Theme>();
   const statusBarStyle = useStatusBarStyle();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -259,12 +261,13 @@ const DeployAccount = () => {
         // leave accounts and activeAccountIndex pointing at a previous session. Always
         // anchoring to index 0 here prevents the signing key from drifting out of sync
         // with the deployed contract.
+        const appearance = flow === 'new-wallet' ? await loadPendingAppearance() : null;
         let account0: WalletAccount;
         if (storedMnemonic) {
           const wallet = restoreStellarWallet(storedMnemonic);
           account0 = {
             index: 0,
-            name: accounts[0]?.name ?? 'Account 1',
+            name: appearance?.name ?? accounts[0]?.name ?? 'Account 1',
             gAddress: wallet.gAddress,
             publicKeyHex: wallet.publicKeyHex,
             smartAccountAddress: deployedAddress,
@@ -273,7 +276,7 @@ const DeployAccount = () => {
         } else {
           account0 = {
             index: -1,
-            name: accounts[0]?.name ?? 'Account 1',
+            name: appearance?.name ?? accounts[0]?.name ?? 'Account 1',
             gAddress: '',
             publicKeyHex: '',
             smartAccountAddress: deployedAddress,
@@ -285,6 +288,17 @@ const DeployAccount = () => {
         const freshAccounts = [account0, ...accounts.slice(1)];
         await SecureStore.setItemAsync(SECURE_KEYS.ACCOUNTS, JSON.stringify(freshAccounts));
         await SecureStore.setItemAsync(SECURE_KEYS.ACTIVE_ACCOUNT_INDEX, '0');
+        if (appearance?.image) {
+          // The app reads avatars from this store, not from the wallet appearance.
+          const raw = await AsyncStorage.getItem(ASYNC_KEYS.AVATARS);
+          const avatars = {
+            ...(raw ? (JSON.parse(raw) as Record<string, string>) : {}),
+            [avatarKey(account0)]: appearance.image,
+          };
+          await AsyncStorage.setItem(ASYNC_KEYS.AVATARS, JSON.stringify(avatars));
+          useWalletStore.setState({ avatars });
+        }
+        if (appearance) await commitPendingAppearance(deployedAddress, appearance);
 
         // ── Step 5: mark onboarding complete and hydrate store ────────────────
         await AsyncStorage.setItem('latch_onboarding_complete', 'true');
@@ -357,6 +371,14 @@ const DeployAccount = () => {
     // shared wallet will be appended as a second account in shared-wallet-review.
     if (flow === 'shared') {
       router.replace('/(onboarding)/create-shared');
+      return;
+    }
+
+    if (flow === 'new-wallet') {
+      router.replace({
+        pathname: '/(onboarding)/wallet-ready',
+        params: { accountAddress: address },
+      });
       return;
     }
 
@@ -442,19 +464,12 @@ const DeployAccount = () => {
         : 'This usually takes a few moments. Keep the app open.';
 
   return (
-    <Box flex={1} backgroundColor="mainBackground">
-      <LinearGradient
-        colors={[theme.colors.gradientLight, theme.colors.gradientDark]}
-        locations={[0, 0.2772]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 0.9 }}
-        style={StyleSheet.absoluteFill}
-      />
+    <Box flex={1} backgroundColor="surfaceBase">
       <StatusBar style={statusBarStyle} />
 
       <Box
         flex={1}
-        paddingHorizontal="xl"
+        paddingHorizontal="l"
         style={{ paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 24) }}
       >
         {/* Logo */}
@@ -466,12 +481,7 @@ const DeployAccount = () => {
 
         {/* Hero */}
         <Box mt="xxl">
-          <Text variant="h7" fontSize={30} fontWeight="700" color="textPrimary" lineHeight={38}>
-            {heading}
-          </Text>
-          <Text variant="body" color="textSecondary" mt="s" lineHeight={22}>
-            {subheading}
-          </Text>
+          <SetupHeading title={heading} subtitle={subheading} align="left" />
         </Box>
 
         {/* Timeline */}
@@ -483,13 +493,7 @@ const DeployAccount = () => {
 
         {/* Error recovery — bottom anchored */}
         {stage === 'error' && (
-          <Button
-            label="Try Again"
-            variant="primary"
-            onPress={retry}
-            bg="primary700"
-            labelColor="black"
-          />
+          <SetupButton label="Try Again" onPress={retry} />
         )}
       </Box>
     </Box>

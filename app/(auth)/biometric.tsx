@@ -1,6 +1,11 @@
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
+import {
+  CompactSwitch,
+  RoundBackButton,
+  SetupButton,
+  SetupTitle,
+} from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
-import Button from '@/src/components/shared/Button';
 import Text from '@/src/components/shared/Text';
 import { hashPin } from '@/src/lib/hash-pin';
 import {
@@ -17,7 +22,6 @@ import { Theme } from '@/src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@shopify/restyle';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
@@ -31,7 +35,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Vibration,
-  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -100,6 +103,7 @@ const Biometrics = () => {
   const [biometricLabel, setBiometricLabel] = useState('Biometrics');
   const [biometricIcon, setBiometricIcon] = useState<'scan' | 'finger-print'>('scan');
   const [biometricEnabledForUnlock, setBiometricEnabledForUnlock] = useState(false);
+  const [biometricUnlockOn, setBiometricUnlockOn] = useState(true);
 
   const keySize = (width - theme.spacing.m * 2 - theme.spacing.m * 2) / 3;
 
@@ -114,19 +118,29 @@ const Biometrics = () => {
 
   /** Record biometric-unlock capability (if any) and move on to PIN setup. */
   const finishPasskeySetup = useCallback(async () => {
-    // Recorded, not gated on: biometric unlock is offered on device
-    // capability alone. Written only when the device actually has enrolled
-    // biometrics so the flag stays meaningful.
+    // 'false' is an explicit opt-out and unlock honours it. No value means the
+    // user was never asked, so unlock goes by device capability.
     const hasHardware = await LocalAuthentication.hasHardwareAsync();
     const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-    if (hasHardware && isEnrolled) {
+    if (!biometricUnlockOn) {
+      await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, 'false');
+    } else if (hasHardware && isEnrolled) {
       await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, 'true');
+    } else {
+      await AsyncStorage.removeItem(BIOMETRIC_ENABLED_KEY);
+    }
+    if (from === 'new-wallet') {
+      router.replace({
+        pathname: '/(onboarding)/deploy-account',
+        params: { flow: 'new-wallet' },
+      });
+      return;
     }
     // set-pin will forward through the rest of onboarding once confirmed.
     router.replace(
       from ? { pathname: '/(onboarding)/set-pin', params: { from } } : '/(onboarding)/set-pin',
     );
-  }, [from, router]);
+  }, [biometricUnlockOn, from, router]);
 
   /**
    * Creates the device-only key and continues — only ever called after
@@ -326,10 +340,11 @@ const Biometrics = () => {
         setBiometricIcon('finger-print');
       }
 
-      // 2. Use biometrics if the device has them enrolled; PIN is always the fallback.
+      // 2. Use biometrics if enrolled and not switched off in setup; PIN is always the fallback.
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
       const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-      const biometricAvailable = hasHardware && isEnrolled;
+      const optedOut = (await AsyncStorage.getItem(BIOMETRIC_ENABLED_KEY)) === 'false';
+      const biometricAvailable = hasHardware && isEnrolled && !optedOut;
       setBiometricEnabledForUnlock(biometricAvailable);
 
       if (biometricAvailable) {
@@ -499,243 +514,187 @@ const Biometrics = () => {
   // ─── Unlock UI ────────────────────────────────────────────────────────────
 
   if (isUnlockMode) {
-    return (
-      <Box flex={1} backgroundColor="onboardingbg">
-        <LinearGradient
-          colors={['rgba(50, 60, 14, 0.74)', '#121212']}
-          locations={[0, 0.2772]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 0.91 }}
-          style={StyleSheet.absoluteFill}
+    const resetting = pinResetPhase !== 'idle';
+    const activeLen = !resetting
+      ? pin.length
+      : (pinResetPhase === 'set' ? newPin : newPinConfirm).length;
+    const activeError = !resetting ? pinError : newPinError;
+
+    const renderBiometricGlyph = (size: number) =>
+      biometricIcon === 'finger-print' ? (
+        <Ionicons name="finger-print" size={size} color="#FFC508" />
+      ) : (
+        <Image
+          source={require('@/src/assets/images/face_id.png')}
+          style={{ width: size, height: size, tintColor: '#FFC508' }}
+          resizeMode="contain"
         />
+      );
+
+    return (
+      <Box
+        flex={1}
+        backgroundColor="surfaceBase"
+        style={{ paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 24) }}
+      >
         <StatusBar style={statusBarStyle} />
-        <View style={{ flex: 1 }}>
-          {/* Header */}
-          <Box
-            flexDirection="row"
-            justifyContent="space-between"
-            alignItems="center"
-            mt="xxl"
-            mb="m"
-            paddingHorizontal="m"
-            style={{ paddingTop: insets.top }}
-          >
-            {showPin && biometricEnabledForUnlock ? (
-              <TouchableOpacity onPress={handleCancelPin} hitSlop={12}>
-                <Ionicons name="chevron-back" size={24} color={theme.colors.textPrimary} />
-              </TouchableOpacity>
-            ) : (
-              <Box width={24} />
-            )}
-            <Image
-              source={require('@/src/assets/images/logoLoading.png')}
-              style={{ width: 35, height: 35 }}
-              resizeMode="contain"
-            />
-            <Box width={24} />
-          </Box>
 
-          {showPin ? (
-            <>
-              {/* PIN title */}
-              <Box alignItems="center" mt="xl" paddingHorizontal="m">
-                <Text
-                  variant="h8"
-                  fontSize={28}
-                  fontWeight="700"
-                  textAlign="center"
-                  color="textPrimary"
-                >
-                  {pinResetPhase === 'set'
-                    ? 'Set a New PIN'
-                    : pinResetPhase === 'confirm'
-                      ? 'Confirm New PIN'
-                      : 'Welcome Back'}
-                </Text>
-                {pinResetPhase !== 'idle' ? (
-                  <Text
-                    variant="body"
-                    color={newPinError ? 'danger900' : 'textSecondary'}
-                    mt="s"
-                    textAlign="center"
-                  >
-                    {newPinError
-                      ? "PINs don't match. Try again."
-                      : pinResetPhase === 'set'
-                        ? 'Choose a new 4-digit PIN'
-                        : 'Enter it once more to confirm'}
-                  </Text>
-                ) : lockedUntil ? (
-                  <Text variant="body" color="danger900" mt="s" textAlign="center">
-                    Too many attempts. Try again in {lockoutSecondsLeft}s
-                  </Text>
-                ) : (
-                  <Text variant="body" color="textSecondary" mt="s" textAlign="center">
-                    Enter your PIN to unlock
-                  </Text>
-                )}
-              </Box>
-
-              {/* PIN dots */}
-              <Box flexDirection="row" justifyContent="center" mt="xl" mb="l" gap="l">
-                {Array.from({ length: PIN_LENGTH }).map((_, i) => {
-                  const activeLen =
-                    pinResetPhase === 'idle'
-                      ? pin.length
-                      : (pinResetPhase === 'set' ? newPin : newPinConfirm).length;
-                  const activeError = pinResetPhase === 'idle' ? pinError : newPinError;
-                  return (
-                    <View
-                      key={i}
-                      style={[
-                        styles.dot,
-                        i < activeLen
-                          ? {
-                              backgroundColor: activeError
-                                ? theme.colors.danger900
-                                : theme.colors.primary700,
-                            }
-                          : { backgroundColor: theme.colors.gray900, opacity: 0.8 },
-                      ]}
-                    />
-                  );
-                })}
-              </Box>
-
-              {/* {pinResetPhase === 'idle' && (
-                <TouchableOpacity
-                  onPress={handleForgotPin}
-                  hitSlop={12}
-                  style={{ alignItems: 'center', marginBottom: theme.spacing.l }}
-                >
-                  <Text variant="p7" color="primary700">
-                    Forgot PIN?
-                  </Text>
-                </TouchableOpacity>
-              )} */}
-
-              {/* Keypad */}
-              <Box flex={1} justifyContent="flex-end" paddingHorizontal="m" pb="m">
-                {KEYPAD_ROWS.map((row, rIdx) => (
-                  <Box key={rIdx} flexDirection="row" justifyContent="space-between" mb="m">
-                    {row.map((key, kIdx) => {
-                      if (key === '') {
-                        // Biometric shortcut — only on the normal unlock keypad. Reset
-                        // entry got here BY biometric auth already succeeding, so
-                        // there's nothing to shortcut to.
-                        return pinResetPhase === 'idle' && biometricEnabledForUnlock ? (
-                          <TouchableOpacity
-                            key={kIdx}
-                            activeOpacity={0.6}
-                            onPress={triggerBiometrics}
-                            style={{ width: keySize, height: 64 }}
-                          >
-                            <Box
-                              flex={1}
-                              backgroundColor={statusBarStyle !== 'light' ? 'text50' : 'gray900'}
-                              borderRadius={16}
-                              justifyContent="center"
-                              alignItems="center"
-                            >
-                              <Ionicons
-                                name={biometricIcon}
-                                size={28}
-                                color={theme.colors.primary700}
-                              />
-                            </Box>
-                          </TouchableOpacity>
-                        ) : (
-                          <Box key={kIdx} style={{ width: keySize, height: 64 }} />
-                        );
-                      }
-
-                      return (
-                        <TouchableOpacity
-                          key={kIdx}
-                          activeOpacity={0.6}
-                          onPress={() =>
-                            pinResetPhase === 'idle' ? handlePinKey(key) : handleResetPinKey(key)
-                          }
-                          style={{ width: keySize, height: 64 }}
-                        >
-                          <Box
-                            flex={1}
-                            backgroundColor={statusBarStyle !== 'light' ? 'text50' : 'gray900'}
-                            borderRadius={16}
-                            justifyContent="center"
-                            alignItems="center"
-                          >
-                            {key === 'del' ? (
-                              <Ionicons
-                                name="backspace-outline"
-                                size={28}
-                                color={theme.colors.textPrimary}
-                              />
-                            ) : (
-                              <Text
-                                variant="h8"
-                                fontSize={24}
-                                fontWeight="600"
-                                color={statusBarStyle === 'light' ? 'textPrimary' : 'gray900'}
-                              >
-                                {key}
-                              </Text>
-                            )}
-                          </Box>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </Box>
-                ))}
-              </Box>
-            </>
+        <Box flexDirection="row" alignItems="center" justifyContent="space-between" px="l">
+          {showPin && biometricEnabledForUnlock ? (
+            <RoundBackButton onPress={handleCancelPin} />
           ) : (
-            <>
-              {/* Waiting for biometrics */}
-              <Box flex={1} justifyContent="center" alignItems="center" gap="xl">
+            <Box width={40} height={40} />
+          )}
+          <Image
+            source={require('@/src/assets/images/logoLoading.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Box width={40} />
+        </Box>
+
+        {showPin ? (
+          <>
+            <Box alignItems="center" px="l" style={styles.pinTitle}>
+              <Text fontSize={20} lineHeight={28} fontFamily="SFproMedium" color="textPrimary" textAlign="center">
+                {pinResetPhase === 'set'
+                  ? 'Set a New PIN'
+                  : pinResetPhase === 'confirm'
+                    ? 'Confirm New PIN'
+                    : 'Welcome Back'}
+              </Text>
+              <Text
+                fontSize={16}
+                lineHeight={24}
+                color={(resetting ? newPinError : !!lockedUntil) ? 'danger900' : 'textSubheading'}
+                textAlign="center"
+                mt="s"
+              >
+                {resetting
+                  ? newPinError
+                    ? "PINs don't match. Try again."
+                    : pinResetPhase === 'set'
+                      ? 'Choose a new 4-digit PIN'
+                      : 'Enter it once more to confirm'
+                  : lockedUntil
+                    ? `Too many attempts. Try again in ${lockoutSecondsLeft}s`
+                    : 'Enter your PIN to unlock'}
+              </Text>
+            </Box>
+
+            <Box flexDirection="row" justifyContent="center" style={styles.pinBoxes}>
+              {Array.from({ length: PIN_LENGTH }).map((_, i) => (
                 <Box
-                  backgroundColor="bg800"
+                  key={i}
+                  width={48}
+                  height={48}
                   borderRadius={16}
-                  height={115}
-                  width={115}
+                  borderWidth={1}
                   alignItems="center"
                   justifyContent="center"
+                  backgroundColor="inputBox"
+                  borderColor={activeError ? 'danger900' : 'inputOutline'}
                 >
-                  {biometricIcon === 'finger-print' ? (
-                    <Ionicons name="finger-print" size={80} color={theme.colors.primary700} />
-                  ) : (
-                    <Image
-                      source={require('@/src/assets/images/face_id.png')}
-                      style={{ width: 80, height: 80, tintColor: theme.colors.primary700 }}
-                      resizeMode="contain"
+                  {i < activeLen && (
+                    <Box
+                      style={styles.pinMask}
+                      backgroundColor={activeError ? 'danger900' : 'textPrimary'}
                     />
                   )}
                 </Box>
-                <Text variant="h8" fontSize={24} textAlign="center" color="textPrimary">
-                  Unlock with {biometricLabel}
-                </Text>
-              </Box>
+              ))}
+            </Box>
 
-              <Box paddingHorizontal="m" pb="xl">
-                <Button
-                  label={`Use ${biometricLabel}`}
-                  variant="primary"
-                  onPress={triggerBiometrics}
-                  bg="primary700"
-                  labelColor="black"
-                />
-                <Button
-                  label="Use PIN instead"
-                  variant="outline"
-                  onPress={() => setShowPin(true)}
-                  mt="m"
-                  borderColor={statusBarStyle === 'light' ? 'textWhite' : 'textDark900'}
-                  labelColor={statusBarStyle === 'light' ? 'textWhite' : 'black'}
-                />
+            <Box flex={1} justifyContent="flex-end" px="m" gap="sm">
+              {KEYPAD_ROWS.map((row, rIdx) => (
+                <Box key={rIdx} flexDirection="row" justifyContent="space-between">
+                  {row.map((key, kIdx) => {
+                    if (key === '') {
+                      // Biometric shortcut — only on the normal unlock keypad. Reset
+                      // entry got here BY biometric auth already succeeding, so
+                      // there's nothing to shortcut to.
+                      return !resetting && biometricEnabledForUnlock ? (
+                        <TouchableOpacity
+                          key={kIdx}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Unlock with ${biometricLabel}`}
+                          activeOpacity={0.6}
+                          onPress={triggerBiometrics}
+                          style={[styles.key, { borderColor: theme.colors.inputOutline, backgroundColor: theme.colors.inputBox }, { width: keySize }]}
+                        >
+                          {renderBiometricGlyph(26)}
+                        </TouchableOpacity>
+                      ) : (
+                        <Box key={kIdx} style={{ width: keySize, height: 64 }} />
+                      );
+                    }
+
+                    return (
+                      <TouchableOpacity
+                        key={kIdx}
+                        accessibilityRole="button"
+                        accessibilityLabel={key === 'del' ? 'Delete' : key}
+                        activeOpacity={0.6}
+                        onPress={() => (!resetting ? handlePinKey(key) : handleResetPinKey(key))}
+                        style={[styles.key, { borderColor: theme.colors.inputOutline, backgroundColor: theme.colors.inputBox }, { width: keySize }]}
+                      >
+                        {key === 'del' ? (
+                          <Ionicons name="backspace-outline" size={26} color={theme.colors.textPrimary} />
+                        ) : (
+                          <Text fontSize={24} lineHeight={30} fontFamily="SFproMedium" color="textPrimary">
+                            {key}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </Box>
+              ))}
+            </Box>
+          </>
+        ) : (
+          <>
+            <Box flex={1} justifyContent="center" alignItems="center" px="l">
+              <Box
+                alignItems="center"
+                justifyContent="center"
+                backgroundColor="inputBox"
+                borderColor="inputOutline"
+                borderWidth={1}
+                style={styles.biometricCard}
+              >
+                {renderBiometricGlyph(64)}
               </Box>
-            </>
-          )}
-        </View>
+              <Text
+                fontSize={20}
+                lineHeight={28}
+                fontFamily="SFproMedium"
+                color="textPrimary"
+                textAlign="center"
+                style={styles.unlockTitle}
+              >
+                Unlock with {biometricLabel}
+              </Text>
+              <Text fontSize={16} lineHeight={24} color="textSubheading" textAlign="center" mt="xs">
+                Your wallet is locked. Verify it&apos;s you to continue.
+              </Text>
+            </Box>
+
+            <Box px="l" gap="sm">
+              <SetupButton label={`Use ${biometricLabel}`} onPress={triggerBiometrics} />
+              <TouchableOpacity
+                accessibilityRole="button"
+                activeOpacity={0.8}
+                onPress={() => setShowPin(true)}
+                style={[styles.secondaryButton, { backgroundColor: theme.colors.inputBox, borderColor: theme.colors.inputOutline }]}
+              >
+                <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+                  Use PIN instead
+                </Text>
+              </TouchableOpacity>
+            </Box>
+          </>
+        )}
       </Box>
     );
   }
@@ -745,105 +704,111 @@ const Biometrics = () => {
   // Don't render anything until the biometric-availability check resolves;
   // devices without biometrics are redirected to PIN setup before this point.
   if (checkingSetup) {
-    return <Box flex={1} backgroundColor="onboardingbg" />;
+    return <Box flex={1} backgroundColor="surfaceBase" />;
   }
 
   return (
     <Box
       flex={1}
-      backgroundColor="onboardingbg"
-      paddingHorizontal="m"
-      style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+      backgroundColor="surfaceBase"
+      paddingHorizontal="l"
+      style={{ paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 24) }}
     >
-      <LinearGradient
-        colors={['rgba(50, 60, 14, 0.74)', '#121212']}
-        locations={[0, 0.2772]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 0.9 }}
-        style={StyleSheet.absoluteFill}
-      />
       <StatusBar style={statusBarStyle} />
 
-      {/* Header */}
-      <Box flexDirection="row" justifyContent="space-between" alignItems="center" mb="m">
-        <TouchableOpacity
-          onPress={() => {
-            if (router.canGoBack()) router.back();
-          }}
-          disabled={isProcessing}
-        >
-          <Ionicons
-            name="chevron-back"
-            size={24}
-            color={isProcessing ? theme.colors.textSecondary : theme.colors.textPrimary}
+      <RoundBackButton
+        onPress={() => {
+          if (router.canGoBack()) router.back();
+        }}
+        disabled={isProcessing}
+      />
+
+      <Box style={{ marginTop: 56 }}>
+        <SetupTitle title="Protect Your Account">
+          Add Biometric security to make sure only you have access to your Wallet.
+        </SetupTitle>
+      </Box>
+
+      <Box
+        flexDirection="row"
+        alignItems="center"
+        gap="m"
+        backgroundColor="inputBox"
+        borderWidth={1}
+        borderColor="inputOutline"
+        borderRadius={24}
+        height={80}
+        style={{ marginTop: 48, paddingLeft: 24, paddingRight: 20 }}
+      >
+        {biometricIcon === 'finger-print' ? (
+          <Ionicons name="finger-print" size={28} color="#FFC508" />
+        ) : (
+          <Image
+            source={require('@/src/assets/images/face_id.png')}
+            style={{ width: 28, height: 28, tintColor: '#FFC508' }}
+            resizeMode="contain"
           />
-        </TouchableOpacity>
-        <Image
-          source={require('@/src/assets/images/logoLoading.png')}
-          style={{ width: 35, height: 35 }}
-          resizeMode="contain"
-        />
-        <Box width={24} />
-      </Box>
-
-      {/* Title */}
-      <Box alignItems="center" mt="l">
-        <Text variant="h7" fontSize={32} textAlign="center">
-          Secure Your Account
-        </Text>
-        <Text
-          variant="p5"
-          color="textSecondary"
-          mt="xs"
-          textAlign="center"
-          style={{ width: '80%' }}
-        >
-          Gain quick and secure access to your account using biometrics.
-        </Text>
-      </Box>
-
-      {/* Biometric Icon */}
-      <Box flex={1} justifyContent="center" alignItems="center">
-        <Box
-          backgroundColor="bg800"
-          borderRadius={16}
-          height={115}
-          width={115}
-          alignItems="center"
-          justifyContent="center"
-        >
-          {biometricIcon === 'finger-print' ? (
-            <Ionicons name="finger-print" size={80} color={theme.colors.primary700} />
-          ) : (
-            <Image
-              source={require('@/src/assets/images/face_id.png')}
-              style={{ width: 80, height: 80, tintColor: theme.colors.primary700 }}
-              resizeMode="contain"
-            />
-          )}
+        )}
+        <Box flex={1}>
+          <Text variant="p6" lineHeight={24} letterSpacing={0} color="textPrimary">
+            {biometricLabel}
+          </Text>
+          <Text variant="p7" lineHeight={22} letterSpacing={0} color="textSubheading">
+            Use {biometricLabel} Authentication
+          </Text>
         </Box>
-      </Box>
-
-      {/* Buttons */}
-      <Box pb="xl" gap={'m'}>
-        <Button
-          label="Continue"
-          variant="primary"
-          onPress={provisionAndContinue}
-          bg="primary700"
-          labelColor="black"
-          disabled={isProcessing}
+        <CompactSwitch
+          value={biometricUnlockOn}
+          onValueChange={setBiometricUnlockOn}
+          label={`Use ${biometricLabel} to unlock`}
         />
       </Box>
+
+      <Box flex={1} />
+
+      <SetupButton label="Continue" busy={isProcessing} onPress={provisionAndContinue} />
     </Box>
   );
 };
 
 const styles = StyleSheet.create({
-  dot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  logo: {
+    width: 35,
+    height: 35,
+  },
+  pinTitle: {
+    marginTop: 40,
+  },
+  pinBoxes: {
+    gap: 14,
+    marginTop: 32,
+  },
+  pinMask: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  key: {
+    height: 64,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  biometricCard: {
+    width: 115,
+    height: 115,
+    borderRadius: 24,
+  },
+  unlockTitle: {
+    marginTop: 32,
+  },
+  secondaryButton: {
+    height: 48,
+    borderRadius: 100,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 

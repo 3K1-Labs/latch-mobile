@@ -13,7 +13,7 @@ import {
   STELLAR_NETWORK_PASSPHRASE,
   STELLAR_RPC_URL,
 } from '@/src/constants/config';
-import { getMySignerKey } from '@/src/lib/cosign-packet-flow';
+import { getMySignerKeyForWallet } from '@/src/lib/cosign-packet-flow';
 
 export interface RosterMember {
   /** Canonical signer key — stable id for rendering. */
@@ -50,7 +50,7 @@ export function useMultisigRoster(address: string | null | undefined) {
       const p = simParams();
       const [rule, myKey] = await Promise.all([
         fetchDefaultContextRule(p, address as string),
-        getMySignerKey(),
+        getMySignerKeyForWallet(address as string),
       ]);
 
       let threshold = rule.signers.length;

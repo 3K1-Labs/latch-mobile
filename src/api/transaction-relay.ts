@@ -22,10 +22,9 @@ import { toBase64, txToBase64 } from '@/src/api/smart-account';
 import { getNetworkId } from '@/src/constants/config';
 import { ensureWalletSession, getWalletSessionWithoutSignIn } from '@/src/lib/wallet-auth';
 import { SECURE_KEYS, useWalletStore, type WalletAccount } from '@/src/store/wallet';
-import { API_BASE_URL } from '@/src/constants/api-host';
+import { apiBaseUrl } from '@/src/constants/api-host';
 
-const API_ROOT = API_BASE_URL;
-const API_BASE = `${API_ROOT}/v1/transaction`;
+const API_PATH = '/v1/transaction';
 
 export interface RelayResult {
   hash: string;
@@ -57,8 +56,11 @@ function activeWalletAccount(): WalletAccount | undefined {
  * matching the deposit-intent flow; otherwise uses the wallet-scope session.
  * Signing in reads a biometric-gated passkey, so it only happens here because
  * the caller is already in a user-initiated send.
+ *
+ * Exported for transaction-build.ts's build-send/build-swap calls, which hit
+ * the same `/v1/transaction` family and need the same token precedence.
  */
-async function accessToken(): Promise<string> {
+export async function accessToken(): Promise<string> {
   const emailToken = await SecureStore.getItemAsync(SECURE_KEYS.ACCESS_TOKEN);
   if (emailToken) return emailToken;
 
@@ -73,7 +75,7 @@ async function accessToken(): Promise<string> {
 function xhrGet(path: string, token: string): Promise<{ status: number; body: any }> {
   return new Promise((resolve, reject) => {
     const req = new XMLHttpRequest();
-    req.open('GET', `${API_BASE}${path}`, true);
+    req.open('GET', `${apiBaseUrl()}${API_PATH}${path}`, true);
     req.setRequestHeader('Accept', 'application/json');
     req.setRequestHeader('Authorization', `Bearer ${token}`);
     req.timeout = 30000;
@@ -93,7 +95,7 @@ function xhrGet(path: string, token: string): Promise<{ status: number; body: an
 function xhrPost(path: string, body: object, token: string): Promise<{ status: number; body: any }> {
   return new Promise((resolve, reject) => {
     const req = new XMLHttpRequest();
-    req.open('POST', `${API_BASE}${path}`, true);
+    req.open('POST', `${apiBaseUrl()}${API_PATH}${path}`, true);
     req.setRequestHeader('Content-Type', 'application/json');
     req.setRequestHeader('Accept', 'application/json');
     req.setRequestHeader('Authorization', `Bearer ${token}`);
@@ -130,13 +132,13 @@ function authEntriesFrom(tx: Transaction): string[] {
 }
 
 /**
- * Submit an assembled, auth-signed transaction for the bundler to pay for.
- *
- * Pass the transaction exactly as it would have been submitted directly: the
- * server keeps only its host function and auth entries and rebuilds the rest.
+ * Submit an already-serialized tx + auth entries (base64 XDR) to
+ * `/v1/transaction/submit`. Shared by `submitViaBundler` (which derives these
+ * from a client-built `Transaction`) and `submitBuiltTransaction` (which takes
+ * them as returned by `/v1/transaction/build-send` / `build-swap`, with one
+ * entry replaced by our signature).
  */
-export async function submitViaBundler(tx: Transaction): Promise<RelayResult> {
-  const authEntries = authEntriesFrom(tx);
+async function submitPrepared(txXdr: string, authEntries: string[]): Promise<RelayResult> {
   if (authEntries.length === 0) {
     throw new Error('transaction has no Soroban auth entries to submit');
   }
@@ -145,7 +147,7 @@ export async function submitViaBundler(tx: Transaction): Promise<RelayResult> {
   const res = await xhrPost(
     '/submit',
     {
-      tx_xdr: txToBase64(tx),
+      tx_xdr: txXdr,
       auth_entries: authEntries,
       network: getNetworkId(),
     },
@@ -163,6 +165,30 @@ export async function submitViaBundler(tx: Transaction): Promise<RelayResult> {
     status: res.body.data.status ?? 'PENDING',
     resultMetaXdr: res.body.data.result_meta_xdr ?? '',
   };
+}
+
+/**
+ * Submit an assembled, auth-signed transaction for the bundler to pay for.
+ *
+ * Pass the transaction exactly as it would have been submitted directly: the
+ * server keeps only its host function and auth entries and rebuilds the rest.
+ */
+export async function submitViaBundler(tx: Transaction): Promise<RelayResult> {
+  return submitPrepared(txToBase64(tx), authEntriesFrom(tx));
+}
+
+/**
+ * Submit the result of `/v1/transaction/build-send` or `build-swap` once the
+ * smart-account auth entry has been signed: `txXdr` and `authEntries` are
+ * taken as returned by the build call, with `authEntries[smartAccountAuthEntryIndex]`
+ * replaced by the signed entry. Unlike `submitViaBundler`, the fee here is
+ * charged to the wallet (FeeForwarder), not sponsored by the bundler.
+ */
+export async function submitBuiltTransaction(
+  txXdr: string,
+  authEntries: string[],
+): Promise<RelayResult> {
+  return submitPrepared(txXdr, authEntries);
 }
 
 // The bundler G-address, cached per network for the process lifetime. It only

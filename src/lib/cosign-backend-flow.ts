@@ -36,9 +36,10 @@ import {
 } from '@/src/lib/cosign-crypto';
 import type { CosignPacket } from '@/src/lib/cosign-packet';
 import {
-  getMySignerKey,
+  getMySignerKeyForWallet,
   onChainThreshold,
   pickSigner,
+  pickSignerForWallet,
   type CreateTransferPacketParams,
 } from '@/src/lib/cosign-packet-flow';
 import {
@@ -159,8 +160,7 @@ function decryptedEntries(raw: CosignRequestRaw, w: ResolvedWallet): CollectedEn
 export async function createTransferRequest(p: CreateTransferPacketParams): Promise<CosignPacket> {
   const account = p.multisigAccount.smartAccountAddress;
   if (!account) throw new Error('This multisig wallet is not deployed yet.');
-  const me = pickSigner();
-  if (!me) throw new Error('No personal account on this device to sign with.');
+  const me = await pickSignerForWallet(account);
 
   // Creator generates the wallet's key on first send if absent (idempotent —
   // returns the wizard-created key when present). Members get it via the
@@ -226,15 +226,16 @@ export async function getRequest(id: string): Promise<CosignPacket | null> {
 }
 
 export async function approveRequest(id: string): Promise<CosignPacket> {
-  const me = pickSigner();
-  if (!me) throw new Error('No personal account on this device to sign with.');
-
   return withWalletToken(async (t) => {
     const raw = await getCosignRequest(t, id);
     const w = await resolveWallet(raw.queueIndex);
     if (!w) throw new Error("This wallet's encryption key isn't on this device.");
 
-    const myKey = await getMySignerKey();
+    // Resolved AFTER w.address is known — must match a signer actually
+    // registered on THIS wallet, not whatever account happens to be active.
+    const me = await pickSignerForWallet(w.address);
+
+    const myKey = await getMySignerKeyForWallet(w.address);
     const myBlind = myKey ? blindSignerId(w.wck, myKey) : null;
     if (myBlind && raw.signatures.some((s) => s.blindSignerId === myBlind)) {
       throw new Error('You have already approved this transfer.');
@@ -265,7 +266,7 @@ export async function approveRequest(id: string): Promise<CosignPacket> {
  * uses. Without this the comparison can't match and the Approve button never clears.
  */
 export async function canApprove(packet: CosignPacket): Promise<boolean> {
-  const myKey = await getMySignerKey();
+  const myKey = await getMySignerKeyForWallet(packet.smartAccountAddress);
   if (!myKey) return false;
   const wck = await getWalletCosignKey(packet.smartAccountAddress);
   if (!wck) return false; // no key → can't derive blind id (and couldn't sign anyway)

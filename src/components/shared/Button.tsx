@@ -7,7 +7,13 @@ import {
   VariantProps,
 } from '@shopify/restyle';
 import React from 'react';
-import { ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
+import {
+  ActivityIndicator,
+  StyleProp,
+  StyleSheet,
+  TextStyle,
+  TouchableOpacity,
+} from 'react-native';
 import { Theme } from '../../theme/theme';
 import Box, { BoxProps } from './Box';
 import Text from './Text';
@@ -33,6 +39,7 @@ interface Props extends BoxProps {
   leftIcon?: any;
   rightIcon?: keyof typeof Ionicons.glyphMap;
   labelColor?: keyof Theme['colors'];
+  labelStyle?: StyleProp<TextStyle>;
 }
 
 const Button: React.FC<Props> = ({
@@ -44,14 +51,21 @@ const Button: React.FC<Props> = ({
   leftIcon,
   rightIcon,
   labelColor,
+  labelStyle,
   bg,
   ...rest
 }) => {
   const theme = useTheme<Theme>();
 
   // Determine label and icon colors based on variant
+  // Yellow variants take black; secondary's fixed dark brown takes white; the
+  // rest sit on the page, so their label follows the theme.
   const isLightBackground = variant === 'primary' || variant === 'highlight';
-  const defaultLabelColor = isLightBackground ? 'black' : 'white';
+  const defaultLabelColor: keyof Theme['colors'] = isLightBackground
+    ? 'black'
+    : variant === 'secondary'
+      ? 'white'
+      : 'textPrimary';
   const finalLabelColor = labelColor || defaultLabelColor;
 
   return (
@@ -72,7 +86,7 @@ const Button: React.FC<Props> = ({
           <ActivityIndicator color={theme.colors.primary700} />
         </Box>
       )}
-      <Text variant="body" fontWeight="bold" color={finalLabelColor} style={styles.label}>
+      <Text variant="body" fontWeight="bold" color={finalLabelColor} style={[styles.label, labelStyle]}>
         {label}
       </Text>
       {rightIcon && (

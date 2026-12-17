@@ -16,6 +16,7 @@ import { buildApprovedNamespaces, getSdkError } from '@walletconnect/utils';
 
 import { txToBase64 } from '@/src/api/smart-account';
 import { submitAndConfirm } from '@/src/api/soroban-rpc';
+import { APP_SCHEME } from '@/src/constants/app-variant';
 import { ACTIVE_NETWORK, STELLAR_RPC_URL } from '@/src/constants/config';
 import { deriveWalletAtIndex } from '@/src/lib/seed-wallet';
 import { reviewSessionRequest } from '@/src/lib/wc-request-review';
@@ -29,14 +30,15 @@ export function getWcChain(): string {
 const WC_METHODS = ['stellar_signXDR', 'stellar_signAndSubmitXDR'];
 const WC_EVENTS = ['accountsChanged'];
 
-const PROJECT_ID = process.env.EXPO_PUBLIC_WALLETCONNECT_PROJECT_ID ?? '5f9dfc3d26a8876949217421446ed931';
+const PROJECT_ID =
+  process.env.EXPO_PUBLIC_WALLETCONNECT_PROJECT_ID ?? '5f9dfc3d26a8876949217421446ed931';
 
 const METADATA = {
   name: 'Latch',
   description: 'Stellar Smart Account Wallet',
   url: 'https://getlatch.co',
   icons: ['https://getlatch.co/icon.png'],
-  redirect: { native: 'latch://' },
+  redirect: { native: `${APP_SCHEME}://` },
 };
 
 export let walletKit: IWalletKit | null = null;
@@ -46,11 +48,10 @@ export let walletKit: IWalletKit | null = null;
 // rejects the socket when it isn't on the Reown project's allowlist. Reporting
 // what the relay actually saw is the only way to tell that apart from a plain
 // network failure — a release build's bundle id differs from the dev one
-// (app.config.js switches on APP_NAME), so this fails on TestFlight only.
+// (app.config.js switches on APP_VARIANT), so this fails on TestFlight only.
 export function getRelayAppId(): string | undefined {
   const relayer = walletKit?.core.relayer as
-    | { bundleId?: string; packageName?: string }
-    | undefined;
+    { bundleId?: string; packageName?: string } | undefined;
   return relayer?.bundleId ?? relayer?.packageName;
 }
 

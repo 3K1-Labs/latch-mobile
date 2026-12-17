@@ -84,6 +84,11 @@ const optionalEnv = {
   EXPO_PUBLIC_SOROBAN_RPC_URL_MAINNET: httpUrl().optional(),
   EXPO_PUBLIC_FACTORY_ADDRESS_MAINNET: z.string().optional(),
 
+  // latch-api base URL for testnet (src/constants/api-host.ts). Absent, every
+  // network falls back to EXPO_PUBLIC_API_BASE_URL — today's single-backend
+  // behavior — so this is opt-in, not required.
+  EXPO_PUBLIC_STAGING_API_BASE_URL: httpUrl().optional(),
+
   // ─── Policy contracts ───────────────────────────────────────────────────────
   // Policies enforce rules on an account (admin quorum, recovery); the
   // VERIFIER_* addresses validate signatures. Optional because an account
@@ -96,7 +101,6 @@ const optionalEnv = {
   EXPO_PUBLIC_SMART_ACCOUNT_WASM_HASH: z.string().optional(),
 
   // ─── Wallet backend ─────────────────────────────────────────────────────────
-  EXPO_PUBLIC_WALLET_BACKEND_URL: z.string().optional(),
   EXPO_PUBLIC_USE_WALLET_BACKEND_BALANCES: z.string().optional(),
   EXPO_PUBLIC_USE_WALLET_BACKEND_HISTORY: z.string().optional(),
   EXPO_PUBLIC_MULTISIG_BACKEND_ENABLED: z.string().optional(),
@@ -124,7 +128,8 @@ const runtimeEnv = z.object({ ...requiredEnv, ...optionalEnv });
 
 // Build-time only (never inlined into the bundle).
 const buildtimeEnv = z.object({
-  APP_NAME: z.string().default('Latch'),
+  // production | staging | development; see VARIANTS in app.config.js.
+  APP_VARIANT: z.enum(['production', 'staging', 'development']).optional(),
   SENTRY_AUTH_TOKEN: z.string().optional(),
 });
 
@@ -136,7 +141,7 @@ const envSchema = runtimeEnv.and(buildtimeEnv);
  * knows which EAS environment to read server-side variables from, so nothing
  * can supply them at that point. Throwing there fails `eas update` on a machine
  * whose `.env` is complete, so that pass validates whatever is present and
- * leaves the rest undefined — `app.config.js` reads only APP_NAME,
+ * leaves the rest undefined — `app.config.js` reads only APP_VARIANT,
  * SENTRY_AUTH_TOKEN and EXPO_PUBLIC_PASSKEY_RP_ID, each with its own fallback.
  *
  * Bundling (`export`, `start`, `run:*`) still fails naming the variable, which
@@ -175,6 +180,7 @@ const envObject = {
 
   EXPO_PUBLIC_SOROBAN_RPC_URL_MAINNET: process.env.EXPO_PUBLIC_SOROBAN_RPC_URL_MAINNET,
   EXPO_PUBLIC_FACTORY_ADDRESS_MAINNET: process.env.EXPO_PUBLIC_FACTORY_ADDRESS_MAINNET,
+  EXPO_PUBLIC_STAGING_API_BASE_URL: process.env.EXPO_PUBLIC_STAGING_API_BASE_URL,
 
   EXPO_PUBLIC_ADMIN_GUARD_POLICY: process.env.EXPO_PUBLIC_ADMIN_GUARD_POLICY,
   EXPO_PUBLIC_RECOVERY_POLICY: process.env.EXPO_PUBLIC_RECOVERY_POLICY,
@@ -182,7 +188,6 @@ const envObject = {
   EXPO_PUBLIC_COUNTER_ADDRESS: process.env.EXPO_PUBLIC_COUNTER_ADDRESS,
   EXPO_PUBLIC_SMART_ACCOUNT_WASM_HASH: process.env.EXPO_PUBLIC_SMART_ACCOUNT_WASM_HASH,
 
-  EXPO_PUBLIC_WALLET_BACKEND_URL: process.env.EXPO_PUBLIC_WALLET_BACKEND_URL,
   EXPO_PUBLIC_USE_WALLET_BACKEND_BALANCES: process.env.EXPO_PUBLIC_USE_WALLET_BACKEND_BALANCES,
   EXPO_PUBLIC_USE_WALLET_BACKEND_HISTORY: process.env.EXPO_PUBLIC_USE_WALLET_BACKEND_HISTORY,
   EXPO_PUBLIC_MULTISIG_BACKEND_ENABLED: process.env.EXPO_PUBLIC_MULTISIG_BACKEND_ENABLED,
@@ -277,6 +282,15 @@ if (!result.success) {
   throw new Error(
     `Invalid environment configuration:\n${missing}\n\n` +
       `Copy .env.example to .env and fill in the required values.`,
+  );
+}
+
+// `eas update` runs `expo export` on a laptop, where app.config.js would
+// otherwise fall back to the development variant and ship testnet defaults.
+if (process.argv[2] === 'export' && !isShippingBuild && !result.data.APP_VARIANT) {
+  throw new Error(
+    'APP_VARIANT is not set. Publish with `bun run update:<channel>`, or set ' +
+      'APP_VARIANT=production|staging|development to match the channel.',
   );
 }
 

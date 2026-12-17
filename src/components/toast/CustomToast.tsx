@@ -1,6 +1,7 @@
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { Theme } from '@/src/theme/theme';
+import { useAppTheme } from '@/src/theme/ThemeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import { TouchableOpacity } from 'react-native';
@@ -34,6 +35,7 @@ function useVariantStyles(): Record<ToastVariant, VariantStyle> {
 
 export default function CustomToast({ variant, text1, text2, actionLabel, onAction }: Props) {
   const theme = useTheme<Theme>();
+  const { isDark } = useAppTheme();
   const styles = useVariantStyles()[variant];
   const hasAction = Boolean(actionLabel && onAction);
 
@@ -45,7 +47,7 @@ export default function CustomToast({ variant, text1, text2, actionLabel, onActi
       paddingHorizontal="s"
       borderRadius={16}
       borderWidth={1}
-      borderColor="bg800"
+      borderColor={isDark ? 'bg800' : 'inputOutline'}
       backgroundColor="cardBackground"
       style={{
         // Hug the content instead of a fixed 90% — a short toast ("Copied")

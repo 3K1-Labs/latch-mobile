@@ -9,7 +9,7 @@
 import { StrKey } from '@stellar/stellar-sdk';
 import * as SecureStore from 'expo-secure-store';
 import { decryptBackup, encryptBackup, type EncryptedBackup } from '../lib/backup-crypto';
-import { API_BASE_URL } from '../constants/api-host';
+import { apiBaseUrl } from '../constants/api-host';
 import { getNetworkId } from '../constants/config';
 import {
   ensureWalletSession,
@@ -23,7 +23,7 @@ import {
   type WalletAccount,
 } from '../store/wallet';
 
-const API_BASE = `${API_BASE_URL}/v1`;
+const API_PATH = '/v1';
 
 // Raw XHR — resolves with { status, body } so callers can inspect the status
 // before deciding whether to throw. Never rejects on HTTP errors; only rejects
@@ -35,7 +35,7 @@ function xhrRaw(
 ): Promise<{ status: number; body: any }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open(options.method ?? 'GET', `${API_BASE}${path}`, true);
+    xhr.open(options.method ?? 'GET', `${apiBaseUrl()}${API_PATH}${path}`, true);
     xhr.setRequestHeader('Content-Type', 'application/json');
     xhr.setRequestHeader('Accept', 'application/json');
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
@@ -608,6 +608,52 @@ export async function createDepositIntent(
     const account = activeWalletAccount();
     if (err instanceof LatchAPIError && err.status === 401 && account) {
       return latchFetch('/accounts/deposit-intent', request, await reSignInWallet(account));
+    }
+    throw err;
+  }
+}
+
+export interface MoonPayWidget {
+  widget_url: string;
+  intent_id: string;
+  memo_id: string;
+  pool_address: string;
+  expires_at: string;
+}
+
+/**
+ * Asks latch-api for a signed MoonPay buy link that pays into a fresh funding
+ * intent for smartAccountAddress (POST /v1/on-ramp/moonpay/widget-url).
+ *
+ * The link has to come from the backend: it holds MoonPay's secret key, which
+ * signs the URL (MoonPay requires a signature once a wallet address is passed),
+ * and it picks MoonPay's sandbox or production host to match that key. A URL
+ * built on the device can do neither.
+ */
+export async function createMoonPayWidgetUrl(
+  smartAccountAddress: string,
+  fiatAmount: string,
+  fiatCode: string,
+): Promise<MoonPayWidget> {
+  const accessToken = await depositAccessToken(true);
+  const request = {
+    method: 'POST',
+    body: JSON.stringify({
+      smart_account_address: smartAccountAddress,
+      network: getNetworkId(),
+      fiat_amount: fiatAmount,
+      fiat_code: fiatCode,
+    }),
+  };
+
+  try {
+    return await latchFetch('/on-ramp/moonpay/widget-url', request, accessToken);
+  } catch (err) {
+    // Same wallet-scope 401 recovery as createDepositIntent. Safe to prompt:
+    // this only ever runs off the user confirming an amount to buy.
+    const account = activeWalletAccount();
+    if (err instanceof LatchAPIError && err.status === 401 && account) {
+      return latchFetch('/on-ramp/moonpay/widget-url', request, await reSignInWallet(account));
     }
     throw err;
   }

@@ -1,22 +1,25 @@
 import { StellarPayment } from '@/src/hooks/use-stellar-transactions';
 import { useTokenIcon } from '@/src/hooks/use-token-list';
-import { useAppTheme } from '@/src/theme/ThemeContext';
-import { formatRelativeTime } from '@/src/utils';
-import { TouchableOpacity } from 'react-native';
+import { formatRelativeTime, shortenAddress } from '@/src/utils';
+import { Image } from 'expo-image';
+import { StyleSheet, TouchableOpacity } from 'react-native';
 import Box from '../shared/Box';
 import Text from '../shared/Text';
 import TokenIcon from '../shared/TokenIcon';
+
+const ARROW = require('@/src/assets/images/history/arrow-down.svg');
 
 const HistoryItem = ({
   item,
   smartAccountAddress,
   handleRowPress,
+  showDirection = false,
 }: {
   item: StellarPayment;
   smartAccountAddress: string | null;
   handleRowPress: (tx: StellarPayment) => void;
+  showDirection?: boolean;
 }) => {
-  const { isDark } = useAppTheme();
   const iconUrl = useTokenIcon(item.assetCode);
 
   const isSent = item.txType === 'send' || (item.txType === 'unknown' && item.from === smartAccountAddress);
@@ -34,63 +37,80 @@ const HistoryItem = ({
     maximumFractionDigits: 7,
   });
 
+  const label = isSwap
+    ? 'Swap'
+    : isBridge
+      ? 'Bridge'
+      : isSent
+        ? 'Sent'
+        : isReceived
+          ? 'Received'
+          : 'Contract Call';
+  const counterparty = isSent
+    ? `To: ${shortenAddress(item.to)}`
+    : isReceived
+      ? `From: ${shortenAddress(item.from)}`
+      : code;
+
   return (
-    <Box>
-      <TouchableOpacity activeOpacity={0.7} onPress={() => handleRowPress(item)}>
-        <Box
-          backgroundColor={'bg11'}
-          borderRadius={18}
-          padding="m"
-          flexDirection="row"
-          alignItems="center"
-          mb="s"
-          style={
-            !isDark
-              ? {
-                  borderWidth: 1,
-                  borderColor: '#F5F5F5',
-                  shadowColor: '#000',
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.04,
-                  shadowRadius: 4,
-                  elevation: 2,
-                }
-              : {}
-          }
-        >
-          <Box
-            width={44}
-            height={44}
-            backgroundColor={isDark ? 'black' : 'text400'}
-            borderRadius={22}
-            mr="m"
-          >
-            <TokenIcon iconUrl={iconUrl} size={44} />
-          </Box>
-          <Box flex={1}>
-            <Text variant="h10" color="textPrimary" fontWeight="700">
-              {code}
-            </Text>
-            <Text variant="p8" color="textSecondary">
-              {isSwap ? 'Swap' : isBridge ? 'Bridge' : isSent ? 'Sent' : isReceived ? 'Received' : 'Contract Call'}
-            </Text>
-          </Box>
-          <Box alignItems="flex-end">
-            <Text variant="h10" color="textPrimary" fontWeight="700">
-              {isSwap || isBridge
-                ? `${isOutgoingLeg ? '-' : '+'}${formattedAmount} ${code}`
-                : isSent || isReceived
-                  ? `${isSent ? '-' : '+'}${formattedAmount} ${code}`
-                  : '—'}
-            </Text>
-            <Text variant="p8" color="textSecondary">
-              {formatRelativeTime(item.createdAt)}
-            </Text>
-          </Box>
+    <TouchableOpacity activeOpacity={0.7} onPress={() => handleRowPress(item)}>
+      <Box flexDirection="row" alignItems="center" gap="sm" borderRadius={16} style={styles.row}>
+        <Box width={32} height={32} borderRadius={16} overflow="hidden">
+          <TokenIcon iconUrl={iconUrl} size={32} />
         </Box>
-      </TouchableOpacity>
-    </Box>
+        <Box flex={1} gap="xs">
+          <Box flexDirection="row" alignItems="center" gap="s">
+            <Text variant="p6" fontFamily="SFproMedium" lineHeight={24} letterSpacing={0} color="textPrimary">
+              {label}
+            </Text>
+            {showDirection && (isSent || isReceived) && (
+              <Image
+                source={ARROW}
+                tintColor="#FFFFFF"
+                style={[styles.arrow, isSent && styles.arrowUp]}
+              />
+            )}
+          </Box>
+          <Text
+            variant="p7"
+            lineHeight={14}
+            letterSpacing={0}
+            color="textSubheading"
+            numberOfLines={1}
+          >
+            {counterparty}
+          </Text>
+        </Box>
+        <Box alignItems="flex-end" gap="xs">
+          <Text variant="p6" fontFamily="SFproSemibold" lineHeight={24} letterSpacing={0} color="textPrimary">
+            {isSwap || isBridge
+              ? `${isOutgoingLeg ? '-' : '+'}${formattedAmount} ${code}`
+              : isSent || isReceived
+                ? `${isSent ? '-' : '+'}${formattedAmount} ${code}`
+                : '—'}
+          </Text>
+          <Text variant="p7" lineHeight={14} letterSpacing={0} color="textSubheading">
+            {formatRelativeTime(item.createdAt)}
+          </Text>
+        </Box>
+      </Box>
+    </TouchableOpacity>
   );
 };
+
+const styles = StyleSheet.create({
+  row: {
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+  arrow: {
+    width: 16,
+    height: 16,
+  },
+  // The design flips the received arrow vertically for sent rows.
+  arrowUp: {
+    transform: [{ scaleY: -1 }],
+  },
+});
 
 export default HistoryItem;

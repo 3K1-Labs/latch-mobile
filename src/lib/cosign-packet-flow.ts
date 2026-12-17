@@ -20,7 +20,7 @@
 
 import * as SecureStore from 'expo-secure-store';
 
-import { fetchRuleThreshold } from '@/src/api/account-admin';
+import { fetchDefaultContextRule, fetchRuleThreshold } from '@/src/api/account-admin';
 import {
   STELLAR_FACTORY_ADDRESS,
   STELLAR_NETWORK_PASSPHRASE,
@@ -116,20 +116,68 @@ export function pickSigner(): SignerMatch | null {
  * prompt on read, so for them the app-level gate is the only one and must stay.
  * Mnemonic accounts sign from the in-memory seed and never prompt.
  */
-export async function signingRaisesBiometricPrompt(): Promise<boolean> {
-  const me = pickSigner();
+export async function signingRaisesBiometricPrompt(multisigAddress?: string | null): Promise<boolean> {
+  const me = multisigAddress ? await pickSignerForWallet(multisigAddress) : pickSigner();
   if (!me || me.account.gAddress) return false;
   const keys = getPasskeyStorageKeys(me.listIndex);
   const requiresBiometric = await SecureStore.getItemAsync(keys.requiresBiometric);
   return requiresBiometric !== 'false';
 }
 
+/**
+ * Resolve which of this device's local accounts is registered as a signer on
+ * `multisigAddress`'s Default context rule, preferring the active one. Never
+ * changes the active account: a retry after a failed shared-wallet send would
+ * then spend from the personal wallet. Throws if none of this device's local
+ * accounts match any registered signer — signing with an unregistered key would otherwise only
+ * fail later, opaquely, on-chain (#3016 UnauthorizedSigner) once broadcast.
+ *
+ * pickSigner() alone can't make this call: it only knows "whichever account
+ * is active locally," not which key this specific wallet actually registered
+ * — a real risk on a device holding multiple local accounts (e.g. the user's
+ * own personal wallet alongside an account set up as a multisig member).
+ */
+export async function pickSignerForWallet(multisigAddress: string): Promise<SignerMatch> {
+  const rule = await fetchDefaultContextRule(simParams(), multisigAddress);
+  const registered = new Set(rule.signers.map((s) => s.keyDataHex.toLowerCase()));
+
+  const { accounts, activeAccountIndex } = useWalletStore.getState();
+  const candidates: SignerMatch[] = [];
+  for (let listIndex = 0; listIndex < accounts.length; listIndex++) {
+    const account = accounts[listIndex];
+    if (!isSignable(account)) continue;
+    const key =
+      account.gAddress && account.publicKeyHex
+        ? account.publicKeyHex
+        : await SecureStore.getItemAsync(getPasskeyStorageKeys(listIndex).keyDataHex);
+    if (key && registered.has(key.toLowerCase())) candidates.push({ account, listIndex });
+  }
+
+  if (candidates.length === 0) {
+    throw new Error('No account on this device is registered as a signer on this wallet.');
+  }
+
+  return candidates.find((c) => c.listIndex === activeAccountIndex) ?? candidates[0];
+}
+
+async function signerKeyOf(me: SignerMatch): Promise<string | null> {
+  if (me.account.gAddress && me.account.publicKeyHex) return me.account.publicKeyHex;
+  return (await SecureStore.getItemAsync(getPasskeyStorageKeys(me.listIndex).keyDataHex)) ?? null;
+}
+
+/** The key this device signs `multisigAddress` with; the default signer's if the chain can't be read. */
+export async function getMySignerKeyForWallet(multisigAddress: string): Promise<string | null> {
+  try {
+    return await signerKeyOf(await pickSignerForWallet(multisigAddress));
+  } catch {
+    return getMySignerKey();
+  }
+}
+
 /** This device's External signer-key id (ed25519 pubkey hex or passkey keyDataHex). */
 export async function getMySignerKey(): Promise<string | null> {
   const me = pickSigner();
-  if (!me) return null;
-  if (me.account.gAddress && me.account.publicKeyHex) return me.account.publicKeyHex;
-  return (await SecureStore.getItemAsync(getPasskeyStorageKeys(me.listIndex).keyDataHex)) ?? null;
+  return me ? signerKeyOf(me) : null;
 }
 
 /**
@@ -176,10 +224,7 @@ export async function createTransferPacket(p: CreateTransferPacketParams): Promi
   if (!multisigAccount.smartAccountAddress) {
     throw new Error('This multisig wallet is not deployed yet.');
   }
-  const me = pickSigner();
-  if (!me) {
-    throw new Error('No personal account on this device to sign with.');
-  }
+  const me = await pickSignerForWallet(multisigAccount.smartAccountAddress);
 
   // Authoritative threshold from chain — never the cached account field.
   const threshold = await onChainThreshold(multisigAccount.smartAccountAddress);
@@ -227,10 +272,9 @@ export async function approvePacket(id: string): Promise<CosignPacket> {
   const packet = await getPacket(id);
   if (!packet) throw new Error('Co-sign packet not found.');
 
-  const me = pickSigner();
-  if (!me) throw new Error('No personal account on this device to sign with.');
+  const me = await pickSignerForWallet(packet.smartAccountAddress);
 
-  const myKey = await getMySignerKey();
+  const myKey = await signerKeyOf(me);
   if (myKey && packet.signatures.some((s) => s.signerKey === myKey)) {
     throw new Error('You have already approved this transfer.');
   }
@@ -267,7 +311,7 @@ export async function submitPacket(id: string): Promise<{ hash: string }> {
 
 /** Whether this device can still add an approval (has a signer + hasn't signed). */
 export async function canApprove(packet: CosignPacket): Promise<boolean> {
-  const myKey = await getMySignerKey();
+  const myKey = await getMySignerKeyForWallet(packet.smartAccountAddress);
   if (!myKey) return false;
   return !packet.signatures.some((s) => s.signerKey === myKey);
 }
@@ -299,8 +343,7 @@ export async function createSwapPacket(p: CreateSwapPacketParams): Promise<Cosig
   if (!multisigAccount.smartAccountAddress) {
     throw new Error('This multisig wallet is not deployed yet.');
   }
-  const me = pickSigner();
-  if (!me) throw new Error('No personal account on this device to sign with.');
+  const me = await pickSignerForWallet(multisigAccount.smartAccountAddress);
 
   const threshold = await onChainThreshold(multisigAccount.smartAccountAddress);
 
