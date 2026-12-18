@@ -263,7 +263,6 @@ export type ContextRuleScVal = xdr.ScVal;
 export interface FactoryVerifiers {
   ed25519: string;
   webauthn: string;
-  secp256k1: string;
   thresholdPolicy: string;
 }
 
@@ -275,19 +274,16 @@ type SimulationParams = { rpcUrl: string; networkPassphrase: string; factoryAddr
  * result — these are constants for the lifetime of a factory deployment.
  */
 export async function fetchFactoryVerifiers(p: SimulationParams): Promise<FactoryVerifiers> {
-  const [ed25519, webauthn, secp256k1, thresholdPolicy] = await Promise.all([
+  const [ed25519, webauthn, thresholdPolicy] = await Promise.all([
     simulateScalarCall(p, 'get_verifier', [
       xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Ed25519')]),
     ]),
     simulateScalarCall(p, 'get_verifier', [
       xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('WebAuthn')]),
     ]),
-    simulateScalarCall(p, 'get_verifier', [
-      xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Secp256k1')]),
-    ]),
     simulateScalarCall(p, 'get_threshold_policy', []),
   ]);
-  return { ed25519, webauthn, secp256k1, thresholdPolicy };
+  return { ed25519, webauthn, thresholdPolicy };
 }
 
 /**
