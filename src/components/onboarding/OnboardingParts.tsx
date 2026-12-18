@@ -10,6 +10,7 @@ import Text from '@/src/components/shared/Text';
 import { Theme } from '@/src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
+import { Image } from 'expo-image';
 import React from 'react';
 import { ActivityIndicator, StyleProp, TouchableOpacity, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -98,64 +99,66 @@ export const Note = ({
   );
 };
 
+const COPY_ICON = require('@/src/assets/images/profile/copy.svg');
+
 /** A label on the left, its value on the right, divided from the next row. */
 export const InfoRow = ({
   label,
   value,
   last,
-  action,
+  copy,
 }: {
   label: string;
   value: string;
   last?: boolean;
-  /** A small trailing action such as "Copy". */
-  action?: { label: string; onPress: () => void; accessibilityLabel: string };
-}) => (
-  <Box
-    flexDirection="row"
-    alignItems="center"
-    justifyContent="space-between"
-    gap="s"
-    borderBottomWidth={last ? 0 : 1}
-    borderColor="inputOutline"
-    style={{ paddingVertical: 10 }}
-  >
-    <Text variant="p7" lineHeight={20} letterSpacing={0} color="textSubheading">
-      {label}
-    </Text>
-    <Box flexDirection="row" alignItems="center" gap="s" flexShrink={1}>
-      <Text
-        variant="p7"
-        lineHeight={20}
-        letterSpacing={0}
-        {...font('medium')}
-        color="textPrimary"
-        textAlign="right"
-        flexShrink={1}
-      >
-        {value}
+  /** Adds a copy icon after the value. */
+  copy?: { onPress: () => void; accessibilityLabel: string };
+}) => {
+  const theme = useTheme<Theme>();
+  return (
+    <Box
+      flexDirection="row"
+      alignItems="center"
+      justifyContent="space-between"
+      gap="s"
+      borderBottomWidth={last ? 0 : 1}
+      borderColor="inputOutline"
+      style={{ paddingVertical: 10 }}
+    >
+      <Text variant="p7" lineHeight={20} letterSpacing={0} color="textSubheading">
+        {label}
       </Text>
-      {action && (
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={action.accessibilityLabel}
-          hitSlop={8}
-          onPress={action.onPress}
+      <Box flexDirection="row" alignItems="center" gap="s" flexShrink={1}>
+        <Text
+          variant="p7"
+          lineHeight={20}
+          letterSpacing={0}
+          {...font('medium')}
+          color="textPrimary"
+          textAlign="right"
+          flexShrink={1}
         >
-          <Text
-            variant="p7"
-            lineHeight={20}
-            letterSpacing={0}
-            {...font('medium')}
-            color="accentGreen"
+          {value}
+        </Text>
+        {copy && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={copy.accessibilityLabel}
+            hitSlop={14}
+            onPress={copy.onPress}
           >
-            {action.label}
-          </Text>
-        </TouchableOpacity>
-      )}
+            <Image
+              source={COPY_ICON}
+              contentFit="contain"
+              tintColor={theme.colors.textSubheading}
+              style={{ width: 18, height: 18 }}
+            />
+          </TouchableOpacity>
+        )}
+      </Box>
     </Box>
-  </Box>
-);
+  );
+};
 
 // Solid icons for IconPoint, from the same sets as the Figma designs: Face ID
 // from Myna UI (as on the settings rows), the rest from Material Symbols

@@ -1,11 +1,11 @@
 /**
  * O-06 · Your account is ready (onboarding v2, latch-mobile#95)
  *
- * Shows what was just created — a smart account with one key — and offers
- * the setup checklist (O-08) or the home screen.
+ * Shows what was just created and leads to the dashboard. Further setup
+ * happens from there.
  */
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
-import { Card, InfoRow, Note, TextLink } from '@/src/components/onboarding/OnboardingParts';
+import { Card, InfoRow } from '@/src/components/onboarding/OnboardingParts';
 import { SetupButton, SetupHeading } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import { usePasskeyHome } from '@/src/lib/passkey-store-name';
@@ -39,10 +39,7 @@ const WalletReady = () => {
           style={styles.mascot}
           accessibilityIgnoresInvertColors
         />
-        <SetupHeading
-          title="Your account is ready"
-          subtitle="It’s a smart account on Stellar. Today it has one key: your passkey."
-        />
+        <SetupHeading title="Your account is ready" />
         <Box style={styles.stack}>
           <Card padded={false}>
             <InfoRow label="Keys" value="1 · Your passkey" />
@@ -52,10 +49,9 @@ const WalletReady = () => {
               label="Address"
               value={shortenAddress(accountAddress ?? null)}
               last
-              action={
+              copy={
                 accountAddress
                   ? {
-                      label: 'Copy',
                       accessibilityLabel: 'Copy account address',
                       onPress: () => copyToClipboard(accountAddress),
                     }
@@ -63,19 +59,11 @@ const WalletReady = () => {
               }
             />
           </Card>
-          <Note title="What you can add later">
-            A backup key in case you lose access, a second approval for big moves, savings
-            locks. All from Controls.
-          </Note>
         </Box>
       </ScrollView>
 
-      <Box px="l" pt="m" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
-        <SetupButton
-          label="Set up your account"
-          onPress={() => router.replace('/(onboarding)/setup-checklist')}
-        />
-        <TextLink label="Go to home" onPress={() => router.replace('/(tabs)')} />
+      <Box px="l" pt="m" style={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+        <SetupButton label="Go to dashboard" onPress={() => router.replace('/(tabs)')} />
       </Box>
     </Box>
   );
@@ -83,6 +71,8 @@ const WalletReady = () => {
 
 const styles = StyleSheet.create({
   content: {
+    flexGrow: 1,
+    justifyContent: 'center',
     paddingHorizontal: 24,
     paddingBottom: 16,
   },
@@ -94,7 +84,6 @@ const styles = StyleSheet.create({
   },
   stack: {
     marginTop: 24,
-    gap: 24,
   },
 });
 
