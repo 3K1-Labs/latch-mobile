@@ -386,9 +386,10 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
   },
   {
     id: 3,
-    title: 'One sign-in.\nMany accounts.',
+    title: 'Give access.\nNot control.',
     titleOnArt: { top: 394, fontSize: 40, lineHeight: 44 },
-    description: 'Open separate accounts for spending, savings and money you share with others.',
+    description:
+      'A smart account can give apps, games and AI assistants their own keys, with limits you set. Take them back anytime.',
     descriptionWidth: 342,
     illustration: slide3,
   },
