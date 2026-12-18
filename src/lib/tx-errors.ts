@@ -11,6 +11,7 @@
  */
 
 import { TransactionBuildError } from '@/src/api/transaction-build';
+import { BuiltTransactionMismatchError } from '@/src/services/verify-built-auth';
 
 function raw(err: unknown): string {
   if (err instanceof Error) return err.message;
@@ -77,6 +78,9 @@ export async function retryOnStaleFeeQuote<T>(attempt: () => Promise<T>): Promis
 
 export function friendlyTxError(err: unknown): string {
   if (err instanceof TransactionBuildError) return friendlyBuildErrorMessage(err);
+  if (err instanceof BuiltTransactionMismatchError) {
+    return "The prepared transaction didn't match what you approved, so it wasn't signed. Nothing was sent.";
+  }
 
   const msg = raw(err);
   const lower = msg.toLowerCase();

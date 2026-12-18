@@ -47,9 +47,11 @@ use a negative index, have an empty `gAddress`, and are identified by
 
 **The backend does the paying.** `latch-api` owns the bundler keypair that
 sponsors fees. Account deployment goes through `src/api/smart-account-deploy.ts`
-and transaction submission through `src/api/transaction-relay.ts`. The client
-still builds, simulates, and signs its own Soroban auth entries — only the outer
-envelope is server-side. Do not reintroduce a client-held bundler secret.
+and transaction submission through `src/api/transaction-relay.ts`. Sends and
+swaps are built server-side and the wallet pays their fee; the client rebuilds
+the approved call and signs only an exact match
+(`src/services/verify-built-auth.ts`). Other flows still build and simulate on
+the client. Do not reintroduce a client-held bundler secret.
 
 ## Mandatory patterns
 
@@ -80,6 +82,7 @@ and explaining the reasoning over applying one.
 | `src/store/wallet.ts` | `SECURE_KEYS` inventory, rehydration, logout wipe. |
 | `src/api/smart-account.ts`, `src/api/passkey.ts` | Deployment and address prediction. |
 | `src/api/transaction-relay.ts` | What the bundler is asked to pay for. |
+| `src/services/verify-built-auth.ts` | The only check between a server-built send or swap and the user's signature. |
 | `src/constants/config.ts` | `ACTIVE_NETWORK` moves the entire app between testnet and mainnet. |
 | `env.js` | Anything added here with an `EXPO_PUBLIC_` prefix ships to every user. |
 | Deep link and WalletConnect handlers | Untrusted input from outside the app. |

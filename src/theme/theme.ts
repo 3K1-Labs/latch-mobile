@@ -186,7 +186,7 @@ const sharedColors = {
   btnHover: '#6D3E04',
   btnBorder: '#2B2A29',
 
-  // Dark values of Figma's "Backround" variable collection; lightColors below
+  // Dark values of Figma's background variable collection; lightColors below
   // holds the Light mode of the same variables.
   surfaceBase: '#020202',
   textSubheading: '#706F6F',
@@ -576,7 +576,7 @@ const darkTheme = createTheme({
   borderVariants: {},
 });
 
-// Light mode of Figma's "Backround" collection, plus the light-page values the
+// Light mode of Figma's background collection, plus the light-page values the
 // design uses where that collection has no variable (cards, badges, controls).
 // Contrast-adjusted from Figma: a #F3F3F3 page (Figma Background 04) lets white
 // cards stand off it, and readable secondary text uses Text Color/Body

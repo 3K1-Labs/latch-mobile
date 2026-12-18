@@ -116,8 +116,8 @@ export function pickSigner(): SignerMatch | null {
  * prompt on read, so for them the app-level gate is the only one and must stay.
  * Mnemonic accounts sign from the in-memory seed and never prompt.
  */
-export async function signingRaisesBiometricPrompt(): Promise<boolean> {
-  const me = pickSigner();
+export async function signingRaisesBiometricPrompt(multisigAddress?: string | null): Promise<boolean> {
+  const me = multisigAddress ? await pickSignerForWallet(multisigAddress) : pickSigner();
   if (!me || me.account.gAddress) return false;
   const keys = getPasskeyStorageKeys(me.listIndex);
   const requiresBiometric = await SecureStore.getItemAsync(keys.requiresBiometric);
@@ -126,10 +126,10 @@ export async function signingRaisesBiometricPrompt(): Promise<boolean> {
 
 /**
  * Resolve which of this device's local accounts is registered as a signer on
- * `multisigAddress`'s Default context rule, auto-switching the active account
- * to a registered one if the currently active account isn't a valid signer
- * for THIS wallet. Throws if none of this device's local accounts match any
- * registered signer — signing with an unregistered key would otherwise only
+ * `multisigAddress`'s Default context rule, preferring the active one. Never
+ * changes the active account: a retry after a failed shared-wallet send would
+ * then spend from the personal wallet. Throws if none of this device's local
+ * accounts match any registered signer — signing with an unregistered key would otherwise only
  * fail later, opaquely, on-chain (#3016 UnauthorizedSigner) once broadcast.
  *
  * pickSigner() alone can't make this call: it only knows "whichever account
@@ -141,7 +141,7 @@ export async function pickSignerForWallet(multisigAddress: string): Promise<Sign
   const rule = await fetchDefaultContextRule(simParams(), multisigAddress);
   const registered = new Set(rule.signers.map((s) => s.keyDataHex.toLowerCase()));
 
-  const { accounts, activeAccountIndex, switchAccount } = useWalletStore.getState();
+  const { accounts, activeAccountIndex } = useWalletStore.getState();
   const candidates: SignerMatch[] = [];
   for (let listIndex = 0; listIndex < accounts.length; listIndex++) {
     const account = accounts[listIndex];
@@ -157,20 +157,27 @@ export async function pickSignerForWallet(multisigAddress: string): Promise<Sign
     throw new Error('No account on this device is registered as a signer on this wallet.');
   }
 
-  const activeMatch = candidates.find((c) => c.listIndex === activeAccountIndex);
-  if (activeMatch) return activeMatch;
+  return candidates.find((c) => c.listIndex === activeAccountIndex) ?? candidates[0];
+}
 
-  const match = candidates[0];
-  await switchAccount(match.listIndex);
-  return match;
+async function signerKeyOf(me: SignerMatch): Promise<string | null> {
+  if (me.account.gAddress && me.account.publicKeyHex) return me.account.publicKeyHex;
+  return (await SecureStore.getItemAsync(getPasskeyStorageKeys(me.listIndex).keyDataHex)) ?? null;
+}
+
+/** The key this device signs `multisigAddress` with; the default signer's if the chain can't be read. */
+export async function getMySignerKeyForWallet(multisigAddress: string): Promise<string | null> {
+  try {
+    return await signerKeyOf(await pickSignerForWallet(multisigAddress));
+  } catch {
+    return getMySignerKey();
+  }
 }
 
 /** This device's External signer-key id (ed25519 pubkey hex or passkey keyDataHex). */
 export async function getMySignerKey(): Promise<string | null> {
   const me = pickSigner();
-  if (!me) return null;
-  if (me.account.gAddress && me.account.publicKeyHex) return me.account.publicKeyHex;
-  return (await SecureStore.getItemAsync(getPasskeyStorageKeys(me.listIndex).keyDataHex)) ?? null;
+  return me ? signerKeyOf(me) : null;
 }
 
 /**
@@ -267,7 +274,7 @@ export async function approvePacket(id: string): Promise<CosignPacket> {
 
   const me = await pickSignerForWallet(packet.smartAccountAddress);
 
-  const myKey = await getMySignerKey();
+  const myKey = await signerKeyOf(me);
   if (myKey && packet.signatures.some((s) => s.signerKey === myKey)) {
     throw new Error('You have already approved this transfer.');
   }
@@ -304,7 +311,7 @@ export async function submitPacket(id: string): Promise<{ hash: string }> {
 
 /** Whether this device can still add an approval (has a signer + hasn't signed). */
 export async function canApprove(packet: CosignPacket): Promise<boolean> {
-  const myKey = await getMySignerKey();
+  const myKey = await getMySignerKeyForWallet(packet.smartAccountAddress);
   if (!myKey) return false;
   return !packet.signatures.some((s) => s.signerKey === myKey);
 }

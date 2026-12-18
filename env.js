@@ -141,7 +141,7 @@ const envSchema = runtimeEnv.and(buildtimeEnv);
  * knows which EAS environment to read server-side variables from, so nothing
  * can supply them at that point. Throwing there fails `eas update` on a machine
  * whose `.env` is complete, so that pass validates whatever is present and
- * leaves the rest undefined — `app.config.js` reads only APP_NAME,
+ * leaves the rest undefined — `app.config.js` reads only APP_VARIANT,
  * SENTRY_AUTH_TOKEN and EXPO_PUBLIC_PASSKEY_RP_ID, each with its own fallback.
  *
  * Bundling (`export`, `start`, `run:*`) still fails naming the variable, which
@@ -282,6 +282,15 @@ if (!result.success) {
   throw new Error(
     `Invalid environment configuration:\n${missing}\n\n` +
       `Copy .env.example to .env and fill in the required values.`,
+  );
+}
+
+// `eas update` runs `expo export` on a laptop, where app.config.js would
+// otherwise fall back to the development variant and ship testnet defaults.
+if (process.argv[2] === 'export' && !isShippingBuild && !result.data.APP_VARIANT) {
+  throw new Error(
+    'APP_VARIANT is not set. Publish with `bun run update:<channel>`, or set ' +
+      'APP_VARIANT=production|staging|development to match the channel.',
   );
 }
 

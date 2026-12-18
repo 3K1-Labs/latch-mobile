@@ -108,10 +108,12 @@ const SendToken = () => {
   // one — see signingRaisesBiometricPrompt.
   const [signingPromptsForBiometrics, setSigningPromptsForBiometrics] = useState(false);
   useEffect(() => {
-    signingRaisesBiometricPrompt()
+    signingRaisesBiometricPrompt(
+      activeAccount?.isMultisig ? activeAccount.smartAccountAddress : undefined,
+    )
       .then(setSigningPromptsForBiometrics)
       .catch(() => setSigningPromptsForBiometrics(false));
-  }, [activeAccountIndex]);
+  }, [activeAccountIndex, activeAccount?.isMultisig, activeAccount?.smartAccountAddress]);
 
   const requestAuth = (message: string): Promise<boolean> =>
     new Promise((resolve) => {
@@ -304,6 +306,7 @@ const SendToken = () => {
     }
 
     const isPasskeyAccount = !activeAccount?.gAddress;
+    const approvedFee = typeof feeEstimate === 'object' ? feeEstimate : undefined;
 
     const attemptSend = async () => {
       if (isPasskeyAccount) {
@@ -313,6 +316,7 @@ const SendToken = () => {
           sacContractId: selectedToken.sacContractId,
           destinationAddress: selectedWallet.address,
           amount,
+          approvedFee,
         });
       }
       const { deriveWalletAtIndex } = await import('@/src/lib/seed-wallet');
@@ -323,6 +327,7 @@ const SendToken = () => {
         sacContractId: selectedToken.sacContractId,
         destinationAddress: selectedWallet.address,
         amount,
+        approvedFee,
       });
     };
 

@@ -30,7 +30,7 @@ const AddressResultCard = ({ address, onSend, onScanAgain }: AddressResultCardPr
       </Text>
       
       <Box
-        backgroundColor="bg900"
+        backgroundColor="chipBg"
         borderRadius={12}
         padding="m"
         borderWidth={1}

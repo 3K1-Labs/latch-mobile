@@ -37,7 +37,7 @@ import {
   approvedKeyData,
   canApprove,
   getEntry,
-  getMySignerKey,
+  getMySignerKeyForWallet,
   isBackendEnabled,
   submit,
 } from '@/src/lib/cosign-transport';
@@ -256,7 +256,7 @@ const CosignReview = () => {
       try {
         const rule = await fetchDefaultContextRule(simParams(), packet.smartAccountAddress);
         const members = rule.signers.filter((s) => s.kind === 'ed25519' || s.kind === 'webauthn');
-        const myKey = (await getMySignerKey())?.toLowerCase() ?? null;
+        const myKey = (await getMySignerKeyForWallet(packet.smartAccountAddress))?.toLowerCase() ?? null;
         const approved = await approvedKeyData(
           packet,
           members.map((s) => s.keyDataHex),
