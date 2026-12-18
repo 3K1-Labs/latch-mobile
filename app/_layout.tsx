@@ -33,6 +33,7 @@ import { useWalletConnect } from '../src/hooks/use-walletconnect';
 import { useWalletConnectDeepLink } from '../src/hooks/use-walletconnect-deeplink';
 import { hydrateAppLock } from '../src/store/app-lock';
 import { hydrateAppearance } from '../src/store/appearance';
+import { hydrateDashboardPrefs } from '../src/store/dashboard-prefs';
 import { hydrateDisplayCurrency } from '../src/store/display-currency';
 import { AppThemeProvider, useAppTheme } from '../src/theme/ThemeContext';
 
@@ -159,6 +160,7 @@ export default Sentry.wrap(function RootLayout() {
     Promise.all([
       hydrateActiveNetwork(),
       hydrateDisplayCurrency(),
+      hydrateDashboardPrefs(),
       hydrateAppearance(),
       hydrateAppLock(),
     ]).finally(() => setNetworkReady(true));
