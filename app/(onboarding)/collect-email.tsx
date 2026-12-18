@@ -21,6 +21,7 @@ import {
   verifyOTP,
   verifyRecoveryOTP,
 } from '@/src/api/latch-auth';
+import CodeInput from '@/src/components/onboarding/CodeInput';
 import {
   RoundBackButton,
   SetupButton,
@@ -209,7 +210,7 @@ const CollectEmail = () => {
   const subtitle = isRecovery
     ? phase === 'email'
       ? 'Enter the email you used when setting up Latch.'
-      : `We sent a recovery code to ${email}`
+      : `If ${email} has a backup, we’ve sent a code.`
     : phase === 'email'
       ? 'Secure your funds with 2FA.'
       : `We sent a verification code to ${email}`;
@@ -260,7 +261,7 @@ const CollectEmail = () => {
         {phase === 'email' ? (
           <>
             <Text variant="h11" mb="xs">
-              Email Address
+              Email address
             </Text>
             <Box
               backgroundColor="inputBox"
@@ -314,37 +315,23 @@ const CollectEmail = () => {
             </Text>
           </>
         ) : (
-          <Box
-            backgroundColor="inputBox"
-            borderWidth={1}
-            borderColor="inputOutline"
-            borderRadius={16}
-            paddingHorizontal="m"
-            height={56}
-            justifyContent="center"
-            mb="m"
-          >
-            <TextInput
-              ref={otpInputRef}
+          <Box mb="m">
+            <CodeInput
+              inputRef={otpInputRef}
               value={otp}
-              onChangeText={(t) => {
-                setOtp(t.replace(/\D/g, '').slice(0, 6));
+              onChange={(code) => {
+                setOtp(code);
                 setError('');
               }}
-              placeholder="6-digit code"
-              placeholderTextColor={theme.colors.textSecondary}
-              keyboardType="number-pad"
-              maxLength={6}
-              // returnKeyType="done"
-              onSubmitEditing={handleVerify}
-              style={[styles.input, { color: theme.colors.textPrimary }]}
+              onSubmit={handleVerify}
+              error={error !== ''}
             />
           </Box>
         )}
 
         {/* Error */}
         {error !== '' && (
-          <Text variant="body" color="danger900" textAlign="center" mb="m">
+          <Text variant="body" color="danger900" textAlign={isRecovery ? 'left' : 'center'} mb="m">
             {error}
           </Text>
         )}
@@ -360,7 +347,7 @@ const CollectEmail = () => {
                     ? 'Send code'
                     : 'Send Code'
                   : isRecovery
-                    ? 'Recover account'
+                    ? 'Continue'
                     : 'Verify'
             }
             busy={isLoading}

@@ -80,9 +80,9 @@ const SetPin = () => {
 
   const currentPin = phase === 'set' ? pin : confirmPin;
   const isNewWallet = from === 'new-wallet';
-  // Signed in with a passkey: the account is already on this phone, so the PIN
-  // can't be skipped by going back.
-  const isSignIn = from === 'sign-in';
+  // Signed in with a passkey or recovered by email: the account is already on
+  // this phone, so the PIN can't be skipped by going back.
+  const hasAccount = from === 'sign-in' || from === 'recovery';
 
   const handleChange = (text: string) => {
     const digits = text.replace(/\D/g, '').slice(0, PIN_LENGTH);
@@ -108,7 +108,7 @@ const SetPin = () => {
       }
     }
 
-    if (from === 'recovery' || isSignIn) {
+    if (hasAccount) {
       // The account already exists (restored from backup, or signed in with a
       // passkey) — skip deploy, go straight to app.
       router.replace('/(tabs)');
@@ -179,7 +179,7 @@ const SetPin = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
         >
-          {isSignIn && phase === 'set' ? (
+          {hasAccount && phase === 'set' ? (
             <Box height={40} />
           ) : (
             <RoundBackButton onPress={handleBack} />
