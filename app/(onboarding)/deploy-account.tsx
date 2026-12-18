@@ -11,7 +11,7 @@
 import * as Sentry from '@sentry/react-native';
 
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
-import { logout, uploadBackup } from '@/src/api/latch-auth';
+import { logout } from '@/src/api/latch-auth';
 import { deploySmartAccount as deploySmartAccountPasskey } from '@/src/api/passkey';
 import { deploySmartAccount as deploySmartAccountEd25519 } from '@/src/api/smart-account';
 import { discoverMigration } from '@/src/lib/migration';
@@ -25,8 +25,6 @@ import DeployTimeline, { type StepStatus } from '@/src/components/deploy/DeployT
 import { PHONE_ONLY_NAME, usePasskeyHome } from '@/src/lib/passkey-store-name';
 import {
   getStoredPasskeyLabel,
-  notifyIfDeviceOnly,
-  notifyIfWeakBiometricGate,
   provisionPasskeyAtIndex,
 } from '@/src/lib/provision-passkey';
 import { getNetworkId } from '@/src/constants/config';
@@ -122,8 +120,6 @@ async function getOrCreatePasskeyCredentials(): Promise<{
   // as a fallback for credentials missing at deploy time (direct deep-link,
   // retry after wipe). See provision-passkey.ts.
   const provisioned = await provisionPasskeyAtIndex(0, { requireBiometric: useBiometric });
-  notifyIfDeviceOnly(provisioned);
-  notifyIfWeakBiometricGate(provisioned);
 
   return {
     credentialId: provisioned.credentialId,
@@ -309,27 +305,6 @@ const DeployAccount = () => {
           setActiveWallet(wallet);
         }
         setSmartAccountAddress(deployedAddress);
-
-        // ── Step 5: upload encrypted backup ───────────────────────────────────
-        // Skip for the shared flow: uploadBackup consumes and deletes the
-        // recovery-password session, and the multisig doesn't exist yet. The
-        // single backup is deferred to shared-wallet-review, which runs once
-        // both the personal and multisig accounts are in ACCOUNTS.
-        //
-        // Awaited (not fire-and-forget): the user is about to be told setup
-        // succeeded, so a failed upload must be known before that happens.
-        // We still let them proceed to the dashboard either way — the wallet
-        // itself deployed fine — but a failure here leaves a durable flag so
-        // the dashboard can prompt a retry via BackupSheet, since this screen
-        // navigates away and can't show a retry action itself. See BACKUP_PENDING.
-        if (flow !== 'shared') {
-          try {
-            await uploadBackup();
-          } catch (err: any) {
-            __DEV__ && console.log('[backup] upload failed:', err?.message);
-            await AsyncStorage.setItem(ASYNC_KEYS.BACKUP_PENDING, 'true');
-          }
-        }
 
         if (!cancelled) {
           // Let the last row tick, then move on to the ready screen.

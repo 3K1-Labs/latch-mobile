@@ -18,7 +18,6 @@
  * anything this device claims locally.
  */
 
-import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { RoundBackButton, SetupButton, SetupTitle } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
@@ -183,9 +182,6 @@ const SignInPasskey = () => {
     }
   };
 
-  const recoverWithEmail = () =>
-    router.push({ pathname: '/(onboarding)/collect-email', params: { mode: 'recovery' } });
-
   return (
     <Box flex={1} backgroundColor="surfaceBase">
       <StatusBar style={statusBarStyle} />
@@ -207,7 +203,7 @@ const SignInPasskey = () => {
           <SetupTitle title="Sign in with your passkey">
             {platformSupported
               ? `We’ll look for it in ${PASSKEY_STORE_NAME}.`
-              : 'This phone doesn’t support synced passkeys. You can recover with your email instead.'}
+              : 'This phone can’t use passkeys, so it can’t open your wallet.'}
           </SetupTitle>
         </Box>
 
@@ -346,31 +342,13 @@ const SignInPasskey = () => {
 
         <Box flex={1} />
 
-        {platformSupported ? (
-          <Box gap="sm" style={styles.actions}>
+        {platformSupported && (
+          <Box style={styles.actions}>
             <SetupButton
               label={isDiscovering ? 'Looking for your passkey…' : 'Find my wallet'}
               onPress={handleUseSyncedPasskey}
               busy={isBusy}
             />
-            <TouchableOpacity
-              accessibilityRole="button"
-              activeOpacity={0.7}
-              onPress={recoverWithEmail}
-              disabled={isBusy}
-              style={styles.link}
-            >
-              <Text fontSize={14} lineHeight={22} color="textSubheading">
-                Don&apos;t have a passkey?{' '}
-                <Text fontSize={14} lineHeight={22} {...font('medium')} color="textPrimary">
-                  Recover with email
-                </Text>
-              </Text>
-            </TouchableOpacity>
-          </Box>
-        ) : (
-          <Box style={styles.actions}>
-            <SetupButton label="Recover with email" onPress={recoverWithEmail} />
           </Box>
         )}
       </ScrollView>
@@ -399,10 +377,6 @@ const styles = StyleSheet.create({
   },
   actions: {
     marginTop: 32,
-  },
-  link: {
-    alignItems: 'center',
-    paddingVertical: 8,
   },
 });
 

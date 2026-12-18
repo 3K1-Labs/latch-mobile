@@ -117,7 +117,7 @@ const ConnectWallet = () => {
         paddingTop="m"
         style={{ paddingBottom: Math.max(insets.bottom, 24) }}
       >
-        <TouchableOpacity onPress={() => router.push('/(onboarding)/get-started')}>
+        <TouchableOpacity onPress={() => router.push('/(onboarding)/create-wallet')}>
           <Text variant="body" color="textSecondary">
             Don’t have a Stellar Wallet?{' '}
             <Text variant="body" color="primary600" fontWeight="600">

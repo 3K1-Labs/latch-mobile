@@ -23,6 +23,7 @@ import Box from '../src/components/shared/Box';
 import LockGate from '../src/components/shared/LockGate';
 import AppToast from '../src/components/toast/AppToast';
 import { hydrateActiveNetwork } from '../src/constants/config';
+import { EMAIL_BACKUP_LIVE } from '../src/constants/constants';
 import { useDeviceIntegrity } from '../src/hooks/use-device-integrity';
 import { useInactivityLock } from '../src/hooks/use-inactivity-lock';
 import { useThemedStatusBar } from '../src/hooks/use-themed-status-bar';
@@ -136,6 +137,11 @@ function RootLayoutContent() {
         <Stack.Screen name="pending-approval" options={{ headerShown: false }} />
         <Stack.Screen name="wc-session-proposal" options={{ presentation: 'modal' }} />
         <Stack.Screen name="wc-session-request" options={{ presentation: 'modal' }} />
+        <Stack.Protected guard={EMAIL_BACKUP_LIVE}>
+          <Stack.Screen name="(onboarding)/get-started" />
+          <Stack.Screen name="(onboarding)/collect-email" />
+          <Stack.Screen name="(onboarding)/set-recovery-password" />
+        </Stack.Protected>
       </Stack>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <AppToast />

@@ -72,11 +72,6 @@ interface ResultState {
 interface Props {
   visible: boolean;
   onClose: () => void;
-  /** Called after the new multisig wallet is created, once this sheet has
-   * closed, so the caller can prompt for the recovery password and back it
-   * up (e.g. by opening BackupSheet) — uploadBackup() can't do this itself
-   * post-onboarding, since the password session is gone by then. */
-  onNeedsBackup?: () => void;
 }
 
 // Name and owners carry their title in the header; approvals and review put
@@ -132,7 +127,7 @@ function describeMemberReadError(message: string): string {
   return 'could not read account';
 }
 
-const SharedWalletWizardSheet = ({ visible, onClose, onNeedsBackup }: Props) => {
+const SharedWalletWizardSheet = ({ visible, onClose }: Props) => {
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
 
@@ -472,10 +467,6 @@ const SharedWalletWizardSheet = ({ visible, onClose, onNeedsBackup }: Props) => 
     setResult(null);
     if (wasSuccess) {
       resetAndClose();
-      // Close this sheet's Modal before opening BackupSheet's — two Modals
-      // changing presentation state in the same tick wedges the native
-      // modal host on iOS.
-      onNeedsBackup?.();
     }
   };
 

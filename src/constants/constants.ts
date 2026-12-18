@@ -461,3 +461,11 @@ export const isValidQRCodeSource = (source: string): source is QRCodeSourceType 
  * Helper function to get the default QR code source
  */
 export const getDefaultQRCodeSource = (): QRCodeSource => QRCodeSource.ADDRESS_INPUT;
+
+/**
+ * Email backup and recovery is switched off. It cannot help a synced passkey
+ * (the private key never reaches Latch, so there is nothing to back up), and
+ * that is the only kind of account the app creates. The screens are kept but
+ * app/_layout.tsx blocks them, direct links included.
+ */
+export const EMAIL_BACKUP_LIVE = false;

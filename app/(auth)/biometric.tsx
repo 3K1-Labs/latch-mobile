@@ -4,7 +4,6 @@ import {
   Card,
   IconPoint,
   Note,
-  TextLink,
 } from '@/src/components/onboarding/OnboardingParts';
 import {
   RoundBackButton,
@@ -19,13 +18,8 @@ import { isBiometricUnlockTurnedOff } from '@/src/lib/biometric-unlock';
 import { hashPin } from '@/src/lib/hash-pin';
 import { PASSKEY_STORE_NAME } from '@/src/lib/passkey-store-name';
 import {
-  confirmDeviceOnlyFallback,
-  createDeviceOnlyPasskeyAtIndex,
-  notifyIfDeviceOnly,
-  notifyIfWeakBiometricGate,
   PasskeyProvisionError,
   provisionPasskeyAtIndex,
-  shouldOfferDeviceOnlyFallback,
 } from '@/src/lib/provision-passkey';
 import { useAppLockStore } from '@/src/store/app-lock';
 import { SECURE_KEYS } from '@/src/store/wallet';
@@ -86,7 +80,7 @@ const OTHER_DEVICES_HINT =
 const PASSKEY_FIX_STEPS =
   Platform.OS === 'ios'
     ? 'Open Settings, tap your name, then iCloud, and turn on Passwords (iCloud Keychain). Then come back and try again.'
-    : 'Open Settings, search for Passwords, and check Google Password Manager is on for your Google account. Then come back and try again.';
+    : 'Open Settings and check this phone has a screen lock and a Google account. Then come back and try again.';
 
 const Biometrics = () => {
   const router = useRouter();
@@ -128,22 +122,12 @@ const Biometrics = () => {
   const [biometricIcon, setBiometricIcon] = useState<'scan' | 'finger-print'>('scan');
   const [biometricEnabledForUnlock, setBiometricEnabledForUnlock] = useState(false);
 
-  // O-03: set when the passkey ceremony fails for any reason other than the
-  // user dismissing the sheet. `offerDeviceOnly` is shouldOfferDeviceOnlyFallback's
-  // answer, unchanged — the phone-only option only appears when it says so.
-  const [setupFailure, setSetupFailure] = useState<{
-    reason: string;
-    offerDeviceOnly: boolean;
-  } | null>(null);
+  // O-03: why the passkey ceremony failed, for any reason other than the user
+  // dismissing the sheet. There is no phone-only key to fall back to: a wallet
+  // key must be one the phone's passkey store protects and syncs.
+  const [setupFailure, setSetupFailure] = useState<string | null>(null);
 
   const keySize = (width - theme.spacing.m * 2 - theme.spacing.m * 2) / 3;
-
-  // Consecutive non-cancelled failures for the primary passkey ceremony —
-  // what shouldOfferDeviceOnlyFallback uses to decide when "Try Again" also
-  // needs a "Continue with Device-Only Key" option next to it. A ref, not
-  // state: it only has to be current inside the catch handler below, never
-  // needs to trigger a re-render.
-  const failedAttemptsRef = useRef(0);
 
   // ─── Setup helpers ────────────────────────────────────────────────────────
 
@@ -160,26 +144,6 @@ const Biometrics = () => {
   }, [from, router]);
 
   /**
-   * Creates the device-only key and continues — only ever called after
-   * confirmDeviceOnlyFallback has already warned the user what that means and
-   * they chose to continue anyway. Never called automatically.
-   */
-  const continueWithDeviceOnlyKey = useCallback(async () => {
-    setIsProcessing(true);
-    try {
-      const provisioned = await createDeviceOnlyPasskeyAtIndex(0, { requireBiometric: true });
-      notifyIfDeviceOnly(provisioned);
-      notifyIfWeakBiometricGate(provisioned);
-      await finishPasskeySetup();
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
-      Alert.alert('Setup Failed', reason, [{ text: 'OK' }]);
-    } finally {
-      setIsProcessing(false);
-    }
-  }, [finishPasskeySetup]);
-
-  /**
    * Provision the primary passkey and move on to PIN setup.
    *
    * The passkey ceremony inside provisionPrimaryPasskey runs the OS sheet,
@@ -191,11 +155,7 @@ const Biometrics = () => {
    * A dismissed sheet is never shown as a failure — see
    * PasskeyProvisionError.kind === 'cancelled' below — "Create passkey" just
    * sits there ready to tap again. Any other failure shows O-03 "Passkey not
-   * saved" with "Try again", and only once the device is confirmed
-   * unsupported, or enough attempts have failed in a row
-   * (shouldOfferDeviceOnlyFallback), also offers "Use a phone-only key
-   * instead" — which still warns before doing anything
-   * (confirmDeviceOnlyFallback). Never an automatic fallback.
+   * saved" with what to fix and "Try again".
    */
   const provisionAndContinue = useCallback(async () => {
     // Block setup on devices with no lock screen at all. Without a device passcode
@@ -219,7 +179,6 @@ const Biometrics = () => {
       const existingCredId = await SecureStore.getItemAsync(SECURE_KEYS.CREDENTIAL_ID);
       if (!existingCredId) {
         await provisionPrimaryPasskey(true);
-        failedAttemptsRef.current = 0;
       }
       await finishPasskeySetup();
     } catch (err) {
@@ -229,30 +188,15 @@ const Biometrics = () => {
         return;
       }
 
-      failedAttemptsRef.current += 1;
-      const kind = err instanceof PasskeyProvisionError ? err.kind : 'other';
       // Bound, not discarded. A swallowed error here produced a bare "try
       // again" with no trace anywhere: metro strips console.* from release
       // builds and EXPO_PUBLIC_SENTRY_DSN is unset, so Sentry.init is a no-op.
       // The message is the diagnosis.
-      const reason = err instanceof Error ? err.message : String(err);
-
-      // O-03 replaces the alert. The phone-only option still appears only when
-      // shouldOfferDeviceOnlyFallback says so, and still goes through
-      // confirmDeviceOnlyFallback first — see usePhoneOnlyKey below.
-      setSetupFailure({
-        reason,
-        offerDeviceOnly: shouldOfferDeviceOnlyFallback(kind, failedAttemptsRef.current),
-      });
+      setSetupFailure(err instanceof Error ? err.message : String(err));
     } finally {
       setIsProcessing(false);
     }
   }, [finishPasskeySetup]);
-
-  /** O-03 "Use a phone-only key instead": warns first, never automatic. */
-  const usePhoneOnlyKey = useCallback(async () => {
-    if (await confirmDeviceOnlyFallback()) await continueWithDeviceOnlyKey();
-  }, [continueWithDeviceOnlyKey]);
 
   const retryPasskey = useCallback(() => {
     setSetupFailure(null);
@@ -764,27 +708,13 @@ const Biometrics = () => {
                 {PASSKEY_FIX_STEPS}
               </Text>
             </Card>
-            {setupFailure.offerDeviceOnly && (
-              <Note tone="warning" title="About a phone-only key">
-                It lives only inside Latch on this phone. Delete the app or lose the phone and the
-                account is gone, unless you add a backup key first. We’ll ask you to do that next.
-              </Note>
-            )}
             <Text variant="p8" letterSpacing={0} color="textSubheading" selectable>
-              Details: {setupFailure.reason}
+              Details: {setupFailure}
             </Text>
           </Box>
         </ScrollView>
         <Box px="l" pt="m" style={{ paddingBottom: Math.max(insets.bottom, 24) }}>
           <SetupButton label="Try again" busy={isProcessing} onPress={retryPasskey} />
-          {setupFailure.offerDeviceOnly && (
-            <TextLink
-              label="Use a phone-only key instead"
-              tone="warning"
-              disabled={isProcessing}
-              onPress={usePhoneOnlyKey}
-            />
-          )}
         </Box>
       </Box>
     );

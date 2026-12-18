@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StrKey } from '@stellar/stellar-sdk';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
@@ -8,7 +7,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { uploadBackup } from '@/src/api/latch-auth';
 import { deployMultiSigSmartAccount } from '@/src/api/smart-account';
 import ApprovalRuleCard from '@/src/components/shared-wallet-review/ApprovalRuleCard';
 import CreateWalletButton from '@/src/components/shared-wallet-review/CreateWalletButton';
@@ -22,7 +20,7 @@ import { AccountSigner } from '@/src/lib/account-signers';
 import { announceMembership } from '@/src/lib/membership';
 import { multisigMembershipHash } from '@/src/lib/multisig-address';
 import { ensureWalletCosignKey, publishWckBundle } from '@/src/lib/wallet-cosign-key';
-import { ASYNC_KEYS, SECURE_KEYS, useWalletStore, type WalletAccount } from '@/src/store/wallet';
+import { SECURE_KEYS, useWalletStore, type WalletAccount } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -218,19 +216,6 @@ const SharedWalletReview = () => {
       announceMembership(result.smartAccountAddress).catch((err) => {
         if (__DEV__) console.log('[membership] announce failed:', err?.message);
       });
-
-      // Upload the encrypted backup now that the multisig is in ACCOUNTS, so
-      // the creator's signer credential and this wallet are recoverable.
-      // Awaited so a failure is known before navigating away — this screen
-      // can't show a retry action once we've replaced it with the result
-      // screen, so a failure here leaves BACKUP_PENDING for Profile to pick
-      // up (same contract as deploy-account.tsx's onboarding backup step).
-      try {
-        await uploadBackup();
-      } catch (err: any) {
-        if (__DEV__) console.log('[backup] upload failed:', err?.message);
-        await AsyncStorage.setItem(ASYNC_KEYS.BACKUP_PENDING, 'true');
-      }
 
       router.replace({
         pathname: '/(onboarding)/shared-wallet-result',

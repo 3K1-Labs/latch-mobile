@@ -176,7 +176,7 @@ const Onboarding = () => {
             variant="ghost"
             labelColor="textSubheading"
             labelStyle={styles.buttonLabel}
-            onPress={() => router.navigate('/(onboarding)/get-started')}
+            onPress={() => router.navigate('/(onboarding)/sign-in-passkey')}
           />
         </Box>
         <Text

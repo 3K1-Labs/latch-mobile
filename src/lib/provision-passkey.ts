@@ -32,6 +32,7 @@
  *   - createDeviceOnlyPasskeyAtIndex creates a local key, but only a caller
  *     that has already gotten explicit, informed consent (confirmDeviceOnlyFallback)
  *     may call it — never automatically, and never from inside a catch block.
+ *     No screen offers it today: new accounts always use a platform passkey.
  */
 
 import * as Sentry from '@sentry/react-native';

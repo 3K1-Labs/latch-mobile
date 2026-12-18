@@ -126,11 +126,10 @@ const SetPin = () => {
       return;
     }
 
-    // Collect email for recovery backup before deploying. Carry the
-    // shared marker so the rest of the chain ends at the multisig
+    // Carry the shared marker so the rest of the chain ends at the multisig
     // build screens instead of the personal deploy.
-    router.push({
-      pathname: '/(onboarding)/collect-email',
+    router.replace({
+      pathname: '/(onboarding)/deploy-account',
       params: from === 'shared' ? { flow: 'shared' } : undefined,
     });
   };

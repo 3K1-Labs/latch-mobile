@@ -6,7 +6,6 @@ import AboutSheet from '@/src/components/profile/AboutSheet';
 import NotificationsSheet from '@/src/components/profile/NotificationsSheet';
 import AppearanceSheet from '@/src/components/profile/AppearanceSheet';
 import AddressBookSheet from '@/src/components/profile/AddressBookSheet';
-import BackupSheet from '@/src/components/profile/BackupSheet';
 import CurrencySheet from '@/src/components/profile/CurrencySheet';
 import DrawerProfileHeader from '@/src/components/profile/DrawerProfileHeader';
 import HelpSupportSheet from '@/src/components/profile/HelpSupportSheet';
@@ -81,7 +80,6 @@ const Settings = () => {
   const [helpSupportVisible, setHelpSupportVisible] = useState(false);
   const [aboutVisible, setAboutVisible] = useState(false);
   const [logoutVisible, setLogoutVisible] = useState(false);
-  const [backupVisible, setBackupVisible] = useState(false);
 
   const activeAccount = accounts[activeAccountIndex];
   const isPasskeyAccount = !activeAccount?.gAddress;
@@ -215,7 +213,6 @@ const Settings = () => {
           onClose={() => setLogoutVisible(false)}
           onConfirm={handleLogout}
         />
-        <BackupSheet visible={backupVisible} onClose={() => setBackupVisible(false)} />
 
         <SettingsSearchContext.Provider value={search}>
           <Box style={styles.groups}>
@@ -256,11 +253,6 @@ const Settings = () => {
                 label="Permissions"
                 value={SESSION_KEYS_LIVE ? undefined : 'Coming soon'}
                 onPress={() => setPermissionsVisible(true)}
-              />
-              <SettingItem
-                icon="cloud-upload"
-                label="Wallet Backup"
-                onPress={() => setBackupVisible(true)}
               />
             </SettingsGroup>
 

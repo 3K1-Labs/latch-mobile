@@ -11,6 +11,7 @@ import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { Card, StatusRow, TextLink } from '@/src/components/onboarding/OnboardingParts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
+import { EMAIL_BACKUP_LIVE } from '@/src/constants/constants';
 import { PHONE_ONLY_NAME, usePasskeyHome } from '@/src/lib/passkey-store-name';
 import { useRouter, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -105,17 +106,19 @@ const SetupChecklist = () => {
           />
         </Card>
 
-        <Card padded={false} style={styles.block}>
-          <StatusRow
-            status="pending"
-            title="Add an email (optional)"
-            caption="Security alerts and an encrypted backup"
-            onPress={() =>
-              open({ pathname: '/(onboarding)/collect-email', params: { flow: 're-anchor' } })
-            }
-            last
-          />
-        </Card>
+        {EMAIL_BACKUP_LIVE && (
+          <Card padded={false} style={styles.block}>
+            <StatusRow
+              status="pending"
+              title="Add an email (optional)"
+              caption="Security alerts and an encrypted backup"
+              onPress={() =>
+                open({ pathname: '/(onboarding)/collect-email', params: { flow: 're-anchor' } })
+              }
+              last
+            />
+          </Card>
+        )}
 
         <TextLink label="Hide for now" tone="muted" onPress={() => router.replace('/(tabs)')} />
       </ScrollView>

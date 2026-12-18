@@ -49,8 +49,6 @@ import { storePlatformPasskeyCredentialAtIndex } from '@/src/lib/passkey-webauth
 import { isPlatformPasskeySupported } from '@/src/lib/platform-passkey';
 import {
   getStoredPasskeyLabel,
-  notifyIfDeviceOnly,
-  notifyIfWeakBiometricGate,
   provisionPasskeyAtIndex,
   storePasskeyLabel,
 } from '@/src/lib/provision-passkey';
@@ -112,11 +110,6 @@ export type SheetStep =
 interface Props {
   visible: boolean;
   onClose: () => void;
-  /** Called after a new account/multisig wallet is created, once this sheet
-   * has closed, so the caller can prompt for the recovery password and back
-   * it up (e.g. by opening BackupSheet) — uploadBackup() can't do this
-   * itself post-onboarding, since the password session is gone by then. */
-  onNeedsBackup?: () => void;
   /** Step to land on when the sheet opens. Defaults to the account list; pass
    * e.g. 'add-info' to open straight into account creation. */
   initialStep?: SheetStep;
@@ -160,7 +153,6 @@ function describeMemberReadError(message: string): string {
 const AccountSwitcherSheet = ({
   visible,
   onClose,
-  onNeedsBackup,
   initialStep,
   mandatory = false,
   onSwitchBack,
@@ -507,10 +499,6 @@ const AccountSwitcherSheet = ({
       resetMultisigState();
       setStep('list');
       onClose();
-      // Close this sheet's Modal before opening BackupSheet's — two Modals
-      // changing presentation state in the same tick wedges the native
-      // modal host on iOS (see handleSwitch below for the same constraint).
-      onNeedsBackup?.();
     }
   };
 
@@ -573,8 +561,6 @@ const AccountSwitcherSheet = ({
           requireBiometric: useBiometric,
           accountLabel: name,
         });
-        notifyIfDeviceOnly(provisioned);
-        notifyIfWeakBiometricGate(provisioned);
         const { credentialId, publicKeyHex, keyDataHex, passkeyName, seq } = provisioned;
 
         newAccount = await addPasskeyAccount(credentialId, publicKeyHex);
@@ -595,10 +581,6 @@ const AccountSwitcherSheet = ({
 
       switchAccount(currentLength);
       onClose();
-      // This account's key material has never been backed up — prompt for
-      // the recovery password via BackupSheet rather than silently skipping
-      // it (uploadBackup() can't run here itself; see onNeedsBackup above).
-      onNeedsBackup?.();
     } catch (err: any) {
       setCreateAccountError(err?.message || 'Failed to create account');
       if (newAccount) {
