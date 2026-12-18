@@ -20,6 +20,7 @@ import 'react-native-reanimated';
 import '../shim';
 import { queryClient } from '../src/api/client';
 import Box from '../src/components/shared/Box';
+import LockGate from '../src/components/shared/LockGate';
 import AppToast from '../src/components/toast/AppToast';
 import { hydrateActiveNetwork } from '../src/constants/config';
 import { useDeviceIntegrity } from '../src/hooks/use-device-integrity';
@@ -29,6 +30,7 @@ import { useThemedStatusBar } from '../src/hooks/use-themed-status-bar';
 import { useOtaUpdate } from '../src/hooks/use-ota-update';
 import { useWalletConnect } from '../src/hooks/use-walletconnect';
 import { useWalletConnectDeepLink } from '../src/hooks/use-walletconnect-deeplink';
+import { hydrateAppLock } from '../src/store/app-lock';
 import { hydrateAppearance } from '../src/store/appearance';
 import { hydrateDisplayCurrency } from '../src/store/display-currency';
 import { AppThemeProvider, useAppTheme } from '../src/theme/ThemeContext';
@@ -90,7 +92,10 @@ function RootLayoutContent() {
 
   return (
     <Box flex={1} onTouchStart={recordActivity}>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{ headerShown: false }}
+        screenLayout={({ route, children }) => <LockGate route={route}>{children}</LockGate>}
+      >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="send-token" />
         <Stack.Screen name="receive-token" />
@@ -145,9 +150,12 @@ export default Sentry.wrap(function RootLayout() {
   const [networkReady, setNetworkReady] = useState(false);
 
   useEffect(() => {
-    Promise.all([hydrateActiveNetwork(), hydrateDisplayCurrency(), hydrateAppearance()]).finally(() =>
-      setNetworkReady(true),
-    );
+    Promise.all([
+      hydrateActiveNetwork(),
+      hydrateDisplayCurrency(),
+      hydrateAppearance(),
+      hydrateAppLock(),
+    ]).finally(() => setNetworkReady(true));
   }, []);
 
   // iOS uses the system font (SF Pro), so it loads no font files; Android loads

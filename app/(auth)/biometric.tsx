@@ -27,6 +27,7 @@ import {
   provisionPasskeyAtIndex,
   shouldOfferDeviceOnlyFallback,
 } from '@/src/lib/provision-passkey';
+import { useAppLockStore } from '@/src/store/app-lock';
 import { SECURE_KEYS } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -328,7 +329,10 @@ const Biometrics = () => {
     // } catch {
     //   // Network blip — fall through to the normal landing.
     // }
+    const { resume, unlock } = useAppLockStore.getState();
+    unlock();
     router.replace('/(tabs)');
+    if (resume) router.push(`/${resume}`);
   }, [router]);
 
   const triggerBiometrics = useCallback(async () => {

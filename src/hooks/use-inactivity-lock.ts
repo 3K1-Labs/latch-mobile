@@ -1,5 +1,6 @@
 import { DEFAULT_AUTH_POLICY, loadAuthPolicy, shouldLock, type AuthPolicy } from '@/src/lib/auth-policy';
-import { useRouter, useSegments } from 'expo-router';
+import { useAppLockStore } from '@/src/store/app-lock';
+import { useSegments } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
@@ -8,7 +9,6 @@ const SETUP_AND_UNLOCK_GROUPS = new Set(['(onboarding)', '(auth)', '(migration)'
 
 /** Returns the handler that records user activity; attach it to a root view. */
 export function useInactivityLock() {
-  const router = useRouter();
   const segments = useSegments() as string[];
   const guarded = segments.length > 0 && !SETUP_AND_UNLOCK_GROUPS.has(segments[0]);
 
@@ -30,8 +30,9 @@ export function useInactivityLock() {
       return;
     }
     guardedRef.current = false;
-    router.replace({ pathname: '/(auth)/biometric', params: { mode: 'unlock' } });
-  }, [router]);
+    // LockGate swaps the open page for the unlock screen.
+    useAppLockStore.getState().lock();
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(lockIfExpired, CHECK_INTERVAL_MS);
