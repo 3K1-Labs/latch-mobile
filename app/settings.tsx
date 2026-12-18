@@ -13,6 +13,7 @@ import HelpSupportSheet from '@/src/components/profile/HelpSupportSheet';
 import LogoutPromptSheet from '@/src/components/profile/LogoutPromptSheet';
 import NetworkSheet from '@/src/components/profile/NetworkSheet';
 import PermissionsSheet from '@/src/components/profile/PermissionsSheet';
+import { SESSION_KEYS_LIVE } from '@/src/lib/permissions-service';
 import { LATCH_PRIVACY_URL } from '@/src/constants/constants';
 import { openInAppBrowser } from '@/src/lib/open-in-app-browser';
 import RecoveryPhraseSheet from '@/src/components/profile/RecoveryPhraseSheet';
@@ -253,6 +254,7 @@ const Settings = () => {
               <SettingItem
                 svg={ICONS.toggle}
                 label="Permissions"
+                value={SESSION_KEYS_LIVE ? undefined : 'Coming soon'}
                 onPress={() => setPermissionsVisible(true)}
               />
               <SettingItem

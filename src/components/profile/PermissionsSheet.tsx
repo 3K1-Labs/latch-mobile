@@ -10,6 +10,7 @@ import { RoundBackButton } from '@/src/components/onboarding/SetupChrome';
 import BottomSheet from '@/src/components/shared/BottomSheet';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
+import { SESSION_KEYS_LIVE } from '@/src/lib/permissions-service';
 import { SessionKey, usePermissions } from '@/src/store/permissions';
 import { useWalletStore } from '@/src/store/wallet';
 import PermissionsInfoModal from './PermissionsInfoModal';
@@ -63,7 +64,9 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
   };
 
   const headerTitle = revokeTarget
-    ? 'Revoke Session'
+    ? SESSION_KEYS_LIVE
+      ? 'Revoke Session'
+      : 'Remove Key'
     : isCreating
       ? formStep === 1
         ? 'Create Session Key'
@@ -74,7 +77,7 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
 
   const headerRight = isCreating ? (
     <StepIndicator currentStep={formStep} totalSteps={3} />
-  ) : revokeTarget ? (
+  ) : revokeTarget || !SESSION_KEYS_LIVE ? (
     <Box width={40} />
   ) : (
     <TouchableOpacity
@@ -129,14 +132,16 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
             textAlign="center"
             mb="s"
           >
-            Revoke Session Key
+            {SESSION_KEYS_LIVE ? 'Revoke Session Key' : 'Remove this key?'}
           </Text>
           <Text fontSize={16} lineHeight={24} color="textSubheading" textAlign="center" mb="xl">
-            Revoking{' '}
+            {SESSION_KEYS_LIVE ? 'Revoking ' : ''}
             <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
               {revokeTarget.name}
-            </Text>{' '}
-            immediately removes its access. This can&apos;t be undone.
+            </Text>
+            {SESSION_KEYS_LIVE
+              ? ' immediately removes its access. This can’t be undone.'
+              : ' was only saved on this phone and never had access to your account.'}
           </Text>
 
           <Box flexDirection="row" gap="sm" width="100%">
@@ -164,7 +169,7 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
               style={[styles.pill, styles.revokePill]}
             >
               <Text fontSize={16} lineHeight={24} {...font('medium')} color="white">
-                Revoke
+                {SESSION_KEYS_LIVE ? 'Revoke' : 'Remove'}
               </Text>
             </TouchableOpacity>
           </Box>
@@ -195,17 +200,24 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
             style={styles.infoCard}
           >
             <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textPrimary">
-              Session Keys &amp; dApps
+              {SESSION_KEYS_LIVE ? 'Session Keys & dApps' : 'Session keys are coming soon'}
             </Text>
             <Text fontSize={14} lineHeight={22} color="textMuted">
-              Active sessions with temporary permissions. Swipe a session left to revoke it —
-              revoking immediately removes its access.
+              {SESSION_KEYS_LIVE
+                ? 'Active sessions with temporary permissions. Swipe a session left to revoke it — revoking immediately removes its access.'
+                : 'The keys below were only saved on this phone. They don’t work, and they can’t access your account. Swipe left to remove one.'}
             </Text>
-            <TouchableOpacity accessibilityRole="link" hitSlop={8} onPress={() => setShowInfo(true)}>
-              <Text fontSize={12} lineHeight={20} color="accentGreen">
-                Learn how permissions work
-              </Text>
-            </TouchableOpacity>
+            {SESSION_KEYS_LIVE && (
+              <TouchableOpacity
+                accessibilityRole="link"
+                hitSlop={8}
+                onPress={() => setShowInfo(true)}
+              >
+                <Text fontSize={12} lineHeight={20} color="accentGreen">
+                  Learn how permissions work
+                </Text>
+              </TouchableOpacity>
+            )}
           </Box>
 
           {sessionKeys.map((p) => (
@@ -223,10 +235,12 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
             textAlign="center"
             mb="xs"
           >
-            No Permissions Yet!
+            {SESSION_KEYS_LIVE ? 'No Permissions Yet!' : 'Coming soon'}
           </Text>
           <Text fontSize={16} lineHeight={24} color="textSubheading" textAlign="center">
-            Tap the &quot;Add Icon&quot; to get started.
+            {SESSION_KEYS_LIVE
+              ? 'Tap the "Add Icon" to get started.'
+              : 'You’ll be able to give apps, games and AI assistants their own keys, with limits you set, and take them back anytime.'}
           </Text>
         </Box>
       )}
