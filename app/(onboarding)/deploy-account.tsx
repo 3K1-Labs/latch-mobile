@@ -443,15 +443,18 @@ const DeployAccount = () => {
   const steps: { label: string; caption?: string; status: StepStatus }[] = [
     isMnemonicPath
       ? { label: 'Wallet imported', status: statuses[0] }
-      : { label: 'Passkey saved', caption: passkeyHome === PHONE_ONLY_NAME ? 'On this phone only' : `In ${passkeyHome}`, status: statuses[0] },
+      : {
+          label: statuses[0] === 'done' ? 'Passkey saved' : 'Confirming your passkey',
+          caption: passkeyHome === PHONE_ONLY_NAME ? 'On this phone only' : `In ${passkeyHome}`,
+          status: statuses[0],
+        },
     {
       label: 'Creating your account',
       caption: 'Free. Latch pays the fee.',
       status: statuses[1],
     },
     {
-      label: isMnemonicPath ? 'Finishing up' : 'Connecting your passkey',
-      caption: isMnemonicPath ? undefined : 'So it can approve payments',
+      label: 'Finishing up',
       status: statuses[2],
     },
   ];
@@ -478,13 +481,13 @@ const DeployAccount = () => {
         <SetupHeading title={heading} subtitle={subheading} />
 
         {/* O-05 · Progress */}
-        <Box style={{ marginTop: 32 }}>
+        <Box style={{ marginTop: 48 }}>
           <DeployTimeline steps={steps} reduceMotion={reduceMotion} />
         </Box>
 
-        <Box flex={1} alignItems="center" justifyContent="center">
+        <Box flex={1} alignItems="center" justifyContent="flex-end">
           {stage !== 'error' && (
-            <Mascot mood={stage === 'success' ? 'success' : 'working'} reduceMotion={reduceMotion} />
+            <Mascot mood={stage === 'success' ? 'success' : 'working'} reduceMotion />
           )}
         </Box>
 

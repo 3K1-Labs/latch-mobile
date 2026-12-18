@@ -114,7 +114,7 @@ const DeployTimeline = ({ steps, reduceMotion }: Props) => (
             )}
           </Box>
 
-          <Box flex={1} marginLeft="m" style={{ paddingBottom: isLast ? 0 : 20, gap: 2 }}>
+          <Box flex={1} marginLeft="m" style={{ paddingBottom: isLast ? 0 : 44, gap: 2 }}>
             <Text
               variant="p6"
               lineHeight={24}
