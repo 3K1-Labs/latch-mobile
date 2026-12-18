@@ -2,7 +2,8 @@
  * O-11 · Welcome back (onboarding v2, latch-mobile#95)
  *
  * The "I already have a wallet" entry: passkey sign-in first and preselected,
- * then email recovery, then the old 12-word wallets.
+ * then email recovery. Importing a 12-word phrase (import-phrase.tsx) is not
+ * offered: accounts are created with a passkey, so nobody has a phrase.
  */
 import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
@@ -16,27 +17,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoundBackButton, SetupButton, SetupTitle } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
-import { PASSKEY_STORE_NAME } from '@/src/lib/passkey-store-name';
 
-type OptionType = 'seed-phrase' | 'recover' | 'passkey';
+type OptionType = 'recover' | 'passkey';
 
 const OPTIONS: { id: OptionType; title: string; description: string; recommended?: boolean }[] = [
   {
     id: 'passkey',
     title: 'Sign in with passkey',
-    description: `Your passkey is in ${PASSKEY_STORE_NAME}. Most people choose this.`,
+    description: 'The fastest way back in. Nothing to type.',
     recommended: true,
   },
   {
     id: 'recover',
     title: 'Recover with email',
-    description: 'Restore from your encrypted backup with your email and recovery password.',
-  },
-  {
-    id: 'seed-phrase',
-    title: 'Old Latch wallet (12 words)',
-    description:
-      'Have a recovery phrase from an older Latch wallet? We’ll move your funds into a smart account.',
+    description: 'Use your email and recovery password.',
   },
 ];
 
@@ -48,9 +42,6 @@ const GetStarted = () => {
 
   const handleContinue = () => {
     switch (selectedOption) {
-      case 'seed-phrase':
-        router.push('/(onboarding)/import-phrase');
-        break;
       case 'recover':
         router.push({ pathname: '/(onboarding)/collect-email', params: { mode: 'recovery' } });
         break;
@@ -70,7 +61,7 @@ const GetStarted = () => {
         <RoundBackButton onPress={() => router.canGoBack() && router.back()} />
 
         <Box style={styles.title}>
-          <SetupTitle title="Welcome back">How did you set up Latch before?</SetupTitle>
+          <SetupTitle title="Welcome back">How do you want to get back in?</SetupTitle>
         </Box>
 
         <Box gap="sm" style={styles.options} accessibilityRole="radiogroup">

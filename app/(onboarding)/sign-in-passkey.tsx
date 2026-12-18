@@ -31,6 +31,7 @@ import { lookupWalletByPasskey } from '@/src/api/passkey-credential';
 import { getNetworkId, PASSKEY_RP_ID } from '@/src/constants/config';
 import { storePlatformPasskeyCredentialAtIndex } from '@/src/lib/passkey-webauthn';
 import { isPlatformPasskeySupported } from '@/src/lib/platform-passkey';
+import { PASSKEY_STORE_NAME } from '@/src/lib/passkey-store-name';
 import { storePasskeyLabel } from '@/src/lib/provision-passkey';
 import { signInToExistingWalletWithPlatformPasskey } from '@/src/lib/wallet-auth';
 import { getPasskeyStorageKeys, useWalletStore } from '@/src/store/wallet';
@@ -177,23 +178,8 @@ const SignInPasskey = () => {
     }
   };
 
-  const features: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
-    {
-      icon: 'sparkles',
-      title: 'Zero Typing',
-      body: 'No seed phrases, passwords, or contract addresses to enter.',
-    },
-    {
-      icon: 'shield-checkmark',
-      title: 'End-to-End Encrypted',
-      body: 'Synced by Apple or Google, and Latch never sees it.',
-    },
-    {
-      icon: 'cloud-done',
-      title: 'Synced Across Devices',
-      body: 'Backed up with Google Password Manager or iCloud Keychain.',
-    },
-  ];
+  const recoverWithEmail = () =>
+    router.push({ pathname: '/(onboarding)/collect-email', params: { mode: 'recovery' } });
 
   return (
     <Box flex={1} backgroundColor="surfaceBase">
@@ -213,10 +199,10 @@ const SignInPasskey = () => {
         />
 
         <Box style={styles.title}>
-          <SetupTitle title="Sign In with Passkey">
+          <SetupTitle title="Sign in with your passkey">
             {platformSupported
-              ? 'Restore your wallet using the passkey synced to Google Password Manager or iCloud Keychain.'
-              : "This device doesn't support synced passkeys. Use another recovery method below."}
+              ? `We’ll look for it in ${PASSKEY_STORE_NAME}.`
+              : 'This phone doesn’t support synced passkeys. You can recover with your email instead.'}
           </SetupTitle>
         </Box>
 
@@ -241,53 +227,6 @@ const SignInPasskey = () => {
             >
               <Ionicons name="close" size={18} color={theme.colors.danger900} />
             </TouchableOpacity>
-          </Box>
-        )}
-
-        {platformSupported ? (
-          <Box
-            backgroundColor="inputBox"
-            borderColor="inputOutline"
-            borderWidth={1}
-            style={styles.card}
-          >
-            {features.map((f, i) => (
-              <Box key={f.title}>
-                {i > 0 && <Box height={1} backgroundColor="inputOutline" style={styles.divider} />}
-                <Box flexDirection="row" alignItems="center" gap="m">
-                  <Box alignItems="center" justifyContent="center" style={styles.iconTile}>
-                    <Ionicons name={f.icon} size={18} color="#FFC508" />
-                  </Box>
-                  <Box flex={1}>
-                    <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
-                      {f.title}
-                    </Text>
-                    <Text fontSize={14} lineHeight={20} color="textSubheading">
-                      {f.body}
-                    </Text>
-                  </Box>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        ) : (
-          <Box
-            alignItems="center"
-            backgroundColor="inputBox"
-            borderColor="inputOutline"
-            borderWidth={1}
-            style={styles.card}
-          >
-            <Box alignItems="center" justifyContent="center" style={styles.unsupportedIcon}>
-              <Ionicons name="hardware-chip-outline" size={28} color="#706F6F" />
-            </Box>
-            <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary" textAlign="center">
-              Passkeys Not Supported
-            </Text>
-            <Text fontSize={14} lineHeight={20} color="textSubheading" textAlign="center" mt="xs">
-              This device or operating system does not support synced platform passkeys. You can
-              still access your wallet another way.
-            </Text>
           </Box>
         )}
 
@@ -405,46 +344,28 @@ const SignInPasskey = () => {
         {platformSupported ? (
           <Box gap="sm" style={styles.actions}>
             <SetupButton
-              label={isDiscovering ? 'Looking for your passkey…' : 'Find My Wallet'}
+              label={isDiscovering ? 'Looking for your passkey…' : 'Find my wallet'}
               onPress={handleUseSyncedPasskey}
               busy={isBusy}
             />
             <TouchableOpacity
               accessibilityRole="button"
               activeOpacity={0.7}
-              onPress={() => router.push('/(onboarding)/import-phrase')}
+              onPress={recoverWithEmail}
               disabled={isBusy}
               style={styles.link}
             >
               <Text fontSize={14} lineHeight={22} color="textSubheading">
                 Don&apos;t have a passkey?{' '}
                 <Text fontSize={14} lineHeight={22} {...font('medium')} color="textPrimary">
-                  Import Recovery Phrase
+                  Recover with email
                 </Text>
               </Text>
             </TouchableOpacity>
           </Box>
         ) : (
-          <Box gap="sm" style={styles.actions}>
-            <SetupButton
-              label="Import Recovery Phrase"
-              onPress={() => router.push('/(onboarding)/import-phrase')}
-            />
-            <TouchableOpacity
-              accessibilityRole="button"
-              activeOpacity={0.8}
-              onPress={() =>
-                router.push({
-                  pathname: '/(onboarding)/collect-email',
-                  params: { mode: 'recovery' },
-                })
-              }
-              style={styles.secondaryButton}
-            >
-              <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
-                Recover with Email
-              </Text>
-            </TouchableOpacity>
+          <Box style={styles.actions}>
+            <SetupButton label="Recover with email" onPress={recoverWithEmail} />
           </Box>
         )}
       </ScrollView>
@@ -471,43 +392,12 @@ const styles = StyleSheet.create({
     padding: 16,
     backgroundColor: 'rgba(254,95,56,0.08)',
   },
-  card: {
-    marginTop: 32,
-    borderRadius: 24,
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-  },
-  divider: {
-    marginVertical: 16,
-  },
-  iconTile: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: '#1A1A1A',
-  },
-  unsupportedIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: '#1A1A1A',
-    marginBottom: 16,
-  },
   actions: {
     marginTop: 32,
   },
   link: {
     alignItems: 'center',
     paddingVertical: 8,
-  },
-  secondaryButton: {
-    height: 48,
-    borderRadius: 100,
-    backgroundColor: '#0F0F0F',
-    borderWidth: 1,
-    borderColor: '#1A1A1A',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });
 

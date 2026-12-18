@@ -25,6 +25,7 @@ import {
   RoundBackButton,
   SetupButton,
   SetupHeading,
+  SetupTitle,
 } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import LoadingBlur from '@/src/components/shared/LoadingBlur';
@@ -199,8 +200,8 @@ const CollectEmail = () => {
 
   const title = isRecovery
     ? phase === 'email'
-      ? 'Recover Your Account'
-      : 'Check Your Email'
+      ? 'Recover your account'
+      : 'Check your email'
     : phase === 'email'
       ? 'Protect Your Wallet With 2FA'
       : 'Check Your Email';
@@ -245,9 +246,15 @@ const CollectEmail = () => {
         </Box>
 
         {/* Title */}
-        <Box mt="l" mb="xxl">
-          <SetupHeading title={title} subtitle={subtitle} />
-        </Box>
+        {isRecovery ? (
+          <Box mb="xl" style={styles.recoveryTitle}>
+            <SetupTitle title={title}>{subtitle}</SetupTitle>
+          </Box>
+        ) : (
+          <Box mt="l" mb="xxl">
+            <SetupHeading title={title} subtitle={subtitle} />
+          </Box>
+        )}
 
         {/* Input */}
         {phase === 'email' ? (
@@ -292,7 +299,9 @@ const CollectEmail = () => {
               />
             </Box>
             <Text variant="caption" color="textSubheading" mb="m">
-              We use email for security alerts, for unsubscribing, and other details. See our
+              {isRecovery
+                ? 'We’ll send you a 6-digit code. See our'
+                : 'We use email for security alerts, for unsubscribing, and other details. See our'}
               <Text
                 variant="caption"
                 color="primary700"
@@ -347,9 +356,11 @@ const CollectEmail = () => {
               isLoading
                 ? ''
                 : phase === 'email'
-                  ? 'Send Code'
+                  ? isRecovery
+                    ? 'Send code'
+                    : 'Send Code'
                   : isRecovery
-                    ? 'Recover Account'
+                    ? 'Recover account'
                     : 'Verify'
             }
             busy={isLoading}
@@ -405,6 +416,10 @@ const CollectEmail = () => {
 };
 
 const styles = StyleSheet.create({
+  // Lines up with the other "I already have a wallet" screens.
+  recoveryTitle: {
+    marginTop: 40,
+  },
   input: {
     fontSize: 16,
     flex: 1,
