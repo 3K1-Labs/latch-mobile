@@ -34,8 +34,6 @@ export type OnboardingSlide = {
   title: string;
   description: string;
   descriptionWidth: number;
-  /** Raises the text to close the gap under shorter art. Artboard units. */
-  textLift?: number;
   /** Draws the title large, in white, on the illustration itself. Artboard units. */
   titleOnArt?: { top: number; fontSize: number; lineHeight: number };
   illustration: Illustration;
@@ -249,9 +247,13 @@ const slide2: Illustration = {
         frame(109.0035, 298.152, 168.993, 27.216),
       ),
       solo(
-        require('@/src/assets/images/onboarding/slide2/arm.svg'),
-        slide2Box(53.61, 18.18, 29.88, 69.15),
+        require('@/src/assets/images/onboarding/slide2/arm-raised.svg'),
+        frame(266, 146, 60, 76),
       ),
+      // The second key, in the raised right hand. Its frame is centred on the wrist it swings from.
+      solo(require('@/src/assets/images/onboarding/slide2/key-second.svg'), frame(208, 54, 200, 240), {
+        motion: { times: WOBBLE.times, rotate: WOBBLE.rotate?.map((v) => -v) },
+      }),
       solo(
         require('@/src/assets/images/onboarding/slide2/detail-a.svg'),
         slide2Box(49.7, 80.15, 49.37, 18.57),
@@ -371,16 +373,15 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
     id: 1,
     title: 'Latch isn’t just a wallet.\nIt’s a smart account.',
     description:
-      'Your money follows rules you set, like a second approval for big payments or a lock on your savings.',
+      'A smart account can follow rules you set, like a second approval for big payments or a lock on your savings.',
     descriptionWidth: 342,
     illustration: slide1,
   },
   {
     id: 2,
     title: 'Your money deserves\nmore than one key',
-    description: `Sign with ${Platform.OS === 'ios' ? 'Face ID' : 'your fingerprint'}. Add a backup key, so losing your phone never means losing your money.`,
+    description: `Sign with ${Platform.OS === 'ios' ? 'Face ID' : 'your fingerprint'}, add a backup key in case you lose your phone, and choose what each key can do.`,
     descriptionWidth: 298,
-    textLift: 44,
     illustration: slide2,
   },
   {
@@ -389,7 +390,6 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
     titleOnArt: { top: 394, fontSize: 40, lineHeight: 44 },
     description: 'Open separate accounts for spending, savings and money you share with others.',
     descriptionWidth: 342,
-    textLift: 12,
     illustration: slide3,
   },
 ];

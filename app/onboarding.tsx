@@ -21,9 +21,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // const ONBOARDING_KEY = 'latch_onboarding_complete';
 
-const SLIDE_TEXT_HEIGHT = 156;
+const SLIDE_TEXT_HEIGHT = 136;
 const FOOTER_HEIGHT = 181;
-const TITLE_LINE_HEIGHT = 36;
+const TITLE_LINE_HEIGHT = 29;
 
 const Onboarding = () => {
   const statusBarStyle = useStatusBarStyle();
@@ -97,12 +97,7 @@ const Onboarding = () => {
                 </Text>
               )}
             </Box>
-            <Box
-              width="100%"
-              alignItems="center"
-              px="l"
-              style={{ marginTop: -(item.textLift ?? 0) * artScale }}
-            >
+            <Box width="100%" alignItems="center" px="l">
               {item.titleOnArt ? (
                 // Keeps the description at the same height as on the other slides.
                 <Box height={TITLE_LINE_HEIGHT * 2} marginBottom="sm" />
@@ -110,9 +105,8 @@ const Onboarding = () => {
                 <Text
                   variant="title"
                   {...font('semibold')}
-                  fontSize={30}
                   lineHeight={TITLE_LINE_HEIGHT}
-                  letterSpacing={-0.5}
+                  letterSpacing={0}
                   textAlign="center"
                   marginBottom="sm"
                 >
@@ -121,7 +115,7 @@ const Onboarding = () => {
               )}
               <Text
                 variant="p5"
-                lineHeight={24}
+                lineHeight={22}
                 letterSpacing={0}
                 textAlign="center"
                 color="textSubheading"
