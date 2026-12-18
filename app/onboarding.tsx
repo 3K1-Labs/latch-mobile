@@ -21,8 +21,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // const ONBOARDING_KEY = 'latch_onboarding_complete';
 
-const SLIDE_TEXT_HEIGHT = 136;
+const SLIDE_TEXT_HEIGHT = 156;
 const FOOTER_HEIGHT = 181;
+const TITLE_LINE_HEIGHT = 36;
 
 const Onboarding = () => {
   const statusBarStyle = useStatusBarStyle();
@@ -73,21 +74,54 @@ const Onboarding = () => {
         style={{ flex: 1 }}
         renderItem={({ item }) => (
           <Box width={width} alignItems="center">
-            <OnboardingIllustration illustration={item.illustration} scale={artScale} />
-            <Box alignItems="center" px="l">
-              <Text
-                variant="title"
-                {...font('semibold')}
-                lineHeight={29}
-                letterSpacing={0}
-                textAlign="center"
-                marginBottom="sm"
-              >
-                {item.title}
-              </Text>
+            <Box>
+              <OnboardingIllustration illustration={item.illustration} scale={artScale} />
+              {item.titleOnArt && (
+                <Text
+                  variant="title"
+                  {...font('bold')}
+                  color="textWhite"
+                  textAlign="center"
+                  // Sized to fit the rock it's drawn on, so it can't grow with the text size.
+                  allowFontScaling={false}
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    top: item.titleOnArt.top * artScale,
+                    fontSize: item.titleOnArt.fontSize * artScale,
+                    lineHeight: item.titleOnArt.lineHeight * artScale,
+                  }}
+                >
+                  {item.title}
+                </Text>
+              )}
+            </Box>
+            <Box
+              width="100%"
+              alignItems="center"
+              px="l"
+              style={{ marginTop: -(item.textLift ?? 0) * artScale }}
+            >
+              {item.titleOnArt ? (
+                // Keeps the description at the same height as on the other slides.
+                <Box height={TITLE_LINE_HEIGHT * 2} marginBottom="sm" />
+              ) : (
+                <Text
+                  variant="title"
+                  {...font('semibold')}
+                  fontSize={30}
+                  lineHeight={TITLE_LINE_HEIGHT}
+                  letterSpacing={-0.5}
+                  textAlign="center"
+                  marginBottom="sm"
+                >
+                  {item.title}
+                </Text>
+              )}
               <Text
                 variant="p5"
-                lineHeight={22}
+                lineHeight={24}
                 letterSpacing={0}
                 textAlign="center"
                 color="textSubheading"

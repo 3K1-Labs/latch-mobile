@@ -1,5 +1,4 @@
 import { Platform, type ImageSourcePropType, type ViewStyle } from 'react-native';
-import { Easing } from 'react-native-reanimated';
 
 export type Frame = { left: number; top: number; width: number; height: number };
 
@@ -35,6 +34,10 @@ export type OnboardingSlide = {
   title: string;
   description: string;
   descriptionWidth: number;
+  /** Raises the text to close the gap under shorter art. Artboard units. */
+  textLift?: number;
+  /** Draws the title large, in white, on the illustration itself. Artboard units. */
+  titleOnArt?: { top: number; fontSize: number; lineHeight: number };
   illustration: Illustration;
 };
 
@@ -98,27 +101,19 @@ const WOBBLE: Motion = {
   y: [0, 4.795105, -3.797229, 2.584674, -1.524264, 0.668752, 0, 0],
 };
 
-const DROP_START = Easing.bezierFn(0.34, 0, 0.64, 1);
-const DROP_FALL = Easing.bezierFn(0.55, 0, 1, 1);
-const DROP_LAND = Easing.bezierFn(0, 0, 0.15, 1);
-const DROP_SETTLE = Easing.bezierFn(0, 0, 0.58, 1);
-
-const STAR_DROP: Motion = {
-  times: [0, 0.05, 0.21667, 0.30833, 0.39167, 0.45417, 0.53333, 1],
-  easings: [DROP_START, DROP_FALL, DROP_LAND, DROP_FALL, DROP_LAND, DROP_SETTLE, Easing.linear],
-  scaleX: [1, 1.06, 1.42, 0.86, 1.2, 0.94, 1, 1],
-  scaleY: [1, 0.94, 0.7, 1.16, 0.84, 1.07, 1, 1],
-  x: [0, -8.335249, -58.346745, 19.448915, -27.784164, 8.335249, 0, 0],
-  y: [-190, -194.349503, 18.25248, -85.734657, 9.734655, -28.258911, 0, 0],
-};
-
 const slide2Box = inset(360, 360);
 const slide3Box = inset(390, 844);
 
 const slide1: Illustration = {
-  artboard: frame(23.98, 81, 339.032, 372),
+  artboard: frame(23.98, 67, 339.032, 372),
   durationMs: 4000,
   layers: [
+    // Stays on the ground while the mascot floats: narrower as it rises.
+    solo(
+      require('@/src/assets/images/onboarding/slide1/shadow.svg'),
+      frame(132.5, 352, 74, 12),
+      { motion: { times: QUARTERS, scaleX: [1, 0.84, 1, 1.1, 1] } },
+    ),
     solo(
       require('@/src/assets/images/onboarding/slide1/mascot.svg'),
       frame(67.8, 134, 203.419, 203.137),
@@ -247,7 +242,8 @@ const slide2: Illustration = {
   clip: true,
   durationMs: 2400,
   layers: [
-    ...scaleGroup(0.55, 91, 123, [
+    // Body lines up with slide 1's mascot, so it stays put when you swipe.
+    ...scaleGroup(0.55, 92, 114, [
       solo(
         require('@/src/assets/images/onboarding/slide2/shadow.svg'),
         frame(109.0035, 298.152, 168.993, 27.216),
@@ -289,30 +285,17 @@ const slide2: Illustration = {
         require('@/src/assets/images/onboarding/slide2/eye-left.svg'),
         slide2Box(33.52, 44.91, 52.93, 43.57),
       ),
-      solo(
-        require('@/src/assets/images/onboarding/slide2/wallet.svg'),
-        frame(-3.8935, 119.22, 164.787, 166.882),
-        { size: [113.945, 123.47], transform: [{ rotate: '-36.05deg' }], motion: WOBBLE },
-      ),
+      // The keys are the point of this slide, so they're drawn 1.4x, growing from the hand.
+      ...scaleGroup(1.4, -28.8, -58, [
+        solo(
+          require('@/src/assets/images/onboarding/slide2/wallet.svg'),
+          frame(-3.8935, 119.22, 164.787, 166.882),
+          { size: [113.945, 123.47], transform: [{ rotate: '-36.05deg' }], motion: WOBBLE },
+        ),
+      ]),
       solo(
         require('@/src/assets/images/onboarding/slide2/mouth.svg'),
         slide2Box(54.7, 45.53, 38.55, 45.52),
-      ),
-    ]),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/coin.svg'),
-      frame(242, 76, 70.561, 55.907),
-      {
-        size: [62.012, 41.348],
-        transform: [{ rotate: '-14.906deg' }],
-        motion: { times: [0, 0.5, 1], rotate: [0, -0.02618, 0], y: [0, -8, 0] },
-      },
-    ),
-    ...scaleGroup(0.8, 37.8, 52, [
-      solo(
-        require('@/src/assets/images/onboarding/slide2/stars.svg'),
-        frame(71, 57, 277.842, 60.842),
-        { motion: STAR_DROP },
       ),
     ]),
   ],
@@ -322,7 +305,12 @@ const slide3: Illustration = {
   artboard: frame(0, 0, 390, 844),
   durationMs: 4200,
   layers: [
-    ...scaleGroup(0.6, 73.8, 148.8, [
+    // The title is the rock: onboarding.tsx sets it on this boulder (see titleOnArt).
+    solo(
+      require('@/src/assets/images/onboarding/slide3/boulder.svg'),
+      frame(23, 316, 344, 192),
+    ),
+    ...scaleGroup(0.45, 107, 165, [
       solo(
         require('@/src/assets/images/onboarding/slide3/cape.svg'),
         slide3Box(30.27, 9.23, 56.65, 41.21),
@@ -346,14 +334,14 @@ const slide3: Illustration = {
         slide3Box(16.59, 29.11, 61.55, 29.24),
       ),
     ]),
-    solo(require('@/src/assets/images/onboarding/slide3/coin.svg'), frame(225, 165, 63.336, 56.6), {
+    solo(require('@/src/assets/images/onboarding/slide3/coin.svg'), frame(210, 148, 63.336, 56.6), {
       size: [60.207, 53.018],
       transform: [{ rotate: '3.505deg' }],
       motion: { times: [0, 0.2619, 0.52381, 0.7619, 1], y: [0, -7, 0, 3, 0] },
     }),
     solo(
       require('@/src/assets/images/onboarding/slide3/gift.svg'),
-      frame(278, 232, 30.722, 30.722),
+      frame(304, 226, 30.722, 30.722),
       {
         size: [26.727, 26.727],
         transform: [{ rotate: '-9.372deg' }],
@@ -362,7 +350,7 @@ const slide3: Illustration = {
     ),
     solo(
       require('@/src/assets/images/onboarding/slide3/money.svg'),
-      frame(56, 238, 53.857, 53.857),
+      frame(54, 222, 53.857, 53.857),
       {
         size: ICON_SIZE,
         transform: [{ rotate: '45.136deg' }],
@@ -372,7 +360,7 @@ const slide3: Illustration = {
     ),
     solo(
       require('@/src/assets/images/onboarding/slide3/star.svg'),
-      frame(125, 190, 17.388, 17.388),
+      frame(112, 168, 17.388, 17.388),
       { motion: { times: [0, 0.16667, 0.40476, 0.66667, 1], y: [0, 3, -5, 1, 0] } },
     ),
   ],
@@ -392,13 +380,16 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
     title: 'Your money deserves\nmore than one key',
     description: `Sign with ${Platform.OS === 'ios' ? 'Face ID' : 'your fingerprint'}. Add a backup key, so losing your phone never means losing your money.`,
     descriptionWidth: 298,
+    textLift: 44,
     illustration: slide2,
   },
   {
     id: 3,
     title: 'One sign-in.\nMany accounts.',
+    titleOnArt: { top: 394, fontSize: 40, lineHeight: 44 },
     description: 'Open separate accounts for spending, savings and money you share with others.',
     descriptionWidth: 342,
+    textLift: 12,
     illustration: slide3,
   },
 ];
