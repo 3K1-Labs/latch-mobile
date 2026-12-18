@@ -530,7 +530,7 @@ const Biometrics = () => {
                   ? 'Set a New PIN'
                   : pinResetPhase === 'confirm'
                     ? 'Confirm New PIN'
-                    : 'Welcome Back'}
+                    : 'Welcome back'}
               </Text>
               <Text
                 fontSize={16}

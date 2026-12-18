@@ -27,14 +27,11 @@ import Text from '@/src/components/shared/Text';
 import * as Sentry from '@sentry/react-native';
 
 import { lookupWalletByPasskey } from '@/src/api/passkey-credential';
-import { getNetworkId, PASSKEY_RP_ID } from '@/src/constants/config';
-import { storePlatformPasskeyCredentialAtIndex } from '@/src/lib/passkey-webauthn';
+import { getNetworkId } from '@/src/constants/config';
+import { holdSignIn } from '@/src/lib/pending-sign-in';
 import { isPlatformPasskeySupported } from '@/src/lib/platform-passkey';
 import { PASSKEY_STORE_NAME } from '@/src/lib/passkey-store-name';
-import { storePasskeyLabel } from '@/src/lib/provision-passkey';
 import { signInToExistingWalletWithPlatformPasskey } from '@/src/lib/wallet-auth';
-import { getPasskeyStorageKeys, useWalletStore } from '@/src/store/wallet';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 // import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -42,7 +39,6 @@ import { useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { requestDiscoveryAfterRestore } from '@/src/lib/membership';
 import { Theme } from '@/src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
@@ -52,7 +48,6 @@ const SignInPasskey = () => {
   const theme = useTheme<Theme>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { accounts, appendAccount } = useWalletStore();
 
   const [isLoading, setIsLoading] = useState(false);
   const [isDiscovering, setIsDiscovering] = useState(false);
@@ -90,7 +85,7 @@ const SignInPasskey = () => {
   /**
    * Runs the actual sign-in ceremony once an address is known, however it
    * was found. `discovered` is only present on the no-address path — it's
-   * what the passkey-credentials index returned, and gets persisted locally
+   * what the passkey-credentials index returned, and is saved with the account
    * the same way provisionPasskeyAtIndex would have, so the account's name
    * survives past this one sign-in rather than starting over as "Account N".
    */
@@ -103,40 +98,10 @@ const SignInPasskey = () => {
     try {
       const result = await signInToExistingWalletWithPlatformPasskey(smartAccountAddress);
 
-      const listIndex = accounts.length;
-      // signInToExistingWalletWithPlatformPasskey ran its ceremony under
-      // PASSKEY_RP_ID, so that is the RP this credential answers to.
-      await storePlatformPasskeyCredentialAtIndex(
-        { credentialId: result.credentialId, keyDataHex: result.keyDataHex },
-        listIndex,
-        PASSKEY_RP_ID,
-      );
-      if (discovered?.label) {
-        await storePasskeyLabel(getPasskeyStorageKeys(listIndex), discovered.label, discovered.seq);
-      }
-
-      await appendAccount(
-        {
-          index: -1,
-          name: discovered?.label || `Account ${listIndex + 1}`,
-          gAddress: '',
-          publicKeyHex: '',
-          smartAccountAddress,
-          image: null,
-          credentialId: result.credentialId,
-          network: result.network,
-        },
-        true,
-      );
-
-      await AsyncStorage.setItem('latch_onboarding_complete', 'true');
-      await requestDiscoveryAfterRestore();
-      // The app locks from its next launch, so this phone needs a PIN before
-      // the dashboard: without one, anyone who can't use Face ID is locked out.
-      // The account is already saved, so drop the earlier screens — going back
-      // from the PIN page would skip it.
-      if (router.canDismiss()) router.dismissAll();
-      router.replace({ pathname: '/(onboarding)/set-pin', params: { from: 'sign-in' } });
+      // Saved to this phone only once a PIN is set (see set-pin.tsx), so closing
+      // the app on the PIN page can't leave an account nobody can unlock.
+      await holdSignIn({ smartAccountAddress, result, discovered });
+      router.push({ pathname: '/(onboarding)/set-pin', params: { from: 'sign-in' } });
     } catch (e: any) {
       // Same reasoning as deploy-account: this is where a passkey sign-in
       // failure stops. The address is a public C-address, and it is the one

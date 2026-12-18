@@ -19,6 +19,7 @@ import Text from '@/src/components/shared/Text';
 import { useSecureScreen } from '@/src/hooks/use-secure-screen';
 import { saveBiometricUnlockChoice } from '@/src/lib/biometric-unlock';
 import { hashPin } from '@/src/lib/hash-pin';
+import { hasHeldSignIn, saveHeldSignIn } from '@/src/lib/pending-sign-in';
 import { SECURE_KEYS, useWalletStore } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
@@ -80,9 +81,11 @@ const SetPin = () => {
 
   const currentPin = phase === 'set' ? pin : confirmPin;
   const isNewWallet = from === 'new-wallet';
-  // Signed in with a passkey or recovered by email: the account is already on
-  // this phone, so the PIN can't be skipped by going back.
-  const hasAccount = from === 'sign-in' || from === 'recovery';
+  // Signed in with a passkey: the account is saved once the PIN is (see finish).
+  const isSignIn = from === 'sign-in';
+  // Recovered by email: the account is already on this phone, so the PIN can't
+  // be skipped by going back.
+  const isRecovery = from === 'recovery';
 
   const handleChange = (text: string) => {
     const digits = text.replace(/\D/g, '').slice(0, PIN_LENGTH);
@@ -95,6 +98,12 @@ const SetPin = () => {
   };
 
   const finish = async () => {
+    if (isSignIn && !hasHeldSignIn()) {
+      // Opened without a sign-in (a direct link): there is no account to save.
+      router.replace('/(onboarding)/sign-in-passkey');
+      return;
+    }
+
     await SecureStore.setItemAsync(PIN_KEY, hashPin(pin));
 
     // Recorded only when the device can actually do biometrics, so the
@@ -108,9 +117,12 @@ const SetPin = () => {
       }
     }
 
-    if (hasAccount) {
-      // The account already exists (restored from backup, or signed in with a
-      // passkey) — skip deploy, go straight to app.
+    if (isSignIn) await saveHeldSignIn();
+
+    if (isSignIn || isRecovery) {
+      // The account already exists on Stellar — skip deploy, go straight to app,
+      // with no onboarding screen left to go back to.
+      if (router.canDismiss()) router.dismissAll();
       router.replace('/(tabs)');
       return;
     }
@@ -178,7 +190,7 @@ const SetPin = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
         >
-          {hasAccount && phase === 'set' ? (
+          {isRecovery && phase === 'set' ? (
             <Box height={40} />
           ) : (
             <RoundBackButton onPress={handleBack} />
