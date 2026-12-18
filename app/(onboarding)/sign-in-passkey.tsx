@@ -132,7 +132,12 @@ const SignInPasskey = () => {
 
       await AsyncStorage.setItem('latch_onboarding_complete', 'true');
       await requestDiscoveryAfterRestore();
-      router.replace('/(tabs)');
+      // The app locks from its next launch, so this phone needs a PIN before
+      // the dashboard: without one, anyone who can't use Face ID is locked out.
+      // The account is already saved, so drop the earlier screens — going back
+      // from the PIN page would skip it.
+      if (router.canDismiss()) router.dismissAll();
+      router.replace({ pathname: '/(onboarding)/set-pin', params: { from: 'sign-in' } });
     } catch (e: any) {
       // Same reasoning as deploy-account: this is where a passkey sign-in
       // failure stops. The address is a public C-address, and it is the one
