@@ -228,7 +228,9 @@ const SetPin = () => {
             <TextInput
               ref={inputRef}
               key={phase}
-              autoFocus
+              // Let people read the page first: the keypad opens when they tap the
+              // boxes, then stays up for the confirm step.
+              autoFocus={phase === 'confirm'}
               value={currentPin}
               onChangeText={handleChange}
               keyboardType="number-pad"
