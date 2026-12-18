@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Image } from 'expo-image';
 import React from 'react';
 import { StyleSheet } from 'react-native';
@@ -37,7 +38,7 @@ const SessionKeySuccess = ({ name, duration, isError, onClose, onRetry }: Props)
           <Text
             fontSize={20}
             lineHeight={28}
-            fontFamily="SFproSemibold"
+            {...font('semibold')}
             color="textPrimary"
             textAlign="center"
           >

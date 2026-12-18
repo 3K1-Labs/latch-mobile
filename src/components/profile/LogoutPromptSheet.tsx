@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import React from 'react';
 import { TouchableOpacity } from 'react-native';
 
@@ -21,7 +22,7 @@ const LogoutPromptSheet = ({ visible, onClose, onConfirm }: Props) => {
 
         <Text variant="p5" color="textSecondary" textAlign="center" mb="xl" lineHeight={24}>
           Are you sure you want to log out{'\n'}from{' '}
-          <Text color="textPrimary" fontFamily={'SFproBold'} fontWeight="700">
+          <Text color="textPrimary" {...font('bold')}>
             Latch
           </Text>
           ?

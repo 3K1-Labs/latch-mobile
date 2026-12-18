@@ -10,6 +10,7 @@
  *   5. Persist the resulting Device + adminRuleId to the wallet store.
  */
 
+import { font } from '@/src/theme/fonts';
 import { createPairCode, pollPairCodeResponse } from '@/src/api/pair-code';
 import { ApiError } from '@/src/api/api-error';
 import Box from '@/src/components/shared/Box';
@@ -145,7 +146,7 @@ export default function PairShowCode() {
         <TouchableOpacity onPress={() => router.back()} hitSlop={8} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
-        <Text variant="h10" color="textPrimary" fontFamily="SFproSemibold" flex={1} textAlign="center" mr="xl">
+        <Text variant="h10" color="textPrimary" {...font('semibold')} flex={1} textAlign="center" mr="xl">
           Pairing code
         </Text>
       </Box>
@@ -155,7 +156,7 @@ export default function PairShowCode() {
 
         {stage.kind === 'awaiting' && (
           <>
-            <Text variant="h8" color="textPrimary" fontFamily="SFproSemibold" mb="m">
+            <Text variant="h8" color="textPrimary" {...font('semibold')} mb="m">
               {formatCode(stage.code)}
             </Text>
             <Box backgroundColor="mainBackground" padding="m" borderRadius={16} mb="m">
@@ -190,11 +191,11 @@ export default function PairShowCode() {
         {stage.kind === 'done' && (
           <>
             <Ionicons name="checkmark-circle" size={48} color={theme.colors.textPrimary} />
-            <Text variant="h11" color="textPrimary" mt="m" fontFamily="SFproSemibold">
+            <Text variant="h11" color="textPrimary" mt="m" {...font('semibold')}>
               Device paired
             </Text>
             <TouchableOpacity onPress={() => router.replace('/(tabs)')} style={styles.cta}>
-              <Text variant="p6" color="textPrimary" fontFamily="SFproSemibold">
+              <Text variant="p6" color="textPrimary" {...font('semibold')}>
                 Done
               </Text>
             </TouchableOpacity>

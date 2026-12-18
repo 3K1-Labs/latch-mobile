@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import {
   fetchDefaultContextRule,
   fetchFactoryVerifiers,
@@ -787,7 +788,7 @@ const AccountSwitcherSheet = ({
                     style={{
                       flex: 1,
                       color: theme.colors.textPrimary,
-                      fontFamily: 'SFproRegular',
+                      ...font('regular'),
                       fontSize: 16,
                       letterSpacing: -0.32,
                       padding: 0,
@@ -973,7 +974,7 @@ const AccountSwitcherSheet = ({
               style={{ marginTop: 23, marginBottom: 24, paddingHorizontal: 24 }}
             >
               <RoundBackButton onPress={handleMultisigBack} />
-              <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+              <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
                 {MULTISIG_STEP_TITLES[step]}
               </Text>
               <Box width={40} />
@@ -1085,7 +1086,7 @@ const AccountSwitcherSheet = ({
                     style={{ paddingHorizontal: 20, paddingVertical: 14 }}
                   >
                     <Box flex={1} pr="s">
-                      <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+                      <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
                         {offNetworkCount} account{offNetworkCount === 1 ? '' : 's'} on{' '}
                         {otherNetworkLabel}
                       </Text>

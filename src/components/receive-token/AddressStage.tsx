@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import ShareCard from '@/src/components/receive-token/ShareCard';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
@@ -56,7 +57,7 @@ const AddressStage = ({ token, address, onCopy }: Props) => {
               <Text fontSize={12} lineHeight={20} color="textSubheading">
                 Stellar Wallet
               </Text>
-              <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textPrimary">
+              <Text fontSize={14} lineHeight={22} {...font('medium')} color="textPrimary">
                 {shortenAddress(address)}
               </Text>
             </Box>
@@ -86,7 +87,7 @@ const AddressStage = ({ token, address, onCopy }: Props) => {
             tintColor={theme.colors.iconPrimary}
             style={styles.buttonIcon}
           />
-          <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+          <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
             Share
           </Text>
         </TouchableOpacity>
@@ -103,7 +104,7 @@ const AddressStage = ({ token, address, onCopy }: Props) => {
             tintColor={theme.colors.buttonLabel}
             style={styles.buttonIcon}
           />
-          <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="buttonLabel">
+          <Text fontSize={16} lineHeight={24} {...font('medium')} color="buttonLabel">
             Copy
           </Text>
         </TouchableOpacity>

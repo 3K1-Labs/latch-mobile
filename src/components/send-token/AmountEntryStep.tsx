@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import TokenIcon from '@/src/components/shared/TokenIcon';
@@ -65,7 +66,7 @@ const AmountEntryStep = ({
       <Pressable style={styles.display} onPress={() => inputRef.current?.focus()}>
         <Box flexDirection="row" alignItems="flex-end">
           <Text
-            fontFamily="SFproSemibold"
+            {...font('semibold')}
             fontSize={big ? 56 : 40}
             lineHeight={big ? 72 : 52}
             letterSpacing={-1.4}
@@ -86,7 +87,7 @@ const AmountEntryStep = ({
             ]}
           />
           <Text
-            fontFamily="SFproSemibold"
+            {...font('semibold')}
             fontSize={16}
             lineHeight={24}
             color="textSubheading"

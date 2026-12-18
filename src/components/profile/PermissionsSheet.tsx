@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
 import { Image } from 'expo-image';
@@ -109,7 +110,7 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
             style={styles.header}
           >
             <RoundBackButton onPress={handleBack} />
-            <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+            <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
               {headerTitle}
             </Text>
             {headerRight}
@@ -123,7 +124,7 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
           <Text
             fontSize={20}
             lineHeight={28}
-            fontFamily="SFproSemibold"
+            {...font('semibold')}
             color="textPrimary"
             textAlign="center"
             mb="s"
@@ -132,7 +133,7 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
           </Text>
           <Text fontSize={16} lineHeight={24} color="textSubheading" textAlign="center" mb="xl">
             Revoking{' '}
-            <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+            <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
               {revokeTarget.name}
             </Text>{' '}
             immediately removes its access. This can&apos;t be undone.
@@ -149,7 +150,7 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
                 { backgroundColor: theme.colors.inputBox, borderColor: theme.colors.inputOutline },
               ]}
             >
-              <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+              <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
                 Cancel
               </Text>
             </TouchableOpacity>
@@ -162,7 +163,7 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
               }}
               style={[styles.pill, styles.revokePill]}
             >
-              <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="white">
+              <Text fontSize={16} lineHeight={24} {...font('medium')} color="white">
                 Revoke
               </Text>
             </TouchableOpacity>
@@ -217,7 +218,7 @@ const PermissionsSheet = ({ visible, onClose }: Props) => {
           <Text
             fontSize={20}
             lineHeight={28}
-            fontFamily="SFproSemibold"
+            {...font('semibold')}
             color="textPrimary"
             textAlign="center"
             mb="xs"

@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { logout } from '@/src/api/latch-auth';
 import AccountSwitcherSheet from '@/src/components/account/AccountSwitcherSheet';
 import { RoundBackButton } from '@/src/components/onboarding/SetupChrome';
@@ -117,7 +118,7 @@ const Settings = () => {
 
       <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} style={styles.back} />
-        <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
           Settings
         </Text>
       </Box>
@@ -344,7 +345,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     // Keeps the bundled SF Pro vertically centred in an iOS TextInput.
     lineHeight: 18,
-    fontFamily: 'SFproRegular',
+    ...font('regular'),
     color: '#FFFFFF',
   },
   groups: {

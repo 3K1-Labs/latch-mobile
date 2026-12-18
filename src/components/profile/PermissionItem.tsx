@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -20,7 +21,7 @@ const Field = ({
   flex: number;
 }) => (
   <Box flex={flex} gap="s">
-    <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textSubheading">
+    <Text fontSize={14} lineHeight={22} {...font('medium')} color="textSubheading">
       {label}
     </Text>
     <Box
@@ -53,12 +54,12 @@ const PermissionItem = ({ permission }: Props) => {
     >
       <Box gap="s">
         <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-          <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+          <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
             {permission.name}
           </Text>
           {expired && (
             <Box backgroundColor="inputOutline" style={styles.expired}>
-              <Text fontSize={12} lineHeight={16} fontFamily="SFproMedium" color="textMuted">
+              <Text fontSize={12} lineHeight={16} {...font('medium')} color="textMuted">
                 Expired
               </Text>
             </Box>

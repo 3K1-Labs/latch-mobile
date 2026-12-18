@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import TokenIcon from '@/src/components/shared/TokenIcon';
@@ -55,7 +56,7 @@ const TokenBalanceRow = ({ token, price, disabled = false, onPress }: Props) => 
                 fontSize={12}
                 lineHeight={24}
                 letterSpacing={0.24}
-                fontFamily="SFproMedium"
+                {...font('medium')}
                 style={{ color: change >= 0 ? '#27C11F' : theme.colors.danger900 }}
               >
                 {`${change >= 0 ? '+' : ''}${change.toFixed(1)}%`}
@@ -68,7 +69,7 @@ const TokenBalanceRow = ({ token, price, disabled = false, onPress }: Props) => 
             fontSize={16}
             lineHeight={24}
             letterSpacing={0.32}
-            fontFamily="SFproMedium"
+            {...font('medium')}
             color="textPrimary"
           >
             {formatToken(token.amount, price?.price).text}

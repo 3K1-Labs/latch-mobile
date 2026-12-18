@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import React from 'react';
@@ -90,7 +91,7 @@ export const SettingsGroup = ({
   return (
     <Box style={styles.group}>
       {title && (
-        <Text fontSize={12} lineHeight={20} fontFamily="SFproMedium" color="textSubheading">
+        <Text fontSize={12} lineHeight={20} {...font('medium')} color="textSubheading">
           {title}
         </Text>
       )}

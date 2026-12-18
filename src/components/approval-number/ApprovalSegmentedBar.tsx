@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { Theme } from '@/src/theme/theme';
@@ -34,7 +35,7 @@ const ApprovalSegmentedBar: React.FC<Props> = ({ value, total, onChange }) => {
           style={{
             fontSize: 56,
             lineHeight: 64,
-            fontFamily: 'SFproBold',
+            ...font('bold'),
             color: theme.colors.textPrimary,
           }}
         >

@@ -20,6 +20,7 @@
         "@react-navigation/elements": "^2.9.10",
         "@react-navigation/native": "^7.1.33",
         "@reown/walletkit": "^1.5.5",
+        "@rive-app/react-native": "^0.5.20",
         "@scure/bip39": "^2.2.0",
         "@sentry/react-native": "^8.24.0",
         "@shopify/react-native-skia": "^2.6.2",
@@ -816,6 +817,8 @@
     "@react-navigation/routers": ["@react-navigation/routers@7.6.4", "", { "dependencies": { "nanoid": "^3.3.11" } }, "sha512-GI7eJm8/KsZUQaYcXvEExikKurRZRgEsSzyZ7faENfi65yqJBCXjDMwyN1pF6pNW1MoLH1ErDwDivFxY6BzD3w=="],
 
     "@reown/walletkit": ["@reown/walletkit@1.5.6", "", { "dependencies": { "@walletconnect/core": "2.23.10", "@walletconnect/jsonrpc-provider": "1.0.14", "@walletconnect/jsonrpc-utils": "1.0.8", "@walletconnect/logger": "3.0.2", "@walletconnect/pay": "1.0.9", "@walletconnect/sign-client": "2.23.10", "@walletconnect/types": "2.23.10", "@walletconnect/utils": "2.23.10" } }, "sha512-pTjarXQ57ImH8s5kUWRT3V++RNCZMGp9FQKODwobyPxmOPkfre3+s7v2PwwH2fDcoNwGRi2eblqoPx3qb9+NrQ=="],
+
+    "@rive-app/react-native": ["@rive-app/react-native@0.5.20", "", { "peerDependencies": { "@rive-app/canvas": "^2.39.0", "react": "*", "react-native": "*", "react-native-nitro-modules": ">=0.35.10 <0.38" }, "optionalPeers": ["@rive-app/canvas"], "bin": { "rive-gen-types": "cli/rive-gen-types.js" } }, "sha512-5Jkjzt5NrM+o9vxzeQ3+4oZCsNart6DbIeKy9tcuJbNbkLh0dGFurwt3UMroH38GEXB7g8336fqtoAtOwLMkIQ=="],
 
     "@rtsao/scc": ["@rtsao/scc@1.1.0", "", {}, "sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g=="],
 

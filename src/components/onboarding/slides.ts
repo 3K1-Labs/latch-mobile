@@ -1,4 +1,4 @@
-import type { ImageSourcePropType, ViewStyle } from 'react-native';
+import { Platform, type ImageSourcePropType, type ViewStyle } from 'react-native';
 import { Easing } from 'react-native-reanimated';
 
 export type Frame = { left: number; top: number; width: number; height: number };
@@ -68,6 +68,25 @@ export const solo = (
   };
 };
 
+const scaleFrame = (box: Frame, k: number, left = 0, top = 0): Frame =>
+  frame(left + box.left * k, top + box.top * k, box.width * k, box.height * k);
+
+/** Scales a group of layers as one drawing, movement included, then places it at left/top. */
+const scaleGroup = (k: number, left: number, top: number, layers: ArtLayer[]): ArtLayer[] =>
+  layers.map(({ frame: box, parts, motion }) => ({
+    frame: scaleFrame(box, k, left, top),
+    parts: parts.map((part) => ({
+      ...part,
+      frame: scaleFrame(part.frame, k),
+      size: part.size && [part.size[0] * k, part.size[1] * k],
+    })),
+    motion: motion && {
+      ...motion,
+      x: motion.x?.map((v) => v * k),
+      y: motion.y?.map((v) => v * k),
+    },
+  }));
+
 const QUARTERS = [0, 0.25, 0.5, 0.75, 1];
 const ICON_SIZE: [number, number] = [38.083, 38.083];
 const MONEY_INSET: [number, number, number, number] = [-15.31, -14.55, -14.36, -15.12];
@@ -90,7 +109,7 @@ const STAR_DROP: Motion = {
   scaleX: [1, 1.06, 1.42, 0.86, 1.2, 0.94, 1, 1],
   scaleY: [1, 0.94, 0.7, 1.16, 0.84, 1.07, 1, 1],
   x: [0, -8.335249, -58.346745, 19.448915, -27.784164, 8.335249, 0, 0],
-  y: [-150, -154.349503, 18.25248, -85.734657, 9.734655, -28.258911, 0, 0],
+  y: [-190, -194.349503, 18.25248, -85.734657, 9.734655, -28.258911, 0, 0],
 };
 
 const slide2Box = inset(360, 360);
@@ -102,17 +121,19 @@ const slide1: Illustration = {
   layers: [
     solo(
       require('@/src/assets/images/onboarding/slide1/mascot.svg'),
-      frame(0, 33.44, 339.032, 338.561),
+      frame(67.8, 134, 203.419, 203.137),
       {
         motion: {
           times: QUARTERS,
-          rotate: [0, 0.012217, 0, -0.008727, 0],
-          y: [0, -10, 0, 6, 0],
+          rotate: [0, 0.05236, 0, -0.05236, 0],
+          y: [0, -8, 0, 5, 0],
+          scaleX: [1, 0.97, 1.03, 0.98, 1],
+          scaleY: [1, 1.03, 0.97, 1.02, 1],
         },
       },
     ),
     {
-      frame: frame(66.88, 32.51, 40.878, 57.785),
+      frame: frame(78, 98, 40.878, 57.785),
       parts: [
         {
           source: require('@/src/assets/images/onboarding/slide1/coin-usdc.svg'),
@@ -135,7 +156,7 @@ const slide1: Illustration = {
       },
     },
     {
-      frame: frame(196.92, 35.3, 63.336, 56.6),
+      frame: frame(206, 98, 63.336, 56.6),
       parts: [
         {
           source: require('@/src/assets/images/onboarding/slide1/coin-usdt.svg'),
@@ -158,7 +179,7 @@ const slide1: Illustration = {
       },
     },
     {
-      frame: frame(128.18, 0, 65.495, 46.782),
+      frame: frame(134, 62, 65.495, 46.782),
       parts: [
         {
           source: require('@/src/assets/images/onboarding/slide1/coin-xlm.svg'),
@@ -182,15 +203,15 @@ const slide1: Illustration = {
     },
     solo(
       require('@/src/assets/images/onboarding/slide1/sparkle-large.svg'),
-      frame(304.66, 64.09, 17.648, 17.648),
+      frame(288, 120, 17.648, 17.648),
     ),
     solo(
       require('@/src/assets/images/onboarding/slide1/sparkle-small.svg'),
-      frame(76.17, 111.46, 7.431, 7.431),
+      frame(56, 138, 7.431, 7.431),
     ),
     solo(
       require('@/src/assets/images/onboarding/slide1/wallet.svg'),
-      frame(267.51, 117.04, 43.776, 43.776),
+      frame(260, 170, 43.776, 43.776),
       {
         size: ICON_SIZE,
         transform: [{ rotate: '-9.372deg' }],
@@ -205,7 +226,7 @@ const slide1: Illustration = {
     ),
     solo(
       require('@/src/assets/images/onboarding/slide1/money.svg'),
-      frame(11.15, 111.46, 53.857, 53.857),
+      frame(28, 165, 53.857, 53.857),
       {
         size: ICON_SIZE,
         transform: [{ rotate: '45.136deg' }],
@@ -222,74 +243,78 @@ const slide1: Illustration = {
 };
 
 const slide2: Illustration = {
-  artboard: frame(15, 94, 360, 360),
+  artboard: frame(-8, 94, 360, 360),
   clip: true,
   durationMs: 2400,
   layers: [
-    solo(
-      require('@/src/assets/images/onboarding/slide2/shadow.svg'),
-      frame(109.0035, 298.152, 168.993, 27.216),
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/arm.svg'),
-      slide2Box(53.61, 18.18, 29.88, 69.15),
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/detail-a.svg'),
-      slide2Box(49.7, 80.15, 49.37, 18.57),
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/detail-b.svg'),
-      slide2Box(48.15, 77.38, 50.83, 21.39),
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/legs.svg'),
-      slide2Box(69.12, 32.78, 12.86, 42.54),
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/keys.svg'),
-      slide2Box(35.15, 72.62, 49.44, 15.57),
-      { motion: WOBBLE },
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/key-detail.svg'),
-      slide2Box(50.18, 62.73, 44.46, 27.92),
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/body.svg'),
-      slide2Box(12.99, 19.66, 30.19, 30.3),
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/eye-right.svg'),
-      slide2Box(33.66, 31.71, 52.48, 52.65),
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/eye-left.svg'),
-      slide2Box(33.52, 44.91, 52.93, 43.57),
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/wallet.svg'),
-      frame(-3.8935, 119.22, 164.787, 166.882),
-      { size: [113.945, 123.47], transform: [{ rotate: '-36.05deg' }], motion: WOBBLE },
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/mouth.svg'),
-      slide2Box(54.7, 45.53, 38.55, 45.52),
-    ),
+    ...scaleGroup(0.55, 91, 123, [
+      solo(
+        require('@/src/assets/images/onboarding/slide2/shadow.svg'),
+        frame(109.0035, 298.152, 168.993, 27.216),
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide2/arm.svg'),
+        slide2Box(53.61, 18.18, 29.88, 69.15),
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide2/detail-a.svg'),
+        slide2Box(49.7, 80.15, 49.37, 18.57),
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide2/detail-b.svg'),
+        slide2Box(48.15, 77.38, 50.83, 21.39),
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide2/legs.svg'),
+        slide2Box(69.12, 32.78, 12.86, 42.54),
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide2/keys.svg'),
+        slide2Box(35.15, 72.62, 49.44, 15.57),
+        { motion: WOBBLE },
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide2/key-detail.svg'),
+        slide2Box(50.18, 62.73, 44.46, 27.92),
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide2/body.svg'),
+        slide2Box(12.99, 19.66, 30.19, 30.3),
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide2/eye-right.svg'),
+        slide2Box(33.66, 31.71, 52.48, 52.65),
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide2/eye-left.svg'),
+        slide2Box(33.52, 44.91, 52.93, 43.57),
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide2/wallet.svg'),
+        frame(-3.8935, 119.22, 164.787, 166.882),
+        { size: [113.945, 123.47], transform: [{ rotate: '-36.05deg' }], motion: WOBBLE },
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide2/mouth.svg'),
+        slide2Box(54.7, 45.53, 38.55, 45.52),
+      ),
+    ]),
     solo(
       require('@/src/assets/images/onboarding/slide2/coin.svg'),
-      frame(278, 31, 70.561, 55.907),
+      frame(242, 76, 70.561, 55.907),
       {
         size: [62.012, 41.348],
         transform: [{ rotate: '-14.906deg' }],
         motion: { times: [0, 0.5, 1], rotate: [0, -0.02618, 0], y: [0, -8, 0] },
       },
     ),
-    solo(
-      require('@/src/assets/images/onboarding/slide2/stars.svg'),
-      frame(71, 57, 277.842, 60.842),
-      { motion: STAR_DROP },
-    ),
+    ...scaleGroup(0.8, 37.8, 52, [
+      solo(
+        require('@/src/assets/images/onboarding/slide2/stars.svg'),
+        frame(71, 57, 277.842, 60.842),
+        { motion: STAR_DROP },
+      ),
+    ]),
   ],
 };
 
@@ -297,40 +322,38 @@ const slide3: Illustration = {
   artboard: frame(0, 0, 390, 844),
   durationMs: 4200,
   layers: [
-    solo(
-      require('@/src/assets/images/onboarding/slide3/cape.svg'),
-      slide3Box(30.27, 9.23, 56.65, 41.21),
-      {
-        motion: {
-          times: [0, 0.13095, 0.27381, 0.41667, 0.57143, 1],
-          rotate: [0, 0.011345, -0.007854, 0.006109, 0, 0],
-          scaleX: [1, 1.05, 0.975, 1.035, 1, 1],
-          scaleY: [1, 0.99, 1.015, 0.985, 1, 1],
-          x: [0, -4.8, 2.8, -3.2, 0, 0],
-          y: [0, 1.4, -0.8, 1.8, 0, 0],
+    ...scaleGroup(0.6, 73.8, 148.8, [
+      solo(
+        require('@/src/assets/images/onboarding/slide3/cape.svg'),
+        slide3Box(30.27, 9.23, 56.65, 41.21),
+        {
+          motion: {
+            times: [0, 0.13095, 0.27381, 0.41667, 0.57143, 1],
+            rotate: [0, 0.011345, -0.007854, 0.006109, 0, 0],
+            scaleX: [1, 1.05, 0.975, 1.035, 1, 1],
+            scaleY: [1, 0.99, 1.015, 0.985, 1, 1],
+            x: [0, -4.8, 2.8, -3.2, 0, 0],
+            y: [0, 1.4, -0.8, 1.8, 0, 0],
+          },
         },
-      },
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide3/legs.svg'),
-      slide3Box(19.69, 28.9, 51.08, 12.82),
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide3/body.svg'),
-      slide3Box(16.59, 29.11, 61.55, 29.24),
-    ),
-    solo(
-      require('@/src/assets/images/onboarding/slide3/coin.svg'),
-      frame(213.77, 92.3, 63.336, 56.6),
-      {
-        size: [60.207, 53.018],
-        transform: [{ rotate: '3.505deg' }],
-        motion: { times: [0, 0.2619, 0.52381, 0.7619, 1], y: [0, -7, 0, 3, 0] },
-      },
-    ),
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide3/legs.svg'),
+        slide3Box(19.69, 28.9, 51.08, 12.82),
+      ),
+      solo(
+        require('@/src/assets/images/onboarding/slide3/body.svg'),
+        slide3Box(16.59, 29.11, 61.55, 29.24),
+      ),
+    ]),
+    solo(require('@/src/assets/images/onboarding/slide3/coin.svg'), frame(225, 165, 63.336, 56.6), {
+      size: [60.207, 53.018],
+      transform: [{ rotate: '3.505deg' }],
+      motion: { times: [0, 0.2619, 0.52381, 0.7619, 1], y: [0, -7, 0, 3, 0] },
+    }),
     solo(
       require('@/src/assets/images/onboarding/slide3/gift.svg'),
-      frame(285.29, 181.49, 30.722, 30.722),
+      frame(278, 232, 30.722, 30.722),
       {
         size: [26.727, 26.727],
         transform: [{ rotate: '-9.372deg' }],
@@ -339,7 +362,7 @@ const slide3: Illustration = {
     ),
     solo(
       require('@/src/assets/images/onboarding/slide3/money.svg'),
-      frame(28, 168.46, 53.857, 53.857),
+      frame(56, 238, 53.857, 53.857),
       {
         size: ICON_SIZE,
         transform: [{ rotate: '45.136deg' }],
@@ -349,7 +372,7 @@ const slide3: Illustration = {
     ),
     solo(
       require('@/src/assets/images/onboarding/slide3/star.svg'),
-      frame(87, 110, 17.388, 17.388),
+      frame(125, 190, 17.388, 17.388),
       { motion: { times: [0, 0.16667, 0.40476, 0.66667, 1], y: [0, 3, -5, 1, 0] } },
     ),
   ],
@@ -358,24 +381,24 @@ const slide3: Illustration = {
 export const ONBOARDING_SLIDES: OnboardingSlide[] = [
   {
     id: 1,
-    title: 'Latch isn’t just a\nwallet. A smart account.',
-    description: 'Latch gives you programmable control over your money far beyond a single key.',
+    title: 'Latch isn’t just a wallet.\nIt’s a smart account.',
+    description:
+      'Your money follows rules you set, like a second approval for big payments or a lock on your savings.',
     descriptionWidth: 342,
     illustration: slide1,
   },
   {
     id: 2,
     title: 'Your money deserves\nmore than one key',
-    description:
-      'Sign with a passkey, share approvals with people you trust, and set rules that protect what matters.',
+    description: `Sign with ${Platform.OS === 'ios' ? 'Face ID' : 'your fingerprint'}. Add a backup key, so losing your phone never means losing your money.`,
     descriptionWidth: 298,
     illustration: slide2,
   },
   {
     id: 3,
-    title: 'One identity.\nMany smart accounts.',
-    description: 'Spin up separate accounts for spending, saving and teams each with its own rules.',
-    descriptionWidth: 322,
+    title: 'One sign-in.\nMany accounts.',
+    description: 'Open separate accounts for spending, savings and money you share with others.',
+    descriptionWidth: 342,
     illustration: slide3,
   },
 ];

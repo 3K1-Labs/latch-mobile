@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { StellarPayment } from '@/src/hooks/use-stellar-transactions';
 import { useTokenIcon } from '@/src/hooks/use-token-list';
 import { formatRelativeTime, shortenAddress } from '@/src/utils';
@@ -60,7 +61,7 @@ const HistoryItem = ({
         </Box>
         <Box flex={1} gap="xs">
           <Box flexDirection="row" alignItems="center" gap="s">
-            <Text variant="p6" fontFamily="SFproMedium" lineHeight={24} letterSpacing={0} color="textPrimary">
+            <Text variant="p6" {...font('medium')} lineHeight={24} letterSpacing={0} color="textPrimary">
               {label}
             </Text>
             {showDirection && (isSent || isReceived) && (
@@ -82,7 +83,7 @@ const HistoryItem = ({
           </Text>
         </Box>
         <Box alignItems="flex-end" gap="xs">
-          <Text variant="p6" fontFamily="SFproSemibold" lineHeight={24} letterSpacing={0} color="textPrimary">
+          <Text variant="p6" {...font('semibold')} lineHeight={24} letterSpacing={0} color="textPrimary">
             {isSwap || isBridge
               ? `${isOutgoingLeg ? '-' : '+'}${formattedAmount} ${code}`
               : isSent || isReceived

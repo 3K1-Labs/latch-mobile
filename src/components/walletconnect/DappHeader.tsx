@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { Image } from 'expo-image';
@@ -38,7 +39,7 @@ export default function DappHeader({ name, url, icon }: Props) {
           </Text>
         </Box>
       )}
-      <Text variant="h10" color="textPrimary" fontFamily="SFproSemibold" textAlign="center">
+      <Text variant="h10" color="textPrimary" {...font('semibold')} textAlign="center">
         {name}
       </Text>
       <Text variant="p7" color="textSecondary" textAlign="center">

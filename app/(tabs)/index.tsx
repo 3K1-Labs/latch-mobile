@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { createMoonPayWidgetUrl, isDepositIntentExpired } from '@/src/api/latch-auth';
 import HistoryItem from '@/src/components/history/HistoryItem';
@@ -76,7 +77,7 @@ const SectionHeader = ({
   onPress?: () => void;
 }) => (
   <Box flexDirection="row" justifyContent="space-between" alignItems="center" mb="m">
-    <Text variant="p6" fontFamily="SFproMedium" lineHeight={20} letterSpacing={0.16} color="textPrimary">
+    <Text variant="p6" {...font('medium')} lineHeight={20} letterSpacing={0.16} color="textPrimary">
       {title}
     </Text>
     {action && (
@@ -132,7 +133,7 @@ function TokenRow({
         <TokenIcon iconUrl={iconUrl} size={32} />
       </Box>
       <Box flex={1} gap="xs">
-        <Text variant="p6" fontFamily="SFproMedium" lineHeight={24} letterSpacing={0} color="textPrimary">
+        <Text variant="p6" {...font('medium')} lineHeight={24} letterSpacing={0} color="textPrimary">
           {token.code}
         </Text>
         <Text variant="p7" lineHeight={14} letterSpacing={0} color="textSubheading">
@@ -140,7 +141,7 @@ function TokenRow({
         </Text>
       </Box>
       <Box alignItems="flex-end" gap="xs">
-        <Text variant="p6" fontFamily="SFproSemibold" lineHeight={24} letterSpacing={0} color="textPrimary">
+        <Text variant="p6" {...font('semibold')} lineHeight={24} letterSpacing={0} color="textPrimary">
           {showBalance ? `${formattedAmount} ${token.code}` : '****'}
         </Text>
         <Text variant="p7" lineHeight={14} letterSpacing={0} color="textSubheading">
@@ -408,7 +409,7 @@ const Home = () => {
               </Text>
               <Text
                 variant="p6"
-                fontFamily="SFproMedium"
+                {...font('medium')}
                 lineHeight={24}
                 letterSpacing={0}
                 color="textPrimary"
@@ -483,7 +484,7 @@ const Home = () => {
               contentFit="contain"
               style={styles.eye}
             />
-            <Text variant="p8" fontFamily="SFproMedium" lineHeight={20} letterSpacing={0} color="textSubheading">
+            <Text variant="p8" {...font('medium')} lineHeight={20} letterSpacing={0} color="textSubheading">
               Total Balance
             </Text>
           </TouchableOpacity>
@@ -579,7 +580,7 @@ const Home = () => {
               </TouchableOpacity>
               <Text
                 variant="p7"
-                fontFamily="SFproMedium"
+                {...font('medium')}
                 lineHeight={22}
                 letterSpacing={0}
                 color="textSubheading"
@@ -671,7 +672,7 @@ const Home = () => {
                   <Ionicons name="swap-horizontal" size={20} color="#000" />
                 </Box>
                 <Box flex={1}>
-                  <Text variant="p7" fontFamily="SFproMedium" style={{ color: theme.colors.warningTitle }}>
+                  <Text variant="p7" {...font('medium')} style={{ color: theme.colors.warningTitle }}>
                     Assets on classic account
                   </Text>
                   <Text variant="p8" style={{ color: theme.colors.warningBody }} mt="xs">
@@ -705,7 +706,7 @@ const Home = () => {
             <Box alignItems="center" gap="l" style={styles.empty}>
               <Image source={ICONS.emptyMascot} contentFit="contain" style={styles.emptyMascot} />
               <Box alignItems="center" gap="xs">
-                <Text variant="p6" fontFamily="SFproMedium" lineHeight={20} letterSpacing={0.16} color="textPrimary">
+                <Text variant="p6" {...font('medium')} lineHeight={20} letterSpacing={0.16} color="textPrimary">
                   No Activity Yet
                 </Text>
                 <Text variant="p7" lineHeight={20} letterSpacing={0.14} color="textSubheading">
@@ -812,7 +813,7 @@ const styles = StyleSheet.create({
     height: 13.6,
   },
   balanceValue: {
-    fontFamily: 'SFproRoundedBold',
+    ...font('roundedBold'),
     fontSize: 44,
     lineHeight: 48,
     letterSpacing: -2,

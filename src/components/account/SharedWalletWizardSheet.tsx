@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import {
   fetchDefaultContextRule,
   fetchFactoryVerifiers,
@@ -101,7 +102,7 @@ const StepIntro = ({ step }: { step: Step }) => {
   const { heading, body } = STEP_INTRO[step];
   return heading ? (
     <Box alignItems="center" gap="s" style={styles.introCentered}>
-      <Text fontSize={20} lineHeight={28} fontFamily="SFproMedium" color="textPrimary" textAlign="center">
+      <Text fontSize={20} lineHeight={28} {...font('medium')} color="textPrimary" textAlign="center">
         {heading}
       </Text>
       <Text fontSize={16} lineHeight={24} color="textSubheading" textAlign="center">
@@ -646,7 +647,7 @@ const SharedWalletWizardSheet = ({ visible, onClose, onNeedsBackup }: Props) => 
             <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
               <RoundBackButton onPress={handleHeaderBack} style={styles.back} />
               {STEP_TITLES[step] ? (
-                <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+                <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
                   {STEP_TITLES[step]}
                 </Text>
               ) : null}

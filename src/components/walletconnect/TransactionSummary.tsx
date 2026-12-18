@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import React, { useState } from 'react';
@@ -57,7 +58,7 @@ export default function TransactionSummary({ review, accountAddress }: Props) {
       <Box backgroundColor="cardBackground" borderRadius={16} padding="m" gap="m">
         {review.operations.map((op) => (
           <Box key={op.index}>
-            <Text variant="p7" color="textPrimary" fontFamily="SFproSemibold">
+            <Text variant="p7" color="textPrimary" {...font('semibold')}>
               {op.label}
             </Text>
             {op.detail && (

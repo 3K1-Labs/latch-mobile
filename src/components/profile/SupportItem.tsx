@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import React from 'react';
@@ -30,7 +31,7 @@ const SupportItem = ({ title, description, icon, onPress }: SupportItemProps) =>
         <Ionicons name={icon} size={18} color="#FFC508" />
       </Box>
       <Box flex={1} gap="xs">
-        <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
           {title}
         </Text>
         <Text fontSize={14} lineHeight={20} color="textSubheading">

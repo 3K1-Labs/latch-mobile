@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { shortenAddress } from '@/src/utils';
@@ -48,7 +49,7 @@ const DrawerProfileHeader = ({
         style={styles.avatar}
       />
       <Box flex={1} style={styles.info}>
-        <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary" numberOfLines={1}>
+        <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary" numberOfLines={1}>
           {name}
         </Text>
         <Box flexDirection="row" alignItems="center" gap="s">

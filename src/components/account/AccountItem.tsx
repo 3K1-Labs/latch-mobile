@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import { Image } from 'expo-image';
@@ -58,7 +59,7 @@ const AccountItem = ({
             <Image source={{ uri: avatarDataUri }} contentFit="cover" style={styles.avatarImage} />
           ) : (
             <Box flex={1} justifyContent="center" alignItems="center">
-              <Text fontSize={18} lineHeight={26} fontFamily="SFproSemibold" color="textPrimary">
+              <Text fontSize={18} lineHeight={26} {...font('semibold')} color="textPrimary">
                 {account.name.charAt(0).toUpperCase()}
               </Text>
             </Box>
@@ -66,7 +67,7 @@ const AccountItem = ({
         </Box>
 
         <Box flex={1} gap="xs">
-          <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary" numberOfLines={1}>
+          <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary" numberOfLines={1}>
             {account.name}
           </Text>
           <Box flexDirection="row" alignItems="center" gap="s">

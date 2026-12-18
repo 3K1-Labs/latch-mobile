@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useTheme } from '@shopify/restyle';
 import { Image } from 'expo-image';
 import React from 'react';
@@ -45,7 +46,7 @@ const NetworkItem = ({ name, description, isSelected, icon }: NetworkItemProps) 
         <Text
           fontSize={16}
           lineHeight={24}
-          fontFamily="SFproMedium"
+          {...font('medium')}
           color="textPrimary"
           numberOfLines={1}
         >

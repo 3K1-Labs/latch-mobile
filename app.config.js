@@ -180,20 +180,6 @@ export default {
           },
         },
       ],
-      [
-        'expo-font',
-        {
-          fonts: [
-            './assets/fonts/SFPRO-Thin.ttf',
-            './assets/fonts/SFPRO-Regular.ttf',
-            './assets/fonts/SFPRO-Medium.ttf',
-            './assets/fonts/SFPRO-bold.ttf',
-            './assets/fonts/SFPRO-Semibolditalic.otf',
-            './assets/fonts/SFProRounded-Medium.ttf',
-            './assets/fonts/SFProRounded-Bold.ttf',
-          ],
-        },
-      ],
       // [
       //   '@hot-updater/react-native',
       //   {

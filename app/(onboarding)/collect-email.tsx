@@ -9,6 +9,7 @@
  *           → set-recovery-password (enter) → client-side decrypt → set-pin
  */
 
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import {
   checkEmailHasBackup,
@@ -282,7 +283,7 @@ const CollectEmail = () => {
                   {
                     flex: 1,
                     color: theme.colors.textPrimary,
-                    fontFamily: 'SFproRegular',
+                    ...font('regular'),
                     fontSize: 16,
                     letterSpacing: -0.32,
                     padding: 0,

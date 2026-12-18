@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { RoundBackButton, SetupButton } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
@@ -396,7 +397,7 @@ const Swap = () => {
 
       <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} style={styles.backButton} />
-        <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
           Swap Tokens
         </Text>
       </Box>
@@ -748,7 +749,7 @@ const styles = StyleSheet.create({
     minWidth: 52,
     padding: 0,
     fontSize: 14,
-    fontFamily: 'SFproRegular',
+    ...font('regular'),
     textAlign: 'right',
   },
   quickChip: {

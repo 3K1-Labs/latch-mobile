@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Image } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, TouchableOpacity } from 'react-native';
@@ -141,7 +142,7 @@ const FundWalletSheet = ({
               logoBorderRadius={22}
             />
           </Box>
-          <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" style={styles.qrCaption}>
+          <Text fontSize={14} lineHeight={22} {...font('medium')} style={styles.qrCaption}>
             Scan code to copy address
           </Text>
         </TouchableOpacity>
@@ -161,7 +162,7 @@ const FundWalletSheet = ({
             >
               <Text fontSize={14} lineHeight={22} color="textSubheading" textAlign="center">
                 Couldn&apos;t get a deposit memo.{' '}
-                <Text fontFamily="SFproMedium" color="textPrimary">
+                <Text {...font('medium')} color="textPrimary">
                   Try again
                 </Text>
               </Text>

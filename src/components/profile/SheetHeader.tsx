@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import React from 'react';
 
 import { RoundBackButton } from '@/src/components/onboarding/SetupChrome';
@@ -29,7 +30,7 @@ const SheetHeader = ({ title, onBack, right }: Props) => (
     <Box width={40}>{onBack ? <RoundBackButton onPress={onBack} /> : null}</Box>
 
     {typeof title === 'string' ? (
-      <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+      <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
         {title}
       </Text>
     ) : (

@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { RoundBackButton, SetupButton } from '@/src/components/onboarding/SetupChrome';
 import WalletQRSheet from '@/src/components/shared-wallet-result/WalletQRSheet';
 import Box from '@/src/components/shared/Box';
@@ -67,7 +68,7 @@ const SharedWalletResultModal = ({
               <Text
                 fontSize={20}
                 lineHeight={28}
-                fontFamily="SFproSemibold"
+                {...font('semibold')}
                 color="textPrimary"
                 textAlign="center"
               >
@@ -83,7 +84,7 @@ const SharedWalletResultModal = ({
 
           {success && (
             <Box style={styles.addressSection}>
-              <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textSubheading">
+              <Text fontSize={14} lineHeight={22} {...font('medium')} color="textSubheading">
                 Wallet Address
               </Text>
               <Box

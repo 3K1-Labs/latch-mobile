@@ -19,8 +19,10 @@ import { commitPendingAppearance, loadPendingAppearance } from '@/src/lib/wallet
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { SetupButton, SetupHeading } from '@/src/components/onboarding/SetupChrome';
+import { Mascot } from '@/src/components/mascot/Mascot';
 import Box from '@/src/components/shared/Box';
-import DeployTimeline, { type DeployStep, type StepStatus } from '@/src/components/deploy/DeployTimeline';
+import DeployTimeline, { type StepStatus } from '@/src/components/deploy/DeployTimeline';
+import { PHONE_ONLY_NAME, usePasskeyHome } from '@/src/lib/passkey-store-name';
 import {
   getStoredPasskeyLabel,
   notifyIfDeviceOnly,
@@ -41,7 +43,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Image } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Stage =
@@ -133,6 +135,7 @@ async function getOrCreatePasskeyCredentials(): Promise<{
 
 const DeployAccount = () => {
   const statusBarStyle = useStatusBarStyle();
+  const passkeyHome = usePasskeyHome();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   // `flow === 'shared'` means this is a multisig onboarding: deploy the creator's
@@ -142,7 +145,6 @@ const DeployAccount = () => {
   const { setActiveWallet, setSmartAccountAddress, accounts } = useWalletStore();
 
   const [stage, setStage] = useState<Stage>('auth');
-  const [errorMsg, setErrorMsg] = useState('');
   //  const [smartAccountAddress, setLocalSmartAccount] = useState('');
   const [retryCount, setRetryCount] = useState(0);
   const [isMnemonicPath, setIsMnemonicPath] = useState(false);
@@ -330,9 +332,9 @@ const DeployAccount = () => {
         }
 
         if (!cancelled) {
-          // Surface success — user explicitly taps "Go to Dashboard" to proceed.
+          // Let the last row tick, then move on to the ready screen.
           setStage('success');
-          setTimeout(() => goToDashboard(deployedAddress), 1500);
+          setTimeout(() => goToDashboard(deployedAddress), 700);
         }
       } catch (err: any) {
         __DEV__ && console.log(err);
@@ -351,7 +353,6 @@ const DeployAccount = () => {
           },
         });
         if (!cancelled) {
-          setErrorMsg(err?.message ?? 'Deployment failed. Please try again.');
           setStage('error');
         }
       }
@@ -419,7 +420,6 @@ const DeployAccount = () => {
   };
 
   const retry = () => {
-    setErrorMsg('');
     setStage('auth');
     setRetryCount((c) => c + 1);
   };
@@ -440,28 +440,30 @@ const DeployAccount = () => {
   };
 
   const statuses = stepStatuses();
-  const steps: DeployStep[] = [
-    { label: isMnemonicPath ? 'Wallet imported' : 'Identity verified', status: statuses[0] },
+  const steps: { label: string; caption?: string; status: StepStatus }[] = [
+    isMnemonicPath
+      ? { label: 'Wallet imported', status: statuses[0] }
+      : { label: 'Passkey saved', caption: passkeyHome === PHONE_ONLY_NAME ? 'On this phone only' : `In ${passkeyHome}`, status: statuses[0] },
     {
-      label: 'Deploying on Stellar',
+      label: 'Creating your account',
+      caption: 'Free. Latch pays the fee.',
       status: statuses[1],
-      caption: statuses[1] === 'active' ? 'This can take up to 30 seconds' : undefined,
     },
-    { label: 'Finalizing', status: statuses[2] },
+    {
+      label: isMnemonicPath ? 'Finishing up' : 'Connecting your passkey',
+      caption: isMnemonicPath ? undefined : 'So it can approve payments',
+      status: statuses[2],
+    },
   ];
 
-  const heading =
-    stage === 'success'
-      ? 'You’re all set'
-      : stage === 'error'
-        ? 'Setup failed'
-        : 'Setting up your\nsmart account';
+  // Success keeps the working heading: the last row ticks, then the
+  // "Your account is ready" screen does the celebrating.
+  const heading = stage === 'error' ? 'Setup didn’t finish' : 'Setting up your account';
+  // The raw error goes to Sentry above; people get a plain sentence.
   const subheading =
-    stage === 'success'
-      ? 'Your smart account is ready.'
-      : stage === 'error'
-        ? errorMsg
-        : 'This usually takes a few moments. Keep the app open.';
+    stage === 'error'
+      ? 'Something went wrong. Your passkey is safe, so you can try again.'
+      : 'Usually a few seconds. Keep the app open.';
 
   return (
     <Box flex={1} backgroundColor="surfaceBase">
@@ -470,31 +472,24 @@ const DeployAccount = () => {
       <Box
         flex={1}
         paddingHorizontal="l"
-        style={{ paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 24) }}
+        style={{ paddingTop: insets.top + 124, paddingBottom: Math.max(insets.bottom, 24) }}
       >
-        {/* Logo */}
-        <Image
-          source={require('@/src/assets/images/logoLoading.png')}
-          style={{ width: 56, height: 56 }}
-          resizeMode="contain"
-        />
+        {/* O-05 · Hero */}
+        <SetupHeading title={heading} subtitle={subheading} />
 
-        {/* Hero */}
-        <Box mt="xxl">
-          <SetupHeading title={heading} subtitle={subheading} align="left" />
-        </Box>
-
-        {/* Timeline */}
-        <Box mt="xxl">
+        {/* O-05 · Progress */}
+        <Box style={{ marginTop: 32 }}>
           <DeployTimeline steps={steps} reduceMotion={reduceMotion} />
         </Box>
 
-        <Box flex={1} />
+        <Box flex={1} alignItems="center" justifyContent="center">
+          {stage !== 'error' && (
+            <Mascot mood={stage === 'success' ? 'success' : 'working'} reduceMotion={reduceMotion} />
+          )}
+        </Box>
 
         {/* Error recovery — bottom anchored */}
-        {stage === 'error' && (
-          <SetupButton label="Try Again" onPress={retry} />
-        )}
+        {stage === 'error' && <SetupButton label="Try again" onPress={retry} />}
       </Box>
     </Box>
   );

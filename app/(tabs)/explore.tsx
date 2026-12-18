@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
@@ -108,7 +109,7 @@ const ListCard = ({ children }: { children: React.ReactNode }) => (
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <Box style={styles.section}>
-    <Text fontSize={16} lineHeight={20} letterSpacing={0.16} fontFamily="SFproMedium" color="textPrimary">
+    <Text fontSize={16} lineHeight={20} letterSpacing={0.16} {...font('medium')} color="textPrimary">
       {title}
     </Text>
     <Box style={styles.list}>{children}</Box>
@@ -158,7 +159,7 @@ function TokenRow({ code, name, issuer, price, change }: TokenRowProps) {
           fontSize={16}
           lineHeight={24}
           letterSpacing={0.32}
-          fontFamily="SFproMedium"
+          {...font('medium')}
           color="textPrimary"
         >
           {formatPrice(price, formatUsdValue)}
@@ -168,7 +169,7 @@ function TokenRow({ code, name, issuer, price, change }: TokenRowProps) {
             fontSize={12}
             lineHeight={24}
             letterSpacing={0.24}
-            fontFamily="SFproMedium"
+            {...font('medium')}
             style={{ color: change >= 0 ? POSITIVE : theme.colors.danger900 }}
           >
             {formatChange(change)}
@@ -240,7 +241,7 @@ function ConnectedAppRow({ topic, name, url, icon, onDisconnect }: ConnectedAppR
         <Text
           fontSize={14}
           lineHeight={22}
-          fontFamily="SFproMedium"
+          {...font('medium')}
           style={{ color: theme.colors.danger900 }}
         >
           Disconnect
@@ -335,7 +336,7 @@ const Explore = () => {
       <StatusBar style={statusBarStyle} />
 
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" style={styles.header}>
-        <Text fontSize={20} lineHeight={28} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={20} lineHeight={28} {...font('medium')} color="textPrimary">
           Explore
         </Text>
         <TouchableOpacity
@@ -488,7 +489,7 @@ const styles = StyleSheet.create({
     // Without an explicit lineHeight the bundled SF Pro sits below centre in an
     // iOS TextInput, clipping the placeholder.
     lineHeight: 18,
-    fontFamily: 'SFproRegular',
+    ...font('regular'),
   },
   banners: {
     marginTop: 16,

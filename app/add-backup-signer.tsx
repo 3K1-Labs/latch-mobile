@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 /**
  * add-backup-signer.tsx — mint and authorize a solo backup signer.
@@ -167,7 +168,7 @@ export default function AddBackupSigner() {
 
       <Box flexDirection="row" alignItems="center" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} disabled={busy} />
-        <Text flex={1} textAlign="center" fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+        <Text flex={1} textAlign="center" fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
           Add Signer
         </Text>
         <Box width={40} />
@@ -273,7 +274,7 @@ const Result = ({
     <ScrollView bounces={false} contentContainerStyle={styles.resultScroll}>
       <Image source={art} contentFit="contain" style={{ width: artSize, height: artSize }} />
       <Box alignItems="center" style={styles.resultCopy}>
-        <Text fontSize={20} lineHeight={28} fontFamily="SFproSemibold" color="textPrimary" textAlign="center">
+        <Text fontSize={20} lineHeight={28} {...font('semibold')} color="textPrimary" textAlign="center">
           {title}
         </Text>
         <Text fontSize={16} lineHeight={24} color="textSubheading" textAlign="center">

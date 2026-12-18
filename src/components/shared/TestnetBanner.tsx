@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router, usePathname } from 'expo-router';
@@ -189,7 +190,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 11,
     letterSpacing: 0.8,
-    fontFamily: 'SFproBold',
+    ...font('bold'),
   },
   chevron: {
     marginLeft: 3,

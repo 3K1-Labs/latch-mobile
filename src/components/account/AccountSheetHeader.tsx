@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
 import { Image } from 'expo-image';
@@ -25,7 +26,7 @@ const AccountSheetHeader = ({ onClose, onAdd, label }: AccountSheetHeaderProps) 
       style={styles.header}
     >
       <RoundBackButton onPress={onClose} />
-      <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+      <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
         {label ? `${label} Accounts` : 'Accounts'}
       </Text>
       <TouchableOpacity

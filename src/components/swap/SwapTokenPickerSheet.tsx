@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import TokenBalanceRow from '@/src/components/shared/TokenBalanceRow';
@@ -89,7 +90,7 @@ const SwapTokenPickerSheet = ({ visible, title, tokens, excludeSacId, onClose, o
           </Box>
 
           <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
-            <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+            <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
               {title}
             </Text>
             <TouchableOpacity
@@ -214,7 +215,7 @@ const styles = StyleSheet.create({
     padding: 0,
     fontSize: 14,
     lineHeight: 18,
-    fontFamily: 'SFproRegular',
+    ...font('regular'),
   },
   columns: {
     marginTop: 24,

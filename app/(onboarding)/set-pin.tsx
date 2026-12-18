@@ -1,5 +1,14 @@
+/**
+ * O-04 · Lock the app (onboarding v2, latch-mobile#95)
+ *
+ * The app PIN, set after the passkey. Also where "Unlock with Face ID" is
+ * chosen — it used to sit on the passkey screen.
+ */
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
+import { Note, PointGlyph } from '@/src/components/onboarding/OnboardingParts';
 import {
+  CompactSwitch,
   RoundBackButton,
   SetupButton,
   SetupTitle,
@@ -8,24 +17,31 @@ import {
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { useSecureScreen } from '@/src/hooks/use-secure-screen';
+import { saveBiometricUnlockChoice } from '@/src/lib/biometric-unlock';
 import { hashPin } from '@/src/lib/hash-pin';
 import { SECURE_KEYS, useWalletStore } from '@/src/store/wallet';
+import { Theme } from '@/src/theme/theme';
+import { useTheme } from '@shopify/restyle';
+import * as LocalAuthentication from 'expo-local-authentication';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
-import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, Vibration } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, Vibration } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const PIN_LENGTH = 4;
 const PIN_KEY = 'latch_pin';
 
+type Biometric = { label: string; icon: 'faceId' | 'fingerprint' };
+
 const SetPin = () => {
   // A PIN on screen must not end up in the photo library.
   useSecureScreen();
 
   const statusBarStyle = useStatusBarStyle();
+  const theme = useTheme<Theme>();
   const { from } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -38,7 +54,32 @@ const SetPin = () => {
   const [error, setError] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Every flow that reaches this screen through the passkey step offers the
+  // Face ID choice (that step used to); recovery restores straight from backup.
+  const offersBiometricChoice = from !== 'recovery';
+  const [biometric, setBiometric] = useState<Biometric | null>(null);
+  const [biometricUnlockOn, setBiometricUnlockOn] = useState(true);
+
+  useEffect(() => {
+    if (!offersBiometricChoice) return;
+    (async () => {
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+      if (!hasHardware || !isEnrolled) return;
+      const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
+      if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
+        setBiometric({ label: 'Face ID', icon: 'faceId' });
+      } else {
+        setBiometric({
+          label: Platform.OS === 'ios' ? 'Touch ID' : 'fingerprint',
+          icon: 'fingerprint',
+        });
+      }
+    })();
+  }, [offersBiometricChoice]);
+
   const currentPin = phase === 'set' ? pin : confirmPin;
+  const isNewWallet = from === 'new-wallet';
 
   const handleChange = (text: string) => {
     const digits = text.replace(/\D/g, '').slice(0, PIN_LENGTH);
@@ -53,6 +94,10 @@ const SetPin = () => {
   const finish = async () => {
     await SecureStore.setItemAsync(PIN_KEY, hashPin(pin));
 
+    // Recorded only when the device can actually do biometrics, so the
+    // choice stays meaningful. See src/lib/biometric-unlock.ts.
+    if (biometric) await saveBiometricUnlockChoice(biometricUnlockOn);
+
     if (from === 'import-phrase') {
       if (pendingWallet) {
         await SecureStore.setItemAsync(SECURE_KEYS.MNEMONIC, pendingWallet.mnemonic);
@@ -66,8 +111,14 @@ const SetPin = () => {
       return;
     }
 
-    if (from === 'new-wallet') {
-      router.replace('/(onboarding)/request-authentication');
+    if (isNewWallet) {
+      // Onboarding v2: the passkey already exists (it was created on the
+      // previous step), so the PIN is the last thing before setting up the
+      // account on Stellar.
+      router.replace({
+        pathname: '/(onboarding)/deploy-account',
+        params: { flow: 'new-wallet' },
+      });
       return;
     }
 
@@ -117,27 +168,28 @@ const SetPin = () => {
     <Box flex={1} backgroundColor="surfaceBase">
       <StatusBar style={statusBarStyle} />
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-        <Box flex={1} px="l" style={{ paddingTop: insets.top + 12 }}>
+        <ScrollView
+          style={styles.fill}
+          bounces={false}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
+        >
           <RoundBackButton onPress={handleBack} />
 
-          {from === 'new-wallet' && (
+          {isNewWallet && (
             <Box style={styles.step}>
-              <StepIndicator step={2} />
+              <StepIndicator step={2} total={2} />
             </Box>
           )}
 
-          <Box style={from === 'new-wallet' ? styles.titleAfterStep : styles.title}>
+          <Box style={isNewWallet ? styles.titleAfterStep : styles.title}>
             {phase === 'set' ? (
-              <SetupTitle title="Create your 4-Digit PIN">
-                This is used to secure your wallet on all your devices.{' '}
-                <Text variant="p6" lineHeight={24} letterSpacing={0} color="textPrimary">
-                  This cannot be recovered.
-                </Text>
+              <SetupTitle title="Lock the app">
+                Choose a 4-digit PIN to open Latch.
               </SetupTitle>
             ) : (
-              <SetupTitle title="Confirm your 4-Digit PIN">
-                Enter your PIN again to confirm it.
-              </SetupTitle>
+              <SetupTitle title="Confirm your PIN">Enter the same 4 digits again.</SetupTitle>
             )}
           </Box>
 
@@ -146,21 +198,33 @@ const SetPin = () => {
             onPress={() => inputRef.current?.focus()}
             style={styles.boxes}
           >
-            {Array.from({ length: PIN_LENGTH }).map((_, i) => (
-              <Box
-                key={i}
-                width={48}
-                height={48}
-                borderRadius={16}
-                borderWidth={1}
-                alignItems="center"
-                justifyContent="center"
-                backgroundColor="inputBox"
-                borderColor={error ? 'danger900' : 'inputOutline'}
-              >
-                {i < currentPin.length && <Box style={styles.mask} backgroundColor="textPrimary" />}
-              </Box>
-            ))}
+            {Array.from({ length: PIN_LENGTH }).map((_, i) => {
+              const filled = i < currentPin.length;
+              const active = i === currentPin.length;
+              return (
+                <Box
+                  key={i}
+                  width={48}
+                  height={48}
+                  borderRadius={16}
+                  borderWidth={active && !error ? 1.5 : 1}
+                  alignItems="center"
+                  justifyContent="center"
+                  backgroundColor="inputBox"
+                  borderColor={
+                    error
+                      ? 'danger900'
+                      : filled
+                        ? 'accentGreen'
+                        : active
+                          ? 'textPrimary'
+                          : 'inputOutline'
+                  }
+                >
+                  {filled && <Box style={styles.mask} backgroundColor="textPrimary" />}
+                </Box>
+              );
+            })}
             <TextInput
               ref={inputRef}
               key={phase}
@@ -184,9 +248,51 @@ const SetPin = () => {
               PINs don&apos;t match. Try again.
             </Text>
           )}
-        </Box>
 
-        <Box px="l" style={{ paddingBottom: Math.max(insets.bottom, 32) }}>
+          <Box style={styles.stack}>
+            {biometric && phase === 'set' && (
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                gap="m"
+                padding="m"
+                backgroundColor="inputBox"
+                borderWidth={1}
+                borderColor="inputOutline"
+                borderRadius={20}
+              >
+                <PointGlyph icon={biometric.icon} color={theme.colors.textPrimary} />
+                <Box flex={1} style={styles.rowText}>
+                  <Text
+                    variant="p6"
+                    lineHeight={22}
+                    letterSpacing={0}
+                    {...font('medium')}
+                    color="textPrimary"
+                  >
+                    Unlock with {biometric.label}
+                  </Text>
+                  <Text variant="p7" lineHeight={20} letterSpacing={0} color="textSubheading">
+                    Instead of typing the PIN
+                  </Text>
+                </Box>
+                <CompactSwitch
+                  value={biometricUnlockOn}
+                  onValueChange={setBiometricUnlockOn}
+                  label={`Unlock with ${biometric.label}`}
+                />
+              </Box>
+            )}
+
+            {phase === 'set' && (
+              <Note icon="lock" title="This PIN only opens the app">
+                It can&apos;t move money. Your passkey does that.
+              </Note>
+            )}
+          </Box>
+        </ScrollView>
+
+        <Box px="l" pt="s" style={{ paddingBottom: Math.max(insets.bottom, 24) }}>
           <SetupButton label="Continue" busy={saving} onPress={handleContinue} />
         </Box>
       </KeyboardAvoidingView>
@@ -197,6 +303,10 @@ const SetPin = () => {
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
+  },
+  content: {
+    paddingHorizontal: 24,
+    paddingBottom: 16,
   },
   step: {
     marginTop: 56,
@@ -210,8 +320,15 @@ const styles = StyleSheet.create({
   boxes: {
     flexDirection: 'row',
     gap: 14,
-    marginTop: 48,
+    marginTop: 32,
     alignSelf: 'flex-start',
+  },
+  stack: {
+    marginTop: 32,
+    gap: 24,
+  },
+  rowText: {
+    gap: 2,
   },
   mask: {
     width: 10,

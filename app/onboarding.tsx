@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import OnboardingIllustration, {
   ARTBOARD_HEIGHT,
@@ -76,7 +77,7 @@ const Onboarding = () => {
             <Box alignItems="center" px="l">
               <Text
                 variant="title"
-                fontFamily="SFproSemibold"
+                {...font('semibold')}
                 lineHeight={29}
                 letterSpacing={0}
                 textAlign="center"
@@ -107,12 +108,12 @@ const Onboarding = () => {
           dotSize={5}
           activeWidth={10}
           dotMargin={1}
-          activeColor="white"
+          activeColor="textPrimary"
           inactiveColor="textSubtle"
         />
         <Box width="100%" gap={10} mt="l">
           <Button
-            label="Create Wallet"
+            label="Get started"
             variant="ghost"
             bg="buttonBg"
             labelColor="buttonLabel"
@@ -143,7 +144,7 @@ const Onboarding = () => {
             // onPress={() => router.navigate('/(onboarding)/choose-wallet')}
           />
           <Button
-            label="I Already have a Wallet"
+            label="I already have a wallet"
             variant="ghost"
             labelColor="textSubheading"
             labelStyle={styles.buttonLabel}
@@ -165,7 +166,7 @@ const Onboarding = () => {
             fontWeight="600"
             onPress={() => openInAppBrowser(LATCH_TERMS_URL)}
           >
-            Terms of Service.
+            Terms of Service
           </Text>
           {/* {' and '}
           <Text
@@ -176,7 +177,7 @@ const Onboarding = () => {
           >
             Privacy Policy
           </Text> */}
-          {/* . */}
+          .
         </Text>
       </Box>
     </Box>
@@ -190,8 +191,7 @@ const styles = StyleSheet.create({
   buttonLabel: {
     fontSize: 16,
     lineHeight: 24,
-    fontFamily: 'SFproMedium',
-    fontWeight: 'normal',
+    ...font('medium'),
   },
 });
 

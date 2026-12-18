@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
 import { SetupButton } from '@/src/components/onboarding/SetupChrome';
@@ -95,7 +96,7 @@ const SendSummarySheet = ({
           <Text
             fontSize={18}
             lineHeight={26}
-            fontFamily="SFproMedium"
+            {...font('medium')}
             color="textPrimary"
             numberOfLines={1}
             style={styles.title}
@@ -126,7 +127,7 @@ const SendSummarySheet = ({
           <Box alignItems="center">
             <Box flexDirection="row" alignItems="flex-end">
               <Text
-                fontFamily="SFproSemibold"
+                {...font('semibold')}
                 fontSize={56}
                 lineHeight={72}
                 letterSpacing={-1.4}
@@ -138,7 +139,7 @@ const SendSummarySheet = ({
                 {amount}
               </Text>
               <Text
-                fontFamily="SFproSemibold"
+                {...font('semibold')}
                 fontSize={16}
                 lineHeight={24}
                 color="textPrimary"
@@ -182,7 +183,7 @@ const SendSummarySheet = ({
                   fontSize={16}
                   lineHeight={24}
                   letterSpacing={0.32}
-                  fontFamily="SFproMedium"
+                  {...font('medium')}
                   color="textPrimary"
                   textAlign="right"
                   numberOfLines={1}
@@ -206,7 +207,7 @@ const SendSummarySheet = ({
               onPress={onSecondary}
               style={styles.secondary}
             >
-              <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+              <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
                 {secondaryLabel}
               </Text>
             </TouchableOpacity>

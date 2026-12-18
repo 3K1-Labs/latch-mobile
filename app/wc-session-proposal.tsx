@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import DappHeader from '@/src/components/walletconnect/DappHeader';
 import Box from '@/src/components/shared/Box';
 import Button from '@/src/components/shared/Button';
@@ -101,7 +102,7 @@ export default function WCSessionProposalScreen() {
           <Text variant="p7" color="textSecondary" mb="s">
             Wallet
           </Text>
-          <Text variant="p6" color="textPrimary" fontFamily="SFproMedium" numberOfLines={1}>
+          <Text variant="p6" color="textPrimary" {...font('medium')} numberOfLines={1}>
             {smartAccountAddress
               ? `${smartAccountAddress.slice(0, 8)}…${smartAccountAddress.slice(-8)}`
               : 'No wallet'}
@@ -117,7 +118,7 @@ export default function WCSessionProposalScreen() {
             mb="m"
             style={{ opacity: 0.9 }}
           >
-            <Text variant="p7" color="textWhite" fontFamily="SFproMedium" mb="xs">
+            <Text variant="p7" color="textWhite" {...font('medium')} mb="xs">
               Network mismatch
             </Text>
             <Text variant="p8" color="textWhite">

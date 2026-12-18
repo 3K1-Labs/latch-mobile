@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import AccountSwitcherSheet from '@/src/components/account/AccountSwitcherSheet';
 import SharedWalletWizardSheet from '@/src/components/account/SharedWalletWizardSheet';
 import HelpSupportSheet from '@/src/components/profile/HelpSupportSheet';
@@ -49,7 +50,7 @@ const DrawerRow = ({
       >
         <Image source={icon} contentFit="contain" style={styles.rowIcon} />
       </Box>
-      <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+      <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
         {label}
       </Text>
     </Box>
@@ -100,7 +101,7 @@ const Profile = () => {
                 flexShrink={1}
                 fontSize={24}
                 lineHeight={32}
-                fontFamily="SFproMedium"
+                {...font('medium')}
                 color="textPrimary"
                 numberOfLines={1}
               >

@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import { Theme } from '@/src/theme/theme';
 import { useAppTheme } from '@/src/theme/ThemeContext';
@@ -60,7 +61,7 @@ const Input: React.FC<Props> = ({
         style={{
           flex: 1,
           color: theme.colors.textPrimary,
-          fontFamily: 'SFproRegular',
+          ...font('regular'),
           fontSize: 16,
           letterSpacing: -0.32,
           padding: 0,

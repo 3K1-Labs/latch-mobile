@@ -18,6 +18,7 @@
  * anything this device claims locally.
  */
 
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { RoundBackButton, SetupButton, SetupTitle } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
@@ -184,8 +185,8 @@ const SignInPasskey = () => {
     },
     {
       icon: 'shield-checkmark',
-      title: 'Hardware Protected',
-      body: "Your signing key never leaves your device's Secure Enclave.",
+      title: 'End-to-End Encrypted',
+      body: 'Synced by Apple or Google, and Latch never sees it.',
     },
     {
       icon: 'cloud-done',
@@ -258,7 +259,7 @@ const SignInPasskey = () => {
                     <Ionicons name={f.icon} size={18} color="#FFC508" />
                   </Box>
                   <Box flex={1}>
-                    <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+                    <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
                       {f.title}
                     </Text>
                     <Text fontSize={14} lineHeight={20} color="textSubheading">
@@ -280,7 +281,7 @@ const SignInPasskey = () => {
             <Box alignItems="center" justifyContent="center" style={styles.unsupportedIcon}>
               <Ionicons name="hardware-chip-outline" size={28} color="#706F6F" />
             </Box>
-            <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary" textAlign="center">
+            <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary" textAlign="center">
               Passkeys Not Supported
             </Text>
             <Text fontSize={14} lineHeight={20} color="textSubheading" textAlign="center" mt="xs">
@@ -417,7 +418,7 @@ const SignInPasskey = () => {
             >
               <Text fontSize={14} lineHeight={22} color="textSubheading">
                 Don&apos;t have a passkey?{' '}
-                <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textPrimary">
+                <Text fontSize={14} lineHeight={22} {...font('medium')} color="textPrimary">
                   Import Recovery Phrase
                 </Text>
               </Text>
@@ -440,7 +441,7 @@ const SignInPasskey = () => {
               }
               style={styles.secondaryButton}
             >
-              <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+              <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
                 Recover with Email
               </Text>
             </TouchableOpacity>

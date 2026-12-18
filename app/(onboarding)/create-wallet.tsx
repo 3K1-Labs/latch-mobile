@@ -1,128 +1,85 @@
+/**
+ * O-01 · "No seed phrase. Just your passkey." (Onboarding v2, latch-mobile#95)
+ *
+ * Explains what is different about a Latch account before the passkey sheet
+ * appears, then hands over to the passkey step.
+ */
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { CREATE_WALLET_ART } from '@/src/components/onboarding/create-wallet-art';
-import OnboardingIllustration, {
-  ARTBOARD_WIDTH,
-} from '@/src/components/onboarding/OnboardingIllustration';
+import OnboardingIllustration from '@/src/components/onboarding/OnboardingIllustration';
+import { IconPoint } from '@/src/components/onboarding/OnboardingParts';
 import {
   RoundBackButton,
-  SEMIBOLD_TRACKING,
   SetupButton,
+  SetupHeading,
 } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
-import Text from '@/src/components/shared/Text';
-import { Image } from 'expo-image';
+import { PASSKEY_STORE_NAME } from '@/src/lib/passkey-store-name';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { Platform, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const ART_HEIGHT = 400;
-const CONTENT_HEIGHT = 382;
 
-const FEATURES = [
-  {
-    icon: require('@/src/assets/images/onboarding/create-wallet/icon-setup.svg'),
-    iconSize: { width: 48.269, height: 48.51 },
-    title: 'Seamless Setup',
-    description: 'Create a wallet seamlessly and start transacting.',
-  },
-  {
-    icon: require('@/src/assets/images/onboarding/create-wallet/icon-recovery.svg'),
-    iconSize: { width: 25, height: 38, marginTop: 4 },
-    title: 'Stress-Free Recovery',
-    description: 'Recover access to your wallet with your 4-Digit PIN',
-  },
-];
+const UNLOCK_WORDS = Platform.OS === 'ios' ? 'Face ID' : 'your fingerprint';
 
 const CreateWallet = () => {
   const router = useRouter();
   const statusBarStyle = useStatusBarStyle();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const footerPadding = Math.max(insets.bottom, 16);
-  const artScale = Math.min(
-    width / ARTBOARD_WIDTH,
-    (height - CONTENT_HEIGHT - footerPadding) / ART_HEIGHT,
-  );
+  const { height } = useWindowDimensions();
+  // About a fifth of the screen, so the three points stay above the fold.
+  const artScale = Math.min(0.5, (height * 0.22) / ART_HEIGHT);
 
   return (
     <Box flex={1} backgroundColor="surfaceBase">
       <StatusBar style={statusBarStyle} />
 
       <ScrollView
-        style={styles.scroll}
+        style={styles.fill}
         bounces={false}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 52 }]}
       >
-        <OnboardingIllustration
-          illustration={CREATE_WALLET_ART}
-          scale={artScale}
-          height={ART_HEIGHT}
-        />
+        <Box alignItems="center">
+          <OnboardingIllustration
+            illustration={CREATE_WALLET_ART}
+            scale={artScale}
+            height={ART_HEIGHT}
+          />
+        </Box>
 
-        <Box width="100%" px="l">
-          <Box alignItems="center" gap="xs">
-            <Text
-              variant="p4"
-              fontFamily="SFproSemibold"
-              letterSpacing={SEMIBOLD_TRACKING}
-              textAlign="center"
-              color="textPrimary"
-            >
-              Create a New Wallet
-            </Text>
-            <Text
-              variant="p6"
-              lineHeight={24}
-              letterSpacing={0}
-              textAlign="center"
-              color="textSubheading"
-            >
-              Login or import an existing wallet.
-            </Text>
-          </Box>
+        <Box style={styles.heading}>
+          <SetupHeading title={'No seed phrase.\nJust your passkey.'} />
+        </Box>
 
-          <Box gap="sm" style={styles.cards}>
-            {FEATURES.map((feature) => (
-              <Box
-                key={feature.title}
-                flexDirection="row"
-                gap="m"
-                p="m"
-                borderWidth={1}
-                borderColor="inputOutline"
-                backgroundColor="inputBox"
-                borderRadius={20}
-              >
-                <Box width={49} height={48} alignItems="center">
-                  <Image source={feature.icon} contentFit="fill" style={feature.iconSize} />
-                </Box>
-                <Box flex={1} style={styles.cardText}>
-                  <Text
-                    variant="p5"
-                    fontFamily="SFproMedium"
-                    lineHeight={26}
-                    letterSpacing={0}
-                    color="textPrimary"
-                  >
-                    {feature.title}
-                  </Text>
-                  <Text variant="p7" lineHeight={20} letterSpacing={0} color="textSubheading">
-                    {feature.description}
-                  </Text>
-                </Box>
-              </Box>
-            ))}
-          </Box>
+        <Box style={styles.points}>
+          <IconPoint
+            icon={Platform.OS === 'ios' ? 'faceId' : 'fingerprint'}
+            title={`Unlocks with ${UNLOCK_WORDS}`}
+          >
+            Your passkey lives on this phone.
+          </IconPoint>
+          <IconPoint icon="noWriting" title="Nothing to write down">
+            No 12 secret words to lose.
+          </IconPoint>
+          <IconPoint icon="cloudBackup" title={`Backed up to ${PASSKEY_STORE_NAME}`}>
+            Sign back in on a new phone.
+          </IconPoint>
+          <IconPoint icon="private" title="Only you hold it">
+            Latch never sees your passkey.
+          </IconPoint>
         </Box>
       </ScrollView>
 
-      <Box px="l" pt="m" style={{ paddingBottom: footerPadding }}>
+      <Box px="l" pt="m" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
         <SetupButton
           label="Continue"
-          onPress={() => router.push('/(onboarding)/customise-wallet')}
+          onPress={() =>
+            router.push({ pathname: '/(auth)/biometric', params: { from: 'new-wallet' } })
+          }
         />
       </Box>
 
@@ -137,17 +94,19 @@ const CreateWallet = () => {
 };
 
 const styles = StyleSheet.create({
-  scroll: {
+  fill: {
     flex: 1,
   },
   content: {
-    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingBottom: 8,
   },
-  cards: {
-    marginTop: 48,
+  heading: {
+    marginTop: 20,
   },
-  cardText: {
-    gap: 3,
+  points: {
+    marginTop: 24,
+    gap: 12,
   },
   back: {
     position: 'absolute',

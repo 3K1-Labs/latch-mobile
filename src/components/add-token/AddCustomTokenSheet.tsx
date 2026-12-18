@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { type TokenConfig } from '@/src/constants/known-tokens';
 import { Theme } from '@/src/theme/theme';
 import { useAppTheme } from '@/src/theme/ThemeContext';
@@ -227,7 +228,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 16,
     fontSize: 14,
-    fontFamily: 'SFproRegular',
+    ...font('regular'),
   },
   addressInput: {
     height: 72,

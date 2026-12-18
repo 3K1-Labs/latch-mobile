@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { Theme } from '@/src/theme/theme';
@@ -78,7 +79,7 @@ export default function CustomToast({ variant, text1, text2, actionLabel, onActi
       <Box marginLeft="s" marginRight="xs" style={{ flexShrink: 1 }}>
         {text1 ? (
           <Text
-            style={{ fontFamily: 'SFproSemibold', fontSize: 15, lineHeight: 20 }}
+            style={{ ...font('semibold'), fontSize: 15, lineHeight: 20 }}
             color="textPrimary"
             numberOfLines={1}
           >
@@ -108,7 +109,7 @@ export default function CustomToast({ variant, text1, text2, actionLabel, onActi
             alignItems="center"
             style={{ minHeight: 40 }}
           >
-            <Text style={{ fontFamily: 'SFproSemibold', fontSize: 13 }} color="black">
+            <Text style={{ ...font('semibold'), fontSize: 13 }} color="black">
               {actionLabel}
             </Text>
           </Box>

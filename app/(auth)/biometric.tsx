@@ -1,13 +1,23 @@
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import {
-  CompactSwitch,
+  Card,
+  IconPoint,
+  Note,
+  TextLink,
+} from '@/src/components/onboarding/OnboardingParts';
+import {
   RoundBackButton,
   SetupButton,
+  SetupHeading,
   SetupTitle,
+  StepIndicator,
 } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
+import { isBiometricUnlockTurnedOff } from '@/src/lib/biometric-unlock';
 import { hashPin } from '@/src/lib/hash-pin';
+import { PASSKEY_STORE_NAME } from '@/src/lib/passkey-store-name';
 import {
   confirmDeviceOnlyFallback,
   createDeviceOnlyPasskeyAtIndex,
@@ -20,8 +30,8 @@ import {
 import { SECURE_KEYS } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@shopify/restyle';
+import { Image as ExpoImage } from 'expo-image';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
@@ -32,6 +42,8 @@ import {
   Dimensions,
   Image,
   Linking,
+  Platform,
+  ScrollView,
   StyleSheet,
   TouchableOpacity,
   Vibration,
@@ -51,7 +63,7 @@ async function provisionPrimaryPasskey(requireBiometric: boolean): Promise<void>
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_SECONDS = 30;
 
-export const BIOMETRIC_ENABLED_KEY = 'latch_biometric_enabled';
+export { BIOMETRIC_ENABLED_KEY } from '@/src/lib/biometric-unlock';
 const PIN_KEY = 'latch_pin';
 const PIN_LENGTH = 4;
 
@@ -63,6 +75,17 @@ const KEYPAD_ROWS = [
 ];
 
 const { width } = Dimensions.get('window');
+
+/** O-02 "Also works on": where the synced passkey follows the user. */
+const OTHER_DEVICES = Platform.OS === 'ios' ? 'your other Apple devices' : 'your other Android devices';
+const OTHER_DEVICES_HINT =
+  Platform.OS === 'ios' ? 'Sign in on your iPad or Mac too.' : 'Sign in on your other phones and tablets too.';
+
+/** O-03 "Try this first": how to turn the passkey store back on. */
+const PASSKEY_FIX_STEPS =
+  Platform.OS === 'ios'
+    ? 'Open Settings, tap your name, then iCloud, and turn on Passwords (iCloud Keychain). Then come back and try again.'
+    : 'Open Settings, search for Passwords, and check Google Password Manager is on for your Google account. Then come back and try again.';
 
 const Biometrics = () => {
   const router = useRouter();
@@ -103,7 +126,14 @@ const Biometrics = () => {
   const [biometricLabel, setBiometricLabel] = useState('Biometrics');
   const [biometricIcon, setBiometricIcon] = useState<'scan' | 'finger-print'>('scan');
   const [biometricEnabledForUnlock, setBiometricEnabledForUnlock] = useState(false);
-  const [biometricUnlockOn, setBiometricUnlockOn] = useState(true);
+
+  // O-03: set when the passkey ceremony fails for any reason other than the
+  // user dismissing the sheet. `offerDeviceOnly` is shouldOfferDeviceOnlyFallback's
+  // answer, unchanged — the phone-only option only appears when it says so.
+  const [setupFailure, setSetupFailure] = useState<{
+    reason: string;
+    offerDeviceOnly: boolean;
+  } | null>(null);
 
   const keySize = (width - theme.spacing.m * 2 - theme.spacing.m * 2) / 3;
 
@@ -116,30 +146,17 @@ const Biometrics = () => {
 
   // ─── Setup helpers ────────────────────────────────────────────────────────
 
-  /** Record biometric-unlock capability (if any) and move on to PIN setup. */
+  /**
+   * Move on to PIN setup. Onboarding v2 asks for the PIN after the passkey
+   * (latch-mobile#95), and the "Unlock with Face ID" choice now lives on the
+   * PIN screen, which records BIOMETRIC_ENABLED_KEY — see set-pin.tsx.
+   */
   const finishPasskeySetup = useCallback(async () => {
-    // Recorded, not gated on: biometric unlock is offered on device
-    // capability alone. Written only when the device actually has enrolled
-    // biometrics so the flag stays meaningful.
-    const hasHardware = await LocalAuthentication.hasHardwareAsync();
-    const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-    if (!biometricUnlockOn) {
-      await AsyncStorage.removeItem(BIOMETRIC_ENABLED_KEY);
-    } else if (hasHardware && isEnrolled) {
-      await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, 'true');
-    }
-    if (from === 'new-wallet') {
-      router.replace({
-        pathname: '/(onboarding)/deploy-account',
-        params: { flow: 'new-wallet' },
-      });
-      return;
-    }
     // set-pin will forward through the rest of onboarding once confirmed.
     router.replace(
       from ? { pathname: '/(onboarding)/set-pin', params: { from } } : '/(onboarding)/set-pin',
     );
-  }, [biometricUnlockOn, from, router]);
+  }, [from, router]);
 
   /**
    * Creates the device-only key and continues — only ever called after
@@ -171,11 +188,12 @@ const Biometrics = () => {
    * ahead of it.
    *
    * A dismissed sheet is never shown as a failure — see
-   * PasskeyProvisionError.kind === 'cancelled' below — Continue just sits
-   * there ready to tap again. Any other failure shows "Try Again", and only
-   * once the device is confirmed unsupported, or enough attempts have failed
-   * in a row (shouldOfferDeviceOnlyFallback), also offers "Continue with
-   * Device-Only Key" — which still warns before doing anything
+   * PasskeyProvisionError.kind === 'cancelled' below — "Create passkey" just
+   * sits there ready to tap again. Any other failure shows O-03 "Passkey not
+   * saved" with "Try again", and only once the device is confirmed
+   * unsupported, or enough attempts have failed in a row
+   * (shouldOfferDeviceOnlyFallback), also offers "Use a phone-only key
+   * instead" — which still warns before doing anything
    * (confirmDeviceOnlyFallback). Never an automatic fallback.
    */
   const provisionAndContinue = useCallback(async () => {
@@ -218,24 +236,27 @@ const Biometrics = () => {
       // The message is the diagnosis.
       const reason = err instanceof Error ? err.message : String(err);
 
-      if (shouldOfferDeviceOnlyFallback(kind, failedAttemptsRef.current)) {
-        Alert.alert("Couldn't Create Passkey", reason, [
-          { text: 'Try Again', style: 'cancel' },
-          {
-            text: 'Continue with Device-Only Key',
-            style: 'destructive',
-            onPress: async () => {
-              if (await confirmDeviceOnlyFallback()) await continueWithDeviceOnlyKey();
-            },
-          },
-        ]);
-      } else {
-        Alert.alert('Setup Failed', reason, [{ text: 'Try Again' }]);
-      }
+      // O-03 replaces the alert. The phone-only option still appears only when
+      // shouldOfferDeviceOnlyFallback says so, and still goes through
+      // confirmDeviceOnlyFallback first — see usePhoneOnlyKey below.
+      setSetupFailure({
+        reason,
+        offerDeviceOnly: shouldOfferDeviceOnlyFallback(kind, failedAttemptsRef.current),
+      });
     } finally {
       setIsProcessing(false);
     }
-  }, [finishPasskeySetup, continueWithDeviceOnlyKey]);
+  }, [finishPasskeySetup]);
+
+  /** O-03 "Use a phone-only key instead": warns first, never automatic. */
+  const usePhoneOnlyKey = useCallback(async () => {
+    if (await confirmDeviceOnlyFallback()) await continueWithDeviceOnlyKey();
+  }, [continueWithDeviceOnlyKey]);
+
+  const retryPasskey = useCallback(() => {
+    setSetupFailure(null);
+    provisionAndContinue();
+  }, [provisionAndContinue]);
 
   // Detect biometric type — runs on mount for setup mode; for unlock mode the
   // sequential init effect below handles detection before triggering auth.
@@ -247,7 +268,7 @@ const Biometrics = () => {
         setBiometricLabel('Face ID');
         setBiometricIcon('scan');
       } else if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
-        setBiometricLabel('Touch ID');
+        setBiometricLabel(Platform.OS === 'ios' ? 'Touch ID' : 'Fingerprint');
         setBiometricIcon('finger-print');
       }
 
@@ -339,10 +360,12 @@ const Biometrics = () => {
         setBiometricIcon('finger-print');
       }
 
-      // 2. Use biometrics if the device has them enrolled; PIN is always the fallback.
+      // 2. Use biometrics if the device has them enrolled and the user didn't
+      // turn "Unlock with Face ID" off on the PIN step; PIN is always the fallback.
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
       const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-      const biometricAvailable = hasHardware && isEnrolled;
+      const biometricAvailable =
+        hasHardware && isEnrolled && !(await isBiometricUnlockTurnedOff());
       setBiometricEnabledForUnlock(biometricAvailable);
 
       if (biometricAvailable) {
@@ -554,7 +577,7 @@ const Biometrics = () => {
         {showPin ? (
           <>
             <Box alignItems="center" px="l" style={styles.pinTitle}>
-              <Text fontSize={20} lineHeight={28} fontFamily="SFproMedium" color="textPrimary" textAlign="center">
+              <Text fontSize={20} lineHeight={28} {...font('medium')} color="textPrimary" textAlign="center">
                 {pinResetPhase === 'set'
                   ? 'Set a New PIN'
                   : pinResetPhase === 'confirm'
@@ -639,7 +662,7 @@ const Biometrics = () => {
                         {key === 'del' ? (
                           <Ionicons name="backspace-outline" size={26} color={theme.colors.textPrimary} />
                         ) : (
-                          <Text fontSize={24} lineHeight={30} fontFamily="SFproMedium" color="textPrimary">
+                          <Text fontSize={24} lineHeight={30} {...font('medium')} color="textPrimary">
                             {key}
                           </Text>
                         )}
@@ -666,7 +689,7 @@ const Biometrics = () => {
               <Text
                 fontSize={20}
                 lineHeight={28}
-                fontFamily="SFproMedium"
+                {...font('medium')}
                 color="textPrimary"
                 textAlign="center"
                 style={styles.unlockTitle}
@@ -686,7 +709,7 @@ const Biometrics = () => {
                 onPress={() => setShowPin(true)}
                 style={[styles.secondaryButton, { backgroundColor: theme.colors.inputBox, borderColor: theme.colors.inputOutline }]}
               >
-                <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+                <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
                   Use PIN instead
                 </Text>
               </TouchableOpacity>
@@ -705,71 +728,132 @@ const Biometrics = () => {
     return <Box flex={1} backgroundColor="surfaceBase" />;
   }
 
-  return (
-    <Box
-      flex={1}
-      backgroundColor="surfaceBase"
-      paddingHorizontal="l"
-      style={{ paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 24) }}
-    >
-      <StatusBar style={statusBarStyle} />
+  const isNewWallet = from === 'new-wallet';
 
-      <RoundBackButton
-        onPress={() => {
-          if (router.canGoBack()) router.back();
-        }}
-        disabled={isProcessing}
-      />
-
-      <Box style={{ marginTop: 56 }}>
-        <SetupTitle title="Protect Your Account">
-          Add Biometric security to make sure only you have access to your Wallet.
-        </SetupTitle>
-      </Box>
-
-      <Box
-        flexDirection="row"
-        alignItems="center"
-        gap="m"
-        backgroundColor="inputBox"
-        borderWidth={1}
-        borderColor="inputOutline"
-        borderRadius={24}
-        height={80}
-        style={{ marginTop: 48, paddingLeft: 24, paddingRight: 20 }}
-      >
-        {biometricIcon === 'finger-print' ? (
-          <Ionicons name="finger-print" size={28} color="#FFC508" />
-        ) : (
-          <Image
-            source={require('@/src/assets/images/face_id.png')}
-            style={{ width: 28, height: 28, tintColor: '#FFC508' }}
-            resizeMode="contain"
+  // O-03 · Passkey not saved
+  if (setupFailure) {
+    return (
+      <Box flex={1} backgroundColor="surfaceBase">
+        <StatusBar style={statusBarStyle} />
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.setupContent, { paddingTop: insets.top + 12 }]}
+        >
+          <RoundBackButton onPress={() => setSetupFailure(null)} disabled={isProcessing} />
+          <ExpoImage
+            source={require('@/src/assets/images/onboarding/v2/mascot-error.svg')}
+            contentFit="contain"
+            style={styles.mascot}
+            accessibilityIgnoresInvertColors
           />
-        )}
-        <Box flex={1}>
-          <Text variant="p6" lineHeight={24} letterSpacing={0} color="textPrimary">
-            {biometricLabel}
-          </Text>
-          <Text variant="p7" lineHeight={22} letterSpacing={0} color="textSubheading">
-            Use {biometricLabel} Authentication
-          </Text>
+          <SetupHeading
+            title="Passkey not saved"
+            subtitle={`Your phone couldn’t save the passkey. Most often ${PASSKEY_STORE_NAME} is turned off.`}
+          />
+          <Box style={styles.setupStack}>
+            <Card>
+              <Text variant="p6" lineHeight={22} letterSpacing={0} {...font('medium')} color="textPrimary">
+                Try this first
+              </Text>
+              <Text variant="p7" lineHeight={20} letterSpacing={0} color="textSubheading" mt="xs">
+                {PASSKEY_FIX_STEPS}
+              </Text>
+            </Card>
+            {setupFailure.offerDeviceOnly && (
+              <Note tone="warning" title="About a phone-only key">
+                It lives only inside Latch on this phone. Delete the app or lose the phone and the
+                account is gone, unless you add a backup key first. We’ll ask you to do that next.
+              </Note>
+            )}
+            <Text variant="p8" letterSpacing={0} color="textSubheading" selectable>
+              Details: {setupFailure.reason}
+            </Text>
+          </Box>
+        </ScrollView>
+        <Box px="l" pt="m" style={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+          <SetupButton label="Try again" busy={isProcessing} onPress={retryPasskey} />
+          {setupFailure.offerDeviceOnly && (
+            <TextLink
+              label="Use a phone-only key instead"
+              tone="warning"
+              disabled={isProcessing}
+              onPress={usePhoneOnlyKey}
+            />
+          )}
         </Box>
-        <CompactSwitch
-          value={biometricUnlockOn}
-          onValueChange={setBiometricUnlockOn}
-          label={`Use ${biometricLabel} to unlock`}
-        />
       </Box>
+    );
+  }
 
-      <Box flex={1} />
-
-      <SetupButton label="Continue" busy={isProcessing} onPress={provisionAndContinue} />
+  // O-02 · Create your passkey
+  return (
+    <Box flex={1} backgroundColor="surfaceBase">
+      <StatusBar style={statusBarStyle} />
+      <ScrollView
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.setupContent, { paddingTop: insets.top + 12 }]}
+      >
+        <RoundBackButton
+          onPress={() => {
+            if (router.canGoBack()) router.back();
+          }}
+          disabled={isProcessing}
+        />
+        {isNewWallet && (
+          <Box style={styles.setupStep}>
+            <StepIndicator step={1} total={2} />
+          </Box>
+        )}
+        <Box style={isNewWallet ? styles.setupTitleAfterStep : styles.setupTitle}>
+          <SetupTitle title="Create your passkey">
+            Your phone will ask to save it for Latch. Confirm with {biometricLabel}.
+          </SetupTitle>
+        </Box>
+        <Box style={styles.setupStack}>
+          <IconPoint icon="devices" title={`Works on ${OTHER_DEVICES}`}>
+            {OTHER_DEVICES_HINT}
+          </IconPoint>
+          {isNewWallet && (
+            <Note icon="key" title="It’s also your account’s first key">
+              It approves every payment. You can add a backup key later.
+            </Note>
+          )}
+        </Box>
+      </ScrollView>
+      <Box px="l" pt="m" style={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+        <SetupButton label="Create passkey" busy={isProcessing} onPress={provisionAndContinue} />
+      </Box>
     </Box>
   );
 };
 
 const styles = StyleSheet.create({
+  setupContent: {
+    paddingHorizontal: 24,
+    paddingBottom: 16,
+  },
+  setupStep: {
+    marginTop: 56,
+  },
+  setupTitle: {
+    marginTop: 56,
+  },
+  setupTitleAfterStep: {
+    marginTop: 32,
+  },
+  setupStack: {
+    marginTop: 24,
+    gap: 24,
+  },
+  mascot: {
+    width: 150,
+    height: 150,
+    alignSelf: 'center',
+    marginTop: 8,
+    marginBottom: 16,
+  },
   logo: {
     width: 35,
     height: 35,

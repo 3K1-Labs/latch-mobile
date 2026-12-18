@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { DEFAULT_CARD_COLOR, isLightColor, shadeColor } from '@/src/lib/wallet-customisation';
@@ -58,7 +59,7 @@ const WalletCard = ({
         >
           <Text
             fontSize={10}
-            fontFamily="SFproMedium"
+            {...font('medium')}
             letterSpacing={-0.35}
             style={{ color: chipText }}
           >

@@ -26,4 +26,9 @@ config.transformer.minifierConfig = {
   },
 };
 
+// Rive animation files (the mascot) ship as plain assets.
+if (!config.resolver.assetExts.includes('riv')) {
+  config.resolver.assetExts.push('riv');
+}
+
 module.exports = config;

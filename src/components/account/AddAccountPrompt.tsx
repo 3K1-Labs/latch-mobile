@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import React from 'react';
 import { StyleSheet, TouchableOpacity } from 'react-native';
 
@@ -49,7 +50,7 @@ const AddAccountPrompt = ({
   <Box paddingBottom="xl">
     <Box flexDirection="row" alignItems="center" justifyContent="space-between" style={styles.header}>
       <RoundBackButton onPress={onBack} />
-      <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+      <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
         Add Account
       </Text>
       <Box width={40} />

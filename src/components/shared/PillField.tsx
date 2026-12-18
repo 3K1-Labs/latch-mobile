@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { Theme } from '@/src/theme/theme';
@@ -14,7 +15,7 @@ interface PillFieldProps {
 /** Label above a 48pt rounded input box, with an optional error line below. */
 export const PillField = ({ label, error, children }: PillFieldProps) => (
   <Box style={styles.field}>
-    <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textSubheading">
+    <Text fontSize={14} lineHeight={22} {...font('medium')} color="textSubheading">
       {label}
     </Text>
     <Box
@@ -63,7 +64,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     // Keeps the bundled SF Pro vertically centred in an iOS TextInput.
     lineHeight: 20,
-    fontFamily: 'SFproRegular',
+    ...font('regular'),
   },
   error: {
     marginTop: -4,

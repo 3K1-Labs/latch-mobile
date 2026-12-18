@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import AddCustomTokenSheet from '@/src/components/add-token/AddCustomTokenSheet';
 import TrackedTokenRow from '@/src/components/add-token/TrackedTokenRow';
 import WellKnownTokenRow from '@/src/components/add-token/WellKnownTokenRow';
@@ -37,7 +38,7 @@ export default function AddToken() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Ionicons name="chevron-back" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
-        <Text variant="h10" color="textPrimary" fontFamily="SFproSemibold">
+        <Text variant="h10" color="textPrimary" {...font('semibold')}>
           Manage Tokens
         </Text>
         <TouchableOpacity

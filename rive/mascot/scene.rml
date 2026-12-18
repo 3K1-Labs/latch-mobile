@@ -1,0 +1,757 @@
+<Rive version="1" kind="fragment">
+    <Artboard defaultStateMachineId="8:1" styleId="0:14" viewModelId="7:1" viewModelInstanceId="7:3" width="400" height="400" name="Mascot" id="0:13">
+        <LayoutComponentStyle name="Artboard Style" id="0:14"/>
+        <Node x="0.15" y="18.65" scaleX="1.75" scaleY="1.75" name="Content">
+            <Node x="180" y="48" name="Bubble" scaleX="0" scaleY="0" id="5:7">
+                <Node x="-180" y="-48" name="BubbleArt">
+                    <Shape x="179.891" y="48.9919" name="Vector_2">
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicDetachedVertex x="7.53726" y="-7.59454" inRotation="2.80751" inDistance="1.36231" outRotation="-0.0357698" outDistance="0.693452"/>
+                            <CubicAsymmetricVertex x="9.38426" y="-7.03244" rotation="0.76661" inDistance="0.708354" outDistance="1.90486"/>
+                            <CubicAsymmetricVertex x="8.90727" y="-3.37004" rotation="2.36532" inDistance="1.49637" outDistance="4.9851"/>
+                            <CubicAsymmetricVertex x="-1.68973" y="7.14676" rotation="2.38388" inDistance="4.97437" outDistance="2.56743"/>
+                            <CubicDetachedVertex x="-7.71173" y="3.75896" inRotation="0.805049" inDistance="1.74873" outRotation="-2.36692" outDistance="1.20618"/>
+                            <CubicDetachedVertex x="-10.1087" y="0.603058" inRotation="1.47434" inDistance="1.17335" outRotation="-1.66544" outDistance="0.592553"/>
+                            <CubicDetachedVertex x="-9.56374" y="-1.00674" inRotation="2.31894" inDistance="0.592401" outRotation="-0.834539" outDistance="0.601631"/>
+                            <CubicDetachedVertex x="-7.98174" y="-1.68804" inRotation="-3.12013" inDistance="0.601136" outRotation="0.029635" outDistance="1.41062"/>
+                            <CubicDetachedVertex x="-3.01373" y="2.47306" inRotation="-2.34291" inDistance="1.55952" outRotation="-0.795892" outDistance="2.92434"/>
+                            <CubicDetachedVertex x="3.16026" y="-3.75874" inRotation="2.35765" inDistance="2.9246" outRotation="-0.788628" outDistance="1.46563"/>
+                        </PointsPath>
+                        <Fill name="Fill">
+                            <SolidColor colorValue="FF44B634" name="Color"/>
+                        </Fill>
+                    </Shape>
+                    <Shape x="179.702" y="48.3266" name="Vector">
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicDetachedVertex x="-2.18016" y="-18.656" inRotation="2.9876" inDistance="5.41306" outRotation="-0.155115" outDistance="0.897772"/>
+                            <CubicAsymmetricVertex x="2.29184" y="-18.6376" rotation="0.125697" inDistance="0.830567" outDistance="5.11938"/>
+                            <CubicDetachedVertex x="14.7348" y="-11.5843" inRotation="-2.24458" inDistance="5.07736" outRotation="0.901464" outDistance="4.95438"/>
+                            <CubicDetachedVertex x="18.6428" y="2.16894" inRotation="-1.45508" inDistance="4.95423" outRotation="1.69335" outDistance="5.01441"/>
+                            <CubicAsymmetricVertex x="11.5188" y="14.7665" rotation="2.47737" inDistance="5.01523" outDistance="5.27943"/>
+                            <CubicDetachedVertex x="-2.58217" y="18.568" inRotation="0.125108" inDistance="5.23795" outRotation="-2.97615" outDistance="3.14595"/>
+                            <CubicDetachedVertex x="-9.56017" y="16.2456" inRotation="0.440261" inDistance="3.10953" outRotation="2.72803" outDistance="3.70865"/>
+                            <CubicDetachedVertex x="-18.2132" y="18.4086" inRotation="0.0211284" inDistance="3.69682" outRotation="-1.06917" outDistance="3.09454"/>
+                            <CubicDetachedVertex x="-14.9692" y="11.446" inRotation="1.79206" inDistance="3.46754" outRotation="-2.12035" outDistance="3.54005"/>
+                            <CubicDetachedVertex x="-18.5582" y="2.77204" inRotation="1.41557" inDistance="3.69979" outRotation="-1.72073" outDistance="4.96065"/>
+                            <CubicDetachedVertex x="-15.1102" y="-11.1206" inRotation="2.2074" inDistance="4.96071" outRotation="-0.936532" outDistance="5.4794"/>
+                        </PointsPath>
+                        <Fill name="Fill">
+                            <SolidColor colorValue="FFEFF4E4" name="Color"/>
+                        </Fill>
+                    </Shape>
+                </Node>
+            </Node>
+            <Node x="115" y="147" name="Body" id="5:1">
+                <Node x="-115" y="-147" name="BodyArt">
+                    <Node x="108" y="132" name="Mouth" id="5:4">
+                        <Node x="-108" y="-132" name="MouthArt">
+                            <Shape x="105.354" y="135.006" name="Vector_11">
+                                <PointsPath isClosed="true" name="Path">
+                                    <CubicDetachedVertex x="-5.5494" y="-1.4962" inRotation="0.886198" inDistance="3.99266" outRotation="-0.641793" outDistance="2.27184"/>
+                                    <CubicAsymmetricVertex x="0.0943985" y="-3.02319" rotation="0.129968" inDistance="2.29444" outDistance="2.7391"/>
+                                    <CubicAsymmetricVertex x="5.2004" y="2.68181" rotation="1.79669" inDistance="3.13852" outDistance="0.330384"/>
+                                    <CubicDetachedVertex x="5.5494" y="3.0388" inRotation="-3.09236" inDistance="0.284341" outRotation="3.02387" outDistance="4.0017"/>
+                                </PointsPath>
+                                <Fill name="Fill">
+                                    <SolidColor colorValue="FFEE3D3D" name="Color"/>
+                                </Fill>
+                            </Shape>
+                            <Shape x="107.959" y="131.839" name="Vector_10">
+                                <PointsPath isClosed="true" name="Path">
+                                    <CubicDetachedVertex x="-8.15491" y="1.67024" inRotation="0.886236" inDistance="3.99253" outRotation="-2.19937" outDistance="2.04731"/>
+                                    <CubicDetachedVertex x="-10.035" y="-3.85176" inRotation="1.66867" inDistance="2.11011" outRotation="-1.51419" outDistance="1.73378"/>
+                                    <CubicAsymmetricVertex x="-6.3963" y="-6.15376" rotation="0.306425" inDistance="1.65112" outDistance="2.31063"/>
+                                    <CubicAsymmetricVertex x="0.0686951" y="-3.76276" rotation="0.257473" inDistance="2.35666" outDistance="2.67828"/>
+                                    <CubicAsymmetricVertex x="7.8287" y="-2.72375" rotation="0.20125" inDistance="2.5964" outDistance="1.83095"/>
+                                    <CubicDetachedVertex x="9.87869" y="1.27924" inRotation="-1.22153" inDistance="1.72409" outRotation="1.87093" outDistance="1.79945"/>
+                                    <CubicDetachedVertex x="6.3257" y="5.26224" inRotation="-0.478017" inDistance="1.77383" outRotation="2.6734" outDistance="1.18111"/>
+                                    <CubicDetachedVertex x="2.9437" y="6.20624" inRotation="-0.076185" inDistance="1.18243" outRotation="3.02412" outDistance="4.00158"/>
+                                </PointsPath>
+                                <Fill name="Fill">
+                                    <SolidColor colorValue="FF131313" name="Color"/>
+                                </Fill>
+                            </Shape>
+                        </Node>
+                    </Node>
+                    <Node x="115" y="88" name="Eyes" id="5:3">
+                        <Node x="-115" y="-88" name="EyesArt">
+                            <Shape x="102.267" y="88.3388" name="Vector_9">
+                                <PointsPath isClosed="true" name="Path">
+                                    <CubicDetachedVertex x="2.04753" y="-13.844" inRotation="3.07502" inDistance="4.065" outRotation="-0.0404061" outDistance="2.19579"/>
+                                    <CubicDetachedVertex x="8.37253" y="-12.4453" inRotation="-2.66593" inDistance="2.19575" outRotation="0.470986" outDistance="1.41395"/>
+                                    <CubicDetachedVertex x="11.5365" y="-8.38261" inRotation="-0.994927" inDistance="2.04383" outRotation="2.14808" outDistance="0.797065"/>
+                                    <CubicDetachedVertex x="9.15953" y="-6.12151" inRotation="-0.287672" inDistance="0.834278" outRotation="2.87118" outDistance="1.44761"/>
+                                    <CubicAsymmetricVertex x="5.81753" y="-7.7608" rotation="-2.70751" inDistance="1.2467" outDistance="4.8619"/>
+                                    <CubicAsymmetricVertex x="-5.62407" y="-3.28571" rotation="1.9941" inDistance="4.79929" outDistance="4.5422"/>
+                                    <CubicDetachedVertex x="-1.66647" y="7.8065" inRotation="-2.7047" inDistance="4.60647" outRotation="0.429951" outDistance="2.67881"/>
+                                    <CubicAsymmetricVertex x="5.36653" y="7.6962" rotation="-0.445642" inDistance="2.66641" outDistance="1.37089"/>
+                                    <CubicDetachedVertex x="8.87753" y="6.70359" inRotation="-2.6875" inDistance="1.48888" outRotation="0.668673" outDistance="1.32544"/>
+                                    <CubicAsymmetricVertex x="10.3215" y="10.8169" rotation="2.47334" inDistance="1.95959" outDistance="10.8459"/>
+                                    <CubicDetachedVertex x="-11.7433" y="1.53459" inRotation="1.49808" inDistance="11.0127" outRotation="-1.64082" outDistance="3.80903"/>
+                                    <CubicDetachedVertex x="-8.25647" y="-8.8895" inRotation="2.28641" inDistance="3.80898" outRotation="-0.851653" outDistance="4.11088"/>
+                                </PointsPath>
+                                <Fill name="Fill">
+                                    <SolidColor colorValue="FF151515" name="Color"/>
+                                </Fill>
+                            </Shape>
+                            <Shape x="125.046" y="88.9441" name="Vector_8">
+                                <PointsPath isClosed="true" name="Path">
+                                    <CubicDetachedVertex x="2.62271" y="-14.1401" inRotation="3.04745" inDistance="2.90085" outRotation="-0.0924465" outDistance="2.52077"/>
+                                    <CubicDetachedVertex x="10.8447" y="-11.3838" inRotation="-2.47615" inDistance="2.57933" outRotation="0.67016" outDistance="3.61352"/>
+                                    <CubicDetachedVertex x="15.8677" y="-2.25541" inRotation="-1.67614" inDistance="3.61413" outRotation="1.45983" outDistance="17.5362"/>
+                                    <CubicAsymmetricVertex x="-10.8233" y="3.98999" rotation="-1.85832" inDistance="17.7236" outDistance="0.804001"/>
+                                    <CubicDetachedVertex x="-11.2453" y="1.356" inRotation="1.47482" inDistance="0.813941" outRotation="-2.99356" outDistance="2.19804"/>
+                                    <CubicAsymmetricVertex x="-15.9793" y="-1.28101" rotation="-1.58844" inDistance="3.30663" outDistance="3.1738"/>
+                                    <CubicDetachedVertex x="-12.1883" y="-4.1889" inRotation="-3.10658" inDistance="2.49653" outRotation="0.0291583" outDistance="2.40102"/>
+                                    <CubicDetachedVertex x="-4.01128" y="-3.84391" inRotation="-3.02985" inDistance="2.31544" outRotation="0.706219" outDistance="0.11172"/>
+                                    <CubicDetachedVertex x="-3.76028" y="-3.62191" inRotation="-2.40348" inDistance="0.112202" outRotation="0.74261" outDistance="0.994961"/>
+                                    <CubicAsymmetricVertex x="-2.86829" y="-1.29751" rotation="1.57155" inDistance="0.981598" outDistance="2.6534"/>
+                                    <CubicDetachedVertex x="-5.88329" y="1.44589" inRotation="0.0158537" inDistance="2.20127" outRotation="1.48586" outDistance="0.188584"/>
+                                    <CubicDetachedVertex x="-5.81429" y="2.00749" inRotation="-1.73045" inDistance="0.188702" outRotation="1.41216" outDistance="4.36785"/>
+                                    <CubicAsymmetricVertex x="3.46371" y="8.67829" rotation="-0.181789" inDistance="4.39957" outDistance="4.7757"/>
+                                    <CubicAsymmetricVertex x="10.7377" y="-1.74161" rotation="-1.74168" inDistance="4.78121" outDistance="5.65121"/>
+                                    <CubicDetachedVertex x="-1.02929" y="-7.74981" inRotation="-0.479156" inDistance="5.71004" outRotation="2.6408" outDistance="2.21613"/>
+                                    <CubicAsymmetricVertex x="-5.88329" y="-7.81921" rotation="-2.16547" inDistance="2.95567" outDistance="2.41861"/>
+                                    <CubicAsymmetricVertex x="-4.89529" y="-11.6953" rotation="-0.559545" inDistance="2.10844" outDistance="2.93688"/>
+                                </PointsPath>
+                                <Fill name="Fill">
+                                    <SolidColor colorValue="FF151515" name="Color"/>
+                                </Fill>
+                            </Shape>
+                        </Node>
+                    </Node>
+                    <Node name="Group 2147203678">
+                        <Node name="Vector_7">
+                            <Shape x="115.725" y="88.5417" name="path">
+                                <PointsPath isClosed="true" name="Path">
+                                    <CubicDetachedVertex x="3.78149" y="27.8693" inRotation="3.10118" inDistance="12.6243" outRotation="-0.0644989" outDistance="11.6983"/>
+                                    <CubicAsymmetricVertex x="34.4525" y="14.7333" rotation="-0.829852" inDistance="11.8125" outDistance="13.7781"/>
+                                    <CubicAsymmetricVertex x="31.3805" y="-17.09" rotation="-2.42149" inDistance="13.0635" outDistance="12.5855"/>
+                                    <CubicDetachedVertex x="-3.4475" y="-27.904" inRotation="-0.0200493" inDistance="12.2905" outRotation="2.95135" outDistance="0.0274965"/>
+                                    <CubicDetachedVertex x="-3.5275" y="-27.8882" inRotation="-0.19024" inDistance="0.0274965" outRotation="3.104" outDistance="11.1068"/>
+                                    <CubicAsymmetricVertex x="-33.6796" y="-16.239" rotation="2.32202" inDistance="11.4627" outDistance="8.56765"/>
+                                    <CubicAsymmetricVertex x="-39.5841" y="4.29821" rotation="1.31647" inDistance="7.11716" outDistance="4.5509"/>
+                                    <CubicAsymmetricVertex x="-31.7813" y="16.4753" rotation="0.72576" inDistance="5.38165" outDistance="12.8235"/>
+                                </PointsPath>
+                                <Fill name="Fill">
+                                    <SolidColor colorValue="FFFFFFFF" name="Color"/>
+                                </Fill>
+                            </Shape>
+                            <Shape x="111.26" y="106.743" name="path">
+                                <PointsPath isClosed="true" name="Path">
+                                    <CubicDetachedVertex x="34.349" y="31.2502" inRotation="2.4951" inDistance="0.469805" outRotation="-0.645092" outDistance="7.15981"/>
+                                    <CubicDetachedVertex x="47.892" y="14.8392" inRotation="2.00417" inDistance="7.17973" outRotation="2.71384" outDistance="0.809977"/>
+                                    <CubicAsymmetricVertex x="45.504" y="15.9432" rotation="2.70562" inDistance="0.940856" outDistance="11.492"/>
+                                    <CubicAsymmetricVertex x="-1.78197" y="23.7712" rotation="-2.83728" inDistance="19.086" outDistance="20.8988"/>
+                                    <CubicDetachedVertex x="-35.1196" y="-13.9029" inRotation="1.39795" inDistance="16.3061" outRotation="-1.87644" outDistance="7.10479"/>
+                                    <CubicDetachedVertex x="-38.9665" y="-41.9397" inRotation="1.51085" inDistance="6.53424" outRotation="2.14758" outDistance="3.23913"/>
+                                    <CubicDetachedVertex x="-43.5057" y="-33.3393" inRotation="-1.17632" inDistance="3.25769" outRotation="1.96893" outDistance="14.2058"/>
+                                    <CubicDetachedVertex x="-44.0712" y="8.96719" inRotation="-1.95954" inDistance="14.2762" outRotation="1.34707" outDistance="1.07273"/>
+                                    <CubicAsymmetricVertex x="-42.1252" y="13.6612" rotation="1.13322" inDistance="1.60442" outDistance="0.343347"/>
+                                    <CubicDetachedVertex x="-41.7475" y="14.4732" inRotation="-2.00067" inDistance="0.246427" outRotation="1.07908" outDistance="7.15806"/>
+                                    <CubicDetachedVertex x="-29.4242" y="29.9582" inRotation="-2.43593" inDistance="7.22703" outRotation="0.706699" outDistance="0.663764"/>
+                                    <CubicAsymmetricVertex x="-27.5862" y="31.3512" rotation="0.624745" inDistance="0.805966" outDistance="0.815546"/>
+                                    <CubicDetachedVertex x="-25.8935" y="32.6412" inRotation="-2.41212" inDistance="0.532646"/>
+                                    <CubicDetachedVertex x="-14.8725" y="38.7512" outRotation="0.19624" outDistance="0.897529"/>
+                                    <CubicAsymmetricVertex x="-12.6121" y="39.3962" rotation="0.327456" inDistance="0.769275" outDistance="0.326443"/>
+                                    <CubicAsymmetricVertex x="-11.6203" y="39.7242" rotation="0.304331" inDistance="0.377222" outDistance="8.84683"/>
+                                    <CubicAsymmetricVertex x="14.405" y="40.6832" rotation="-0.216723" inDistance="8.82854" outDistance="1.45094"/>
+                                    <CubicAsymmetricVertex x="18.572" y="39.4782" rotation="-0.313588" inDistance="1.44459" outDistance="1.08596"/>
+                                    <CubicDetachedVertex x="21.685" y="38.5302" inRotation="2.8823" inDistance="1.08425"/>
+                                    <CubicDetachedVertex x="31.752" y="33.1082" outRotation="-0.668152" outDistance="0.568175"/>
+                                    <CubicAsymmetricVertex x="33.178" y="32.0812" rotation="-0.604102" inDistance="0.595271" outDistance="0.482378"/>
+                                </PointsPath>
+                                <Fill name="Fill">
+                                    <SolidColor colorValue="FFFFC62F" name="Color"/>
+                                </Fill>
+                            </Shape>
+                            <Shape x="118.985" y="82.4504" name="path">
+                                <PointsPath isClosed="true" name="Path">
+                                    <CubicAsymmetricVertex x="2.99546" y="-45.0846" rotation="-2.63042" inDistance="2.78819" outDistance="7.90672"/>
+                                    <CubicDetachedVertex x="-18.2945" y="-49.6146" inRotation="-0.141043" inDistance="7.96509" outRotation="0.788963" outDistance="4.58285"/>
+                                    <CubicAsymmetricVertex x="-18.1225" y="-37.3311" rotation="2.41961" inDistance="4.66086" outDistance="3.58495"/>
+                                    <CubicDetachedVertex x="-26.3091" y="-34.4529" inRotation="-0.200268" inDistance="3.38659" outRotation="2.94239" outDistance="1.26685"/>
+                                    <CubicDetachedVertex x="-29.941" y="-33.361" inRotation="-0.38492" inDistance="1.2669" outRotation="2.7547" outDistance="3.28663"/>
+                                    <CubicDetachedVertex x="-38.0608" y="-27.8476" inRotation="-0.744285" inDistance="3.27052" outRotation="2.39842" outDistance="4.48415"/>
+                                    <CubicDetachedVertex x="-46.691" y="-17.6473" inRotation="-0.993998" inDistance="4.45865" outRotation="1.51085" outDistance="6.53424"/>
+                                    <CubicDetachedVertex x="-42.8441" y="10.3895" inRotation="-1.87644" inDistance="7.10479" outRotation="-1.82513" outDistance="7.11716"/>
+                                    <CubicAsymmetricVertex x="-36.9396" y="-10.1477" rotation="-0.819561" inDistance="8.56765" outDistance="11.4627"/>
+                                    <CubicDetachedVertex x="-6.78754" y="-21.7969" inRotation="3.104" inDistance="11.1068" outRotation="-0.19024" outDistance="0.0274965"/>
+                                    <CubicDetachedVertex x="-6.70754" y="-21.8127" inRotation="2.95135" inDistance="0.0274965" outRotation="-0.0200493" outDistance="12.2905"/>
+                                    <CubicAsymmetricVertex x="28.1205" y="-10.9987" rotation="0.720138" inDistance="12.5855" outDistance="13.0635"/>
+                                    <CubicAsymmetricVertex x="31.1925" y="20.8246" rotation="2.31182" inDistance="13.7781" outDistance="11.8125"/>
+                                    <CubicDetachedVertex x="0.521454" y="33.9606" inRotation="-0.0644989" inDistance="11.6983" outRotation="3.10118" outDistance="12.6243"/>
+                                    <CubicAsymmetricVertex x="-35.0413" y="22.5666" rotation="-2.41579" inDistance="12.8235" outDistance="5.38165"/>
+                                    <CubicDetachedVertex x="-42.8441" y="10.3895" inRotation="1.31647" inDistance="4.5509" outRotation="1.39795" outDistance="16.3061"/>
+                                    <CubicAsymmetricVertex x="-9.50655" y="48.0636" rotation="0.304319" inDistance="20.8988" outDistance="19.086"/>
+                                    <CubicAsymmetricVertex x="37.7795" y="40.2356" rotation="-0.435597" inDistance="11.492" outDistance="0.940856"/>
+                                    <CubicDetachedVertex x="40.1674" y="39.1316" inRotation="2.71384" inDistance="0.809977" outRotation="-1.09648" outDistance="1.09037"/>
+                                    <CubicDetachedVertex x="42.5905" y="33.4506" inRotation="1.85379" inDistance="0.90604" outRotation="-1.22695" outDistance="11.0795"/>
+                                    <CubicAsymmetricVertex x="45.9275" y="2.29613" rotation="-1.729" inDistance="11.1965" outDistance="14.0276"/>
+                                    <CubicAsymmetricVertex x="25.1765" y="-31.6304" rotation="-2.48715" inDistance="13.9537" outDistance="6.1357"/>
+                                    <CubicAsymmetricVertex x="10.1405" y="-40.7296" rotation="-2.62788" inDistance="6.0684" outDistance="2.78785"/>
+                                </PointsPath>
+                                <Fill name="Fill">
+                                    <SolidColor colorValue="FFF8D437" name="Color"/>
+                                </Fill>
+                            </Shape>
+                        </Node>
+                    </Node>
+                    <Node x="161" y="113" name="ArmRight" id="5:6">
+                        <Node x="-161" y="-113" name="ArmRightArt">
+                            <Shape x="161.191" y="129.755" name="Vector_4">
+                                <PointsPath isClosed="true" name="Path">
+                                    <CubicDetachedVertex x="1.19644" y="-17.8358" inRotation="1.81743" inDistance="1.75305" outRotation="0.452235" outDistance="4.74167"/>
+                                    <CubicAsymmetricVertex x="11.7455" y="-8.10984" rotation="1.24989" inDistance="4.98027" outDistance="8.19853"/>
+                                    <CubicDetachedVertex x="1.81544" y="9.14917" inRotation="-0.501451" inDistance="7.01688" outRotation="1.51253" outDistance="2.52427"/>
+                                    <CubicDetachedVertex x="-0.0645447" y="15.6772" inRotation="-0.843436" inDistance="2.65754" outRotation="2.29291" outDistance="1.72171"/>
+                                    <CubicDetachedVertex x="-4.53555" y="17.8272" inRotation="-0.0476387" inDistance="1.72195" outRotation="3.09092" outDistance="4.16535"/>
+                                    <CubicDetachedVertex x="-12.3306" y="10.3252" inRotation="1.53093" inDistance="4.03921" outRotation="-1.61354" outDistance="1.94277"/>
+                                    <CubicDetachedVertex x="-10.3815" y="5.07716" inRotation="2.32449" inDistance="1.94057" outRotation="-0.818497" outDistance="3.37615"/>
+                                    <CubicDetachedVertex x="-1.76256" y="3.48917" inRotation="-2.7367" inDistance="3.2824" outRotation="-0.524474" outDistance="9.47566"/>
+                                    <CubicDetachedVertex x="-1.01355" y="-11.4308" inRotation="0.432756" inDistance="11.2358" outRotation="-1.1186" outDistance="1.79657"/>
+                                </PointsPath>
+                                <Fill name="Fill">
+                                    <SolidColor colorValue="FF131313" name="Color"/>
+                                </Fill>
+                            </Shape>
+                        </Node>
+                    </Node>
+                    <Node x="67" y="113" name="ArmLeft" id="5:5">
+                        <Node x="-67" y="-113" name="ArmLeftArt">
+                            <Shape x="48.7488" y="94.3777" name="Vector_3">
+                                <PointsPath isClosed="true" name="Path">
+                                    <CubicDetachedVertex x="-6.66199" y="9.76134" inRotation="1.14728" inDistance="11.9827" outRotation="2.91275" outDistance="0.528989"/>
+                                    <CubicDetachedVertex x="-8.22179" y="10.0483" inRotation="-0.134649" inDistance="0.528888" outRotation="3.00471" outDistance="6.39017"/>
+                                    <CubicAsymmetricVertex x="-18.5609" y="2.16395" rotation="-1.67399" inDistance="6.40043" outDistance="3.22767"/>
+                                    <CubicAsymmetricVertex x="-16.8523" y="-8.45145" rotation="-0.932653" inDistance="3.41783" outDistance="3.26655"/>
+                                    <CubicDetachedVertex x="-9.04169" y="-10.7397" inRotation="3.05386" inDistance="2.74265" outRotation="-0.604443" outDistance="0.932772"/>
+                                    <CubicDetachedVertex x="-9.25449" y="-15.281" inRotation="1.59129" inDistance="1.15674" outRotation="-1.66356" outDistance="1.17887"/>
+                                    <CubicAsymmetricVertex x="-9.01199" y="-18.3816" rotation="-1.39654" inDistance="1.16606" outDistance="3.64927"/>
+                                    <CubicDetachedVertex x="-1.27169" y="-20.7547" inRotation="-2.15888" inDistance="4.08892" outRotation="1.04587" outDistance="1.71327"/>
+                                    <CubicAsymmetricVertex x="-1.375" y="-15.4358" rotation="1.71587" inDistance="1.58759" outDistance="3.62245"/>
+                                    <CubicAsymmetricVertex x="1.1199" y="-6.77186" rotation="1.02789" inDistance="3.44336" outDistance="2.69653"/>
+                                    <CubicDetachedVertex x="1.472" y="1.10034" inRotation="-1.26297" inDistance="2.65856" outRotation="1.24238" outDistance="3.02349"/>
+                                    <CubicDetachedVertex x="-0.0986938" y="7.93735" inRotation="-0.779087" inDistance="3.03574" outRotation="1.10224" outDistance="10.4436"/>
+                                    <CubicDetachedVertex x="16.9966" y="12.7643" inRotation="2.67614" inDistance="9.59167" outRotation="1.38991" outDistance="2.03114"/>
+                                    <CubicDetachedVertex x="18.7237" y="19.4443" inRotation="-1.92214" inDistance="2.03107" outRotation="2.66976" outDistance="0.666643"/>
+                                    <CubicAsymmetricVertex x="16.9246" y="20.3143" rotation="2.71282" inDistance="0.665942" outDistance="12.7455"/>
+                                </PointsPath>
+                                <Fill name="Fill">
+                                    <SolidColor colorValue="FF131313" name="Color"/>
+                                </Fill>
+                            </Shape>
+                        </Node>
+                    </Node>
+                </Node>
+            </Node>
+            <Node x="115" y="188.8" name="Legs" id="5:2">
+                <Node x="-115" y="-188.8" name="LegsArt">
+                    <Shape x="135.902" y="167.279" name="Vector_6">
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicDetachedVertex x="-4.25726" y="-21.4772" inRotation="2.80447" inDistance="1.76856" outRotation="1.49144" outDistance="7.02611"/>
+                            <CubicAsymmetricVertex x="-2.53027" y="-0.622238" rotation="1.50374" inDistance="7.04583" outDistance="2.86545"/>
+                            <CubicAsymmetricVertex x="-2.00427" y="7.95676" rotation="1.51522" inDistance="2.8653" outDistance="0.882374"/>
+                            <CubicDetachedVertex x="-1.87126" y="10.6328" inRotation="-1.62523" inDistance="0.882304" outRotation="1.51522" outDistance="1.96203"/>
+                            <CubicAsymmetricVertex x="0.56073" y="14.7788" rotation="0.138208" inDistance="2.48663" outDistance="3.71644"/>
+                            <CubicDetachedVertex x="10.7057" y="18.9858" inRotation="-1.67326" inDistance="5.51392" outRotation="1.43195" outDistance="1.34393"/>
+                            <CubicAsymmetricVertex x="9.00073" y="21.4708" rotation="3.13349" inDistance="1.57304" outDistance="5.06117"/>
+                            <CubicDetachedVertex x="-6.21527" y="21.1808" inRotation="0.033793" inDistance="5.06089" outRotation="-3.09091" outDistance="1.65812"/>
+                            <CubicAsymmetricVertex x="-8.39127" y="18.7268" rotation="-1.54705" inDistance="1.56944" outDistance="9.47766"/>
+                            <CubicAsymmetricVertex x="-9.85326" y="-9.72124" rotation="-1.64823" inDistance="9.47126" outDistance="3.11534"/>
+                            <CubicDetachedVertex x="-10.7533" y="-19.6322" inRotation="1.43478" inDistance="3.10468" outRotation="-0.157288" outDistance="1.75567"/>
+                        </PointsPath>
+                        <Fill name="Fill">
+                            <SolidColor colorValue="FF131313" name="Color"/>
+                        </Fill>
+                    </Shape>
+                    <Shape x="93.5463" y="167.272" name="Vector_5">
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicDetachedVertex x="4.45038" y="-21.4727" inRotation="1.71852" inDistance="3.04922" outRotation="0.325053" outDistance="2.1731"/>
+                            <CubicDetachedVertex x="10.7937" y="-19.6877" inRotation="-2.93995" inDistance="2.172" outRotation="1.66966" outDistance="9.12857"/>
+                            <CubicDetachedVertex x="8.62568" y="7.60927" inRotation="-1.51116" inDistance="9.12822" outRotation="1.6248" outDistance="3.87164"/>
+                            <CubicAsymmetricVertex x="8.37168" y="19.1333" rotation="1.5502" inDistance="3.87583" outDistance="1.26228"/>
+                            <CubicAsymmetricVertex x="6.24868" y="21.2013" rotation="3.10844" inDistance="1.27466" outDistance="5.12872"/>
+                            <CubicDetachedVertex x="-9.18571" y="21.4543" inRotation="0.0142287" inDistance="5.13052" outRotation="-3.05189" outDistance="1.70797"/>
+                            <CubicDetachedVertex x="-10.702" y="18.6883" inRotation="1.73503" inDistance="1.29543" outRotation="-1.41014" outDistance="4.8292"/>
+                            <CubicDetachedVertex x="-1.37212" y="14.8813" inRotation="3.09021" inDistance="3.44625" outRotation="-0.0172951" outDistance="0.925538"/>
+                            <CubicAsymmetricVertex x="1.44148" y="13.5403" rotation="-1.14853" inDistance="1.04503" outDistance="1.39229"/>
+                            <CubicDetachedVertex x="1.99429" y="8.77327" inRotation="1.61869" inDistance="1.40162"/>
+                            <CubicDetachedVertex x="2.35909" y="2.06328" outRotation="-1.50445" outDistance="4.64122"/>
+                            <CubicAsymmetricVertex x="3.44118" y="-11.8167" rotation="-1.48119" inDistance="4.64048" outDistance="3.06732"/>
+                        </PointsPath>
+                        <Fill name="Fill">
+                            <SolidColor colorValue="FF131313" name="Color"/>
+                        </Fill>
+                    </Shape>
+                </Node>
+            </Node>
+            <Node x="110.7" y="188.6" name="Shadow" id="5:8">
+                <Node x="-110.7" y="-188.6" name="ShadowArt">
+                    <Shape x="110.701" y="188.615" name="Ellipse 12183">
+                        <Ellipse originX="0.5" originY="0.5" width="95.5072" height="12.5667" name="Path"/>
+                        <Fill name="Fill">
+                            <SolidColor colorValue="FFF1F1F1" name="Color"/>
+                        </Fill>
+                    </Shape>
+                </Node>
+            </Node>
+        </Node>
+
+        <StateMachine name="Mascot" id="8:1">
+            <StateMachineLayer name="Mood" id="8:2">
+            <AnyState x="-250" y="0"/>
+            <ExitState x="500" y="0"/>
+            <EntryState x="125" y="0">
+                <StateTransition stateToId="9:2">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:12"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+                <StateTransition stateToId="9:3">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:13"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+                <StateTransition stateToId="9:4">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:14"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+                <StateTransition stateToId="9:1"/>
+            </EntryState>
+            <AnimationState x="0" y="150" animationId="6:1" id="9:1">
+                <StateTransition stateToId="9:2" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:12"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+                <StateTransition stateToId="9:3" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:13"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+                <StateTransition stateToId="9:4" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:14"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+            </AnimationState>
+            <AnimationState x="250" y="150" animationId="6:2" id="9:2">
+                <StateTransition stateToId="9:1" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:11"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+                <StateTransition stateToId="9:3" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:13"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+                <StateTransition stateToId="9:4" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:14"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+            </AnimationState>
+            <AnimationState x="0" y="350" animationId="6:3" id="9:3">
+                <StateTransition stateToId="9:1" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:11"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+                <StateTransition stateToId="9:2" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:12"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+                <StateTransition stateToId="9:4" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:14"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+            </AnimationState>
+            <AnimationState x="250" y="350" animationId="6:4" id="9:4">
+                <StateTransition stateToId="9:1" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:11"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+                <StateTransition stateToId="9:2" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:12"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+                <StateTransition stateToId="9:3" duration="200">
+                    <TransitionViewModelCondition opValue="equal">
+                        <TransitionPropertyViewModelComparator>
+                            <BindablePropertyEnum>
+                                <DataBindContext sourcePathIds="7:1-7:2" propertyKey="637"/>
+                            </BindablePropertyEnum>
+                        </TransitionPropertyViewModelComparator>
+                        <TransitionValueEnumComparator value="7:13"/>
+                    </TransitionViewModelCondition>
+                </StateTransition>
+            </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <LinearAnimation loopValue="loop" duration="150" name="Idle" id="6:1">
+            <KeyedObject objectId="5:1">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble frame="0" value="147" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="75" value="1.025" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="150" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:2">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble frame="0" value="188.8" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:3">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="hold"/>
+                    <KeyFrameDouble frame="100" value="1" interpolationType="linear"/>
+                    <KeyFrameDouble frame="104" value="0.1" interpolationType="linear"/>
+                    <KeyFrameDouble frame="108" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:4">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:5">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="75" value="-0.06" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="150" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:6">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:7">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:8">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation loopValue="loop" duration="24" name="Working" id="6:2">
+            <KeyedObject objectId="5:1">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble frame="0" value="147" interpolationType="cubic"><CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="10" value="156" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="147" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="10" value="0.98" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:2">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble frame="0" value="188.8" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="10" value="0.79" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:3">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:4">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:5">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="10" value="0.15" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:6">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="10" value="-0.15" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:7">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:8">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="10" value="1.06" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation loopValue="oneShot" duration="60" name="Success" id="6:3">
+            <KeyedObject objectId="5:1">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble frame="0" value="147" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="8" value="151" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="20" value="131" interpolationType="cubic"><CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="32" value="147" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="38" value="150" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="46" value="147" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="8" value="0.95" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="14" value="1.04" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="32" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="38" value="0.97" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="46" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:2">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble frame="0" value="188.8" interpolationType="hold"/>
+                    <KeyFrameDouble frame="8" value="188.8" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="20" value="172.8" interpolationType="cubic"><CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="32" value="188.8" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="8" value="0.9" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="14" value="1.02" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="32" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="38" value="0.93" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="46" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:3">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:4">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:5">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="20" value="-0.25" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="32" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:6">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:7">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                    <KeyFrameDouble frame="18" value="0" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="28" value="1.15" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="34" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                    <KeyFrameDouble frame="18" value="0" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="28" value="1.15" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="34" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:8">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0.55" x2="0.45" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="20" value="0.75" interpolationType="cubic"><CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="32" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation loopValue="oneShot" duration="40" name="Error" id="6:4">
+            <KeyedObject objectId="5:1">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble frame="0" value="147" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="150" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="-0.1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:2">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble frame="0" value="188.8" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="0.93" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:3">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="0.8" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:4">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="16" value="-0.85" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:5">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="0.45" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:6">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble frame="24" value="0.2" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:7">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble frame="0" value="0" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="5:8">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble frame="0" value="1" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <DataEnumCustom name="Mood" id="7:10">
+        <DataEnumValue key="idle" value="Idle" id="7:11"/>
+        <DataEnumValue key="working" value="Working" id="7:12"/>
+        <DataEnumValue key="success" value="Success" id="7:13"/>
+        <DataEnumValue key="error" value="Error" id="7:14"/>
+    </DataEnumCustom>
+
+    <ViewModel defaultInstanceId="7:3" name="Mascot" id="7:1">
+        <ViewModelPropertyEnumCustom enumId="7:10" name="mood" id="7:2"/>
+        <ViewModelInstance exports="true" name="Default" id="7:3">
+            <ViewModelInstanceEnum propertyValue="7:11" viewModelPropertyId="7:2"/>
+        </ViewModelInstance>
+    </ViewModel>
+</Rive>

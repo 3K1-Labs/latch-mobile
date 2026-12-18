@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -13,7 +14,7 @@ const LABELS: Record<string, string> = {
 /** Green pill naming one action a session key is allowed to perform. */
 const ActionChip = ({ id }: { id: string }) => (
   <Box alignItems="center" justifyContent="center" style={styles.chip}>
-    <Text fontSize={12} lineHeight={16} letterSpacing={-0.12} fontFamily="SFproMedium" style={styles.label}>
+    <Text fontSize={12} lineHeight={16} letterSpacing={-0.12} {...font('medium')} style={styles.label}>
       {LABELS[id] ?? id}
     </Text>
   </Box>

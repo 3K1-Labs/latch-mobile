@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { Formik } from 'formik';
@@ -56,7 +57,7 @@ const AddAccountInfo = ({
     <Box flex={1} paddingBottom="m">
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" style={styles.header}>
         {onBack ? <RoundBackButton onPress={onBack} /> : <Box width={40} />}
-        <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
           Create Account
         </Text>
         <Box width={40} />
@@ -129,7 +130,7 @@ const AddAccountInfo = ({
                   disabled={secondaryAction.disabled}
                   style={[styles.secondary, secondaryAction.disabled && styles.disabled]}
                 >
-                  <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textSubheading">
+                  <Text fontSize={16} lineHeight={24} {...font('medium')} color="textSubheading">
                     {secondaryAction.label}
                   </Text>
                 </TouchableOpacity>

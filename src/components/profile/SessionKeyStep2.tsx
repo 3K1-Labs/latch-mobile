@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import React, { useEffect, useState } from 'react';
@@ -30,7 +31,7 @@ const ACTIONS = [
 ];
 
 const SectionLabel = ({ children }: { children: string }) => (
-  <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textSubheading">
+  <Text fontSize={14} lineHeight={22} {...font('medium')} color="textSubheading">
     {children}
   </Text>
 );
@@ -90,7 +91,7 @@ const SessionKeyStep2 = ({ values, setFieldValue, onNext }: Props) => {
                   <Text
                     fontSize={14}
                     lineHeight={22}
-                    fontFamily="SFproMedium"
+                    {...font('medium')}
                     color={selected ? 'textPrimary' : 'textMuted'}
                   >
                     {d}
@@ -116,7 +117,7 @@ const SessionKeyStep2 = ({ values, setFieldValue, onNext }: Props) => {
               onPress={() => setPickerVisible(true)}
               style={styles.assetChip}
             >
-              <Text fontSize={14} lineHeight={16} fontFamily="SFproMedium" color="textPrimary">
+              <Text fontSize={14} lineHeight={16} {...font('medium')} color="textPrimary">
                 {values.spendingLimitAsset || 'USDC'}
               </Text>
               <Ionicons name="chevron-down" size={14} color="#FFFFFF" />

@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useTheme } from '@shopify/restyle';
 import React from 'react';
 import { TouchableOpacity } from 'react-native';
@@ -60,7 +61,7 @@ const CurrencySheet = ({ visible, onClose }: Props) => {
                 <Text
                   fontSize={18}
                   lineHeight={24}
-                  fontFamily="SFproSemibold"
+                  {...font('semibold')}
                   style={{ color: theme.colors.tileGlyph }}
                 >
                   {currency.symbol}

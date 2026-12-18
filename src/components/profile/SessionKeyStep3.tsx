@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useAppTheme } from '@/src/theme/ThemeContext';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
@@ -30,7 +31,7 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
 );
 
 const Value = ({ children }: { children: React.ReactNode }) => (
-  <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textPrimary" flexShrink={1}>
+  <Text fontSize={14} lineHeight={22} {...font('medium')} color="textPrimary" flexShrink={1}>
     {children}
   </Text>
 );
@@ -54,7 +55,7 @@ const SecurityWarning = () => {
       <Text
         fontSize={14}
         lineHeight={22}
-        fontFamily="SFproMedium"
+        {...font('medium')}
         style={isDark ? styles.warningTitle : { color: theme.colors.warningTitle }}
       >
         Security Warning

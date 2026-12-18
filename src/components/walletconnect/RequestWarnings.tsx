@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import React from 'react';
@@ -40,7 +41,7 @@ export default function RequestWarnings({ warnings }: Props) {
             style={{ marginTop: 1 }}
           />
           <Box flex={1}>
-            <Text variant="p7" color="textPrimary" fontFamily="SFproSemibold" mb="xs">
+            <Text variant="p7" color="textPrimary" {...font('semibold')} mb="xs">
               {warning.title}
             </Text>
             <Text variant="p7" color="textSecondary">

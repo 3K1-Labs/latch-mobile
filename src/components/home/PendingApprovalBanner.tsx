@@ -12,6 +12,7 @@
  * there's nothing pending.
  */
 
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { usePendingPackets } from '@/src/hooks/use-pending-packets';
@@ -68,7 +69,7 @@ export default function PendingApprovalBanner() {
           <Ionicons name="shield-checkmark-outline" size={18} color={theme.colors.textPrimary} />
         </Box>
         <Box flex={1}>
-          <Text variant="p6" color="textPrimary" fontFamily="SFproSemibold">
+          <Text variant="p6" color="textPrimary" {...font('semibold')}>
             {count} pending approval{count === 1 ? '' : 's'}
           </Text>
           <Text variant="p7" color="textSecondary" mt="xs">

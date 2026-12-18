@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { SetupButton } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
@@ -61,7 +62,7 @@ const ContactRow = ({
           fontSize={12}
           lineHeight={24}
           letterSpacing={0.24}
-          fontFamily="SFproSemibold"
+          {...font('semibold')}
           color="textPrimary"
         >
           {initials(label)}
@@ -257,7 +258,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     textAlignVertical: 'center',
-    fontFamily: 'SFproRegular',
+    ...font('regular'),
   },
   error: {
     marginTop: 8,

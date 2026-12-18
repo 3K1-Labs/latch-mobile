@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Button from '@/src/components/shared/Button';
 import Text from '@/src/components/shared/Text';
@@ -13,9 +14,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-
-// The bundled Semibold cut runs about 14% wider than Figma's SF Pro Display.
-export const SEMIBOLD_TRACKING = -1.2;
 
 export const RoundBackButton = ({
   onPress,
@@ -61,28 +59,29 @@ export const SetupHeading = ({
   align = 'center',
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   align?: 'center' | 'left';
 }) => (
   <Box alignItems={align === 'center' ? 'center' : 'flex-start'} gap="xs">
     <Text
       variant="p4"
-      fontFamily="SFproSemibold"
-      letterSpacing={SEMIBOLD_TRACKING}
+      {...font('semibold')}
       textAlign={align}
       color="textPrimary"
     >
       {title}
     </Text>
-    <Text
-      variant="p6"
-      lineHeight={24}
-      letterSpacing={0}
-      textAlign={align}
-      color="textSubheading"
-    >
-      {subtitle}
-    </Text>
+    {subtitle ? (
+      <Text
+        variant="p6"
+        lineHeight={24}
+        letterSpacing={0}
+        textAlign={align}
+        color="textSubheading"
+      >
+        {subtitle}
+      </Text>
+    ) : null}
   </Box>
 );
 
@@ -141,8 +140,7 @@ export const SetupTitle = ({
   <Box gap="s">
     <Text
       variant="p4"
-      fontFamily="SFproSemibold"
-      letterSpacing={SEMIBOLD_TRACKING}
+      {...font('semibold')}
       color="textPrimary"
     >
       {title}
@@ -220,8 +218,7 @@ const styles = StyleSheet.create({
   buttonLabel: {
     fontSize: 16,
     lineHeight: 24,
-    fontFamily: 'SFproMedium',
-    fontWeight: 'normal',
+    ...font('medium'),
     letterSpacing: -0.35,
   },
   switchThumb: {

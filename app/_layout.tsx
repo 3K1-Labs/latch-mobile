@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ANDROID_FONT_FILES } from '@/src/theme/fonts';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import NetInfo from '@react-native-community/netinfo';
 import * as Sentry from '@sentry/react-native';
@@ -12,7 +13,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { LogBox } from 'react-native';
+import { LogBox, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import 'react-native-reanimated';
@@ -149,16 +150,10 @@ export default Sentry.wrap(function RootLayout() {
     );
   }, []);
 
+  // iOS uses the system font (SF Pro), so it loads no font files; Android loads
+  // Inter. See src/theme/fonts.ts.
   const [fontsLoaded] = useFonts({
-    SFproThin: require('../assets/fonts/SFPRO-Thin.ttf'),
-    SFproRegular: require('../assets/fonts/SFPRO-Regular.ttf'),
-    SFproMedium: require('../assets/fonts/SFPRO-Medium.ttf'),
-    SFproBold: require('../assets/fonts/SFPRO-bold.ttf'),
-    SFproRoundedBold: require('../assets/fonts/SFProRounded-Bold.ttf'),
-    SFproRoundedMedium: require('../assets/fonts/SFProRounded-Medium.ttf'),
-    SFproSemibold: require('../assets/fonts/SFPRO-Semibold.ttf'),
-    SFproSemiboldItalic: require('../assets/fonts/SFPRO-Semibolditalic.otf'),
-    SFproLight: require('../assets/fonts/SFPRO-Light.ttf'),
+    ...(Platform.OS === 'android' ? ANDROID_FONT_FILES : {}),
     ...Ionicons.font,
   });
 
