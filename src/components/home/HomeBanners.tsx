@@ -1,12 +1,13 @@
 import SharedWalletWizardSheet from '@/src/components/account/SharedWalletWizardSheet';
 import Box from '@/src/components/shared/Box';
 import { useDashboardPrefsStore } from '@/src/store/dashboard-prefs';
+import { useWalletStore } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 
 const BANNERS = [
@@ -31,16 +32,32 @@ const BANNERS = [
   },
 ] as const;
 
-/** The dashboard's swipeable banners. Closing one keeps it closed. */
-export default function HomeBanners() {
+/**
+ * The dashboard's swipeable banners. A closed one comes back after a week, until
+ * the person has used what it offers. "Coming soon" ones stay closed.
+ */
+export default function HomeBanners({ swapInHistory }: { swapInHistory: boolean }) {
   const theme = useTheme<Theme>();
   const { width } = useWindowDimensions();
   const closed = useDashboardPrefsStore((s) => s.closedBanners);
   const closeBanner = useDashboardPrefsStore((s) => s.closeBanner);
+  const hasSwapped = useDashboardPrefsStore((s) => s.hasSwapped);
+  const markSwapped = useDashboardPrefsStore((s) => s.markSwapped);
+  const hasSharedWallet = useWalletStore((s) => s.accounts.some((a) => a.isMultisig));
   const [page, setPage] = useState(0);
   const [multisigVisible, setMultisigVisible] = useState(false);
 
-  const banners = BANNERS.filter((b) => !closed.includes(b.id));
+  // Remembered, because history only goes back so far.
+  useEffect(() => {
+    if (swapInHistory) markSwapped();
+  }, [swapInHistory, markSwapped]);
+
+  const used: Record<(typeof BANNERS)[number]['id'], boolean> = {
+    multisig: hasSharedWallet,
+    swap: hasSwapped || swapInHistory,
+    'session-keys': false,
+  };
+  const banners = BANNERS.filter((b) => !used[b.id] && !(b.id in closed));
   // Closing the last page leaves `page` one past the end until the next scroll.
   const current = Math.min(page, banners.length - 1);
 
@@ -76,7 +93,7 @@ export default function HomeBanners() {
               accessibilityRole="button"
               accessibilityLabel="Close banner"
               hitSlop={12}
-              onPress={() => closeBanner(item.id)}
+              onPress={() => closeBanner(item.id, { forGood: item.id === 'session-keys' })}
               style={styles.close}
             >
               <Ionicons name="close" size={14} color={item.cross} />

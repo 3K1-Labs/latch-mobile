@@ -7,29 +7,49 @@ import { create } from 'zustand';
  */
 const STORAGE_KEY = 'latch.dashboard-prefs.v1';
 
+const BANNER_RETURNS_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+
 interface SavedPrefs {
   balanceHidden: boolean;
-  closedBanners: string[];
+  /** Closed banner id → when it may show again, or null to keep it closed. */
+  closedBanners: Record<string, number | null>;
+  /** Set once a swap has been seen, so the swap banner never comes back. */
+  hasSwapped: boolean;
 }
 
 interface DashboardPrefsState extends SavedPrefs {
   rehydrate: () => Promise<void>;
   toggleBalance: () => void;
-  closeBanner: (id: string) => void;
+  closeBanner: (id: string, options?: { forGood?: boolean }) => void;
+  markSwapped: () => void;
+}
+
+/** Banners whose wait is over are dropped here, so they return on the next start. */
+function stillClosed(saved: unknown): Record<string, number | null> {
+  // A list is the format from before banners could return.
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
+  const now = Date.now();
+  return Object.fromEntries(
+    Object.entries(saved as Record<string, number | null>).filter(
+      ([, returnsAt]) => returnsAt === null || returnsAt > now,
+    ),
+  );
 }
 
 export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => {
   const save = (next: Partial<SavedPrefs>) => {
     set(next);
-    const { balanceHidden, closedBanners } = get();
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ balanceHidden, closedBanners })).catch(
-      () => {},
-    );
+    const { balanceHidden, closedBanners, hasSwapped } = get();
+    AsyncStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ balanceHidden, closedBanners, hasSwapped }),
+    ).catch(() => {});
   };
 
   return {
     balanceHidden: false,
-    closedBanners: [],
+    closedBanners: {},
+    hasSwapped: false,
 
     rehydrate: async () => {
       try {
@@ -38,7 +58,8 @@ export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => 
         const saved = JSON.parse(raw) as Partial<SavedPrefs>;
         set({
           balanceHidden: saved.balanceHidden === true,
-          closedBanners: Array.isArray(saved.closedBanners) ? saved.closedBanners : [],
+          closedBanners: stillClosed(saved.closedBanners),
+          hasSwapped: saved.hasSwapped === true,
         });
       } catch {
         // We can't tell what they chose, so don't show a balance they may have
@@ -49,7 +70,17 @@ export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => 
 
     toggleBalance: () => save({ balanceHidden: !get().balanceHidden }),
 
-    closeBanner: (id) => save({ closedBanners: [...new Set([...get().closedBanners, id])] }),
+    closeBanner: (id, { forGood = false } = {}) =>
+      save({
+        closedBanners: {
+          ...get().closedBanners,
+          [id]: forGood ? null : Date.now() + BANNER_RETURNS_AFTER_MS,
+        },
+      }),
+
+    markSwapped: () => {
+      if (!get().hasSwapped) save({ hasSwapped: true });
+    },
   };
 });
 
