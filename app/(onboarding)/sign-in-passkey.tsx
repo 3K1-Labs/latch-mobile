@@ -30,7 +30,6 @@ import { lookupWalletByPasskey } from '@/src/api/passkey-credential';
 import { getNetworkId } from '@/src/constants/config';
 import { holdSignIn } from '@/src/lib/pending-sign-in';
 import { isPlatformPasskeySupported } from '@/src/lib/platform-passkey';
-import { PASSKEY_STORE_NAME } from '@/src/lib/passkey-store-name';
 import { signInToExistingWalletWithPlatformPasskey } from '@/src/lib/wallet-auth';
 // import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
@@ -167,7 +166,7 @@ const SignInPasskey = () => {
         <Box style={styles.title}>
           <SetupTitle title="Sign in with your passkey">
             {platformSupported
-              ? `We’ll look for it in ${PASSKEY_STORE_NAME}.`
+              ? 'We’ll look for it in your password manager.'
               : 'This phone can’t use passkeys, so it can’t open your wallet.'}
           </SetupTitle>
         </Box>

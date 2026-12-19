@@ -22,7 +22,7 @@ import { SetupButton, SetupHeading } from '@/src/components/onboarding/SetupChro
 import { Mascot } from '@/src/components/mascot/Mascot';
 import Box from '@/src/components/shared/Box';
 import DeployTimeline, { type StepStatus } from '@/src/components/deploy/DeployTimeline';
-import { PHONE_ONLY_NAME, usePasskeyHome } from '@/src/lib/passkey-store-name';
+import { passkeyHomeCaption, usePasskeyHome } from '@/src/lib/passkey-store-name';
 import {
   getStoredPasskeyLabel,
   provisionPasskeyAtIndex,
@@ -420,7 +420,7 @@ const DeployAccount = () => {
       ? { label: 'Wallet imported', status: statuses[0] }
       : {
           label: statuses[0] === 'done' ? 'Passkey saved' : 'Confirming your passkey',
-          caption: passkeyHome === PHONE_ONLY_NAME ? 'On this phone only' : `In ${passkeyHome}`,
+          caption: passkeyHomeCaption(passkeyHome),
           status: statuses[0],
         },
     {

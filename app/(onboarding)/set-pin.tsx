@@ -1,12 +1,14 @@
 /**
  * O-04 · Lock the app (onboarding v2, latch-mobile#95)
  *
- * The app PIN, set after the passkey. Also where "Unlock with Face ID" is
- * chosen — it used to sit on the passkey screen.
+ * How Latch opens, chosen after the passkey. The phone's own lock by default:
+ * Face ID or fingerprint, with the phone's passcode as the fallback. A Latch PIN
+ * is optional: turning Face ID off makes it the only way in, and it can also
+ * replace the phone's passcode as Face ID's fallback. See src/lib/app-pin.ts.
  */
 import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
-import { Note, PointGlyph } from '@/src/components/onboarding/OnboardingParts';
+import { IconPoint, Note, PointGlyph, TextLink } from '@/src/components/onboarding/OnboardingParts';
 import {
   CompactSwitch,
   RoundBackButton,
@@ -19,6 +21,7 @@ import Text from '@/src/components/shared/Text';
 import { useSecureScreen } from '@/src/hooks/use-secure-screen';
 import { saveBiometricUnlockChoice } from '@/src/lib/biometric-unlock';
 import { hashPin } from '@/src/lib/hash-pin';
+import { getPhoneLock, PhoneLock } from '@/src/lib/phone-lock';
 import { hasHeldSignIn, saveHeldSignIn } from '@/src/lib/pending-sign-in';
 import { SECURE_KEYS, useWalletStore } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
@@ -35,6 +38,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 const PIN_LENGTH = 4;
 const PIN_KEY = 'latch_pin';
 
+const PASSCODE = Platform.OS === 'ios' ? 'iPhone passcode' : 'screen lock';
+
 type Biometric = { label: string; icon: 'faceId' | 'fingerprint' };
 
 const SetPin = () => {
@@ -49,35 +54,35 @@ const SetPin = () => {
   const { pendingWallet, clearPendingWallet } = useWalletStore();
   const inputRef = useRef<TextInput>(null);
 
+  // null until we know. A phone with no lock can't open Latch, so it needs a PIN.
+  const [phoneLock, setPhoneLock] = useState<PhoneLock | null>(null);
+  const [biometric, setBiometric] = useState<Biometric | null>(null);
+  const [biometricUnlockOn, setBiometricUnlockOn] = useState(true);
+  // Asked for a PIN in place of the phone's passcode.
+  const [wantsPin, setWantsPin] = useState(false);
+  const usesPin = wantsPin || phoneLock === 'none' || (!!biometric && !biometricUnlockOn);
+
+  useEffect(() => {
+    (async () => {
+      const lock = await getPhoneLock();
+      if (lock === 'biometric') {
+        const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
+        const isFace = types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION);
+        setBiometric(
+          isFace
+            ? { label: 'Face ID', icon: 'faceId' }
+            : { label: Platform.OS === 'ios' ? 'Touch ID' : 'fingerprint', icon: 'fingerprint' },
+        );
+      }
+      setPhoneLock(lock);
+    })().catch(() => setPhoneLock('none'));
+  }, []);
+
   const [phase, setPhase] = useState<'set' | 'confirm'>('set');
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [error, setError] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  // Every flow that reaches this screen through the passkey step offers the
-  // Face ID choice (that step used to); recovery restores straight from backup.
-  const offersBiometricChoice = from !== 'recovery';
-  const [biometric, setBiometric] = useState<Biometric | null>(null);
-  const [biometricUnlockOn, setBiometricUnlockOn] = useState(true);
-
-  useEffect(() => {
-    if (!offersBiometricChoice) return;
-    (async () => {
-      const hasHardware = await LocalAuthentication.hasHardwareAsync();
-      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-      if (!hasHardware || !isEnrolled) return;
-      const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
-      if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
-        setBiometric({ label: 'Face ID', icon: 'faceId' });
-      } else {
-        setBiometric({
-          label: Platform.OS === 'ios' ? 'Touch ID' : 'fingerprint',
-          icon: 'fingerprint',
-        });
-      }
-    })();
-  }, [offersBiometricChoice]);
 
   const currentPin = phase === 'set' ? pin : confirmPin;
   const isNewWallet = from === 'new-wallet';
@@ -104,11 +109,16 @@ const SetPin = () => {
       return;
     }
 
-    await SecureStore.setItemAsync(PIN_KEY, hashPin(pin));
-
-    // Recorded only when the device can actually do biometrics, so the
-    // choice stays meaningful. See src/lib/biometric-unlock.ts.
-    if (biometric) await saveBiometricUnlockChoice(biometricUnlockOn);
+    if (usesPin) {
+      await SecureStore.setItemAsync(PIN_KEY, hashPin(pin));
+      // Recorded only when the device can actually do biometrics, so the
+      // choice stays meaningful. See src/lib/biometric-unlock.ts.
+      if (biometric) await saveBiometricUnlockChoice(biometricUnlockOn);
+    } else {
+      // The iPhone keychain outlives a reinstall, so an old PIN could still be
+      // here and lock the app behind a code nobody chose this time.
+      await SecureStore.deleteItemAsync(PIN_KEY);
+    }
 
     if (from === 'import-phrase') {
       if (pendingWallet) {
@@ -147,7 +157,19 @@ const SetPin = () => {
   };
 
   const handleContinue = async () => {
-    if (currentPin.length < PIN_LENGTH || saving) return;
+    if (saving) return;
+
+    if (!usesPin) {
+      setSaving(true);
+      try {
+        await finish();
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    if (currentPin.length < PIN_LENGTH) return;
 
     if (phase === 'set') {
       setPhase('confirm');
@@ -174,10 +196,15 @@ const SetPin = () => {
       setPhase('set');
       setConfirmPin('');
       setError(false);
+    } else if (wantsPin) {
+      setWantsPin(false);
+      setPin('');
     } else if (router.canGoBack()) {
       router.back();
     }
   };
+
+  if (!phoneLock) return <Box flex={1} backgroundColor="surfaceBase" />;
 
   return (
     <Box flex={1} backgroundColor="surfaceBase">
@@ -190,7 +217,7 @@ const SetPin = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
         >
-          {isRecovery && phase === 'set' ? (
+          {isRecovery && phase === 'set' && !wantsPin ? (
             <Box height={40} />
           ) : (
             <RoundBackButton onPress={handleBack} />
@@ -205,64 +232,116 @@ const SetPin = () => {
           <Box style={isNewWallet ? styles.titleAfterStep : styles.title}>
             {phase === 'set' ? (
               <SetupTitle title="Lock the app">
-                Choose a 4-digit PIN to open Latch.
+                {usesPin
+                  ? 'Choose a 4-digit PIN to open Latch.'
+                  : 'Only you can open Latch on this phone.'}
               </SetupTitle>
             ) : (
               <SetupTitle title="Confirm your PIN">Enter the same 4 digits again.</SetupTitle>
             )}
           </Box>
 
-          <Pressable
-            accessibilityLabel="PIN entry"
-            onPress={() => inputRef.current?.focus()}
-            style={styles.boxes}
-          >
-            {Array.from({ length: PIN_LENGTH }).map((_, i) => {
-              const filled = i < currentPin.length;
-              const active = i === currentPin.length;
-              return (
+          {phase === 'set' && (biometric || !usesPin) && (
+            <Box style={styles.method}>
+              {biometric && (
                 <Box
-                  key={i}
-                  width={48}
-                  height={48}
-                  borderRadius={16}
-                  borderWidth={active && !error ? 1.5 : 1}
+                  flexDirection="row"
                   alignItems="center"
-                  justifyContent="center"
+                  gap="m"
+                  padding="m"
                   backgroundColor="inputBox"
-                  borderColor={
-                    error
-                      ? 'danger900'
-                      : filled
-                        ? 'accentGreen'
-                        : active
-                          ? 'textPrimary'
-                          : 'inputOutline'
-                  }
+                  borderWidth={1}
+                  borderColor="inputOutline"
+                  borderRadius={20}
                 >
-                  {filled && <Box style={styles.mask} backgroundColor="textPrimary" />}
+                  <PointGlyph icon={biometric.icon} color={theme.colors.textPrimary} />
+                  <Box flex={1} style={styles.rowText}>
+                    <Text
+                      variant="p6"
+                      lineHeight={22}
+                      letterSpacing={0}
+                      {...font('medium')}
+                      color="textPrimary"
+                    >
+                      Unlock with {biometric.label}
+                    </Text>
+                    <Text variant="p7" lineHeight={20} letterSpacing={0} color="textSubheading">
+                      {!biometricUnlockOn
+                        ? 'Off. PIN only.'
+                        : wantsPin
+                          ? 'Backup: your PIN'
+                          : `Backup: your ${PASSCODE}`}
+                    </Text>
+                  </Box>
+                  <CompactSwitch
+                    value={biometricUnlockOn}
+                    onValueChange={setBiometricUnlockOn}
+                    label={`Unlock with ${biometric.label}`}
+                  />
                 </Box>
-              );
-            })}
-            <TextInput
-              ref={inputRef}
-              key={phase}
-              // Let people read the page first: the keypad opens when they tap the
-              // boxes, then stays up for the confirm step.
-              autoFocus={phase === 'confirm'}
-              value={currentPin}
-              onChangeText={handleChange}
-              keyboardType="number-pad"
-              secureTextEntry
-              maxLength={PIN_LENGTH}
-              autoCorrect={false}
-              autoComplete="off"
-              textContentType="none"
-              contextMenuHidden
-              caretHidden
-              style={styles.hiddenInput}
-            />
-          </Pressable>
+              )}
+
+              {phoneLock === 'screenLock' && !wantsPin && (
+                <IconPoint icon="lock" title={`Unlock with your ${PASSCODE}`}>
+                  The same one that opens this phone.
+                </IconPoint>
+              )}
+            </Box>
+          )}
+
+          {usesPin && (
+            <Pressable
+              accessibilityLabel="PIN entry"
+              onPress={() => inputRef.current?.focus()}
+              style={styles.boxes}
+            >
+              {Array.from({ length: PIN_LENGTH }).map((_, i) => {
+                const filled = i < currentPin.length;
+                const active = i === currentPin.length;
+                return (
+                  <Box
+                    key={i}
+                    width={48}
+                    height={48}
+                    borderRadius={16}
+                    borderWidth={active && !error ? 1.5 : 1}
+                    alignItems="center"
+                    justifyContent="center"
+                    backgroundColor="inputBox"
+                    borderColor={
+                      error
+                        ? 'danger900'
+                        : filled
+                          ? 'accentGreen'
+                          : active
+                            ? 'textPrimary'
+                            : 'inputOutline'
+                    }
+                  >
+                    {filled && <Box style={styles.mask} backgroundColor="textPrimary" />}
+                  </Box>
+                );
+              })}
+              <TextInput
+                ref={inputRef}
+                key={phase}
+                // Let people read the page first: the keypad opens when they tap the
+                // boxes, then stays up for the confirm step.
+                autoFocus={phase === 'confirm'}
+                value={currentPin}
+                onChangeText={handleChange}
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={PIN_LENGTH}
+                autoCorrect={false}
+                autoComplete="off"
+                textContentType="none"
+                contextMenuHidden
+                caretHidden
+                style={styles.hiddenInput}
+              />
+            </Pressable>
+          )}
 
           {error && (
             <Text variant="p7" color="danger900" mt="sm">
@@ -271,43 +350,9 @@ const SetPin = () => {
           )}
 
           <Box style={styles.stack}>
-            {biometric && phase === 'set' && (
-              <Box
-                flexDirection="row"
-                alignItems="center"
-                gap="m"
-                padding="m"
-                backgroundColor="inputBox"
-                borderWidth={1}
-                borderColor="inputOutline"
-                borderRadius={20}
-              >
-                <PointGlyph icon={biometric.icon} color={theme.colors.textPrimary} />
-                <Box flex={1} style={styles.rowText}>
-                  <Text
-                    variant="p6"
-                    lineHeight={22}
-                    letterSpacing={0}
-                    {...font('medium')}
-                    color="textPrimary"
-                  >
-                    Unlock with {biometric.label}
-                  </Text>
-                  <Text variant="p7" lineHeight={20} letterSpacing={0} color="textSubheading">
-                    Instead of typing the PIN
-                  </Text>
-                </Box>
-                <CompactSwitch
-                  value={biometricUnlockOn}
-                  onValueChange={setBiometricUnlockOn}
-                  label={`Unlock with ${biometric.label}`}
-                />
-              </Box>
-            )}
-
             {phase === 'set' && (
-              <Note icon="lock" title="This PIN only opens the app">
-                It can&apos;t move money. Your passkey does that.
+              <Note icon="key" title="This only opens the app">
+                Your passkey approves every payment.
               </Note>
             )}
           </Box>
@@ -315,6 +360,13 @@ const SetPin = () => {
 
         <Box px="l" pt="s" style={{ paddingBottom: Math.max(insets.bottom, 24) }}>
           <SetupButton label="Continue" busy={saving} onPress={handleContinue} />
+          {!usesPin && (
+            <TextLink
+              label={biometric ? 'Use a PIN as the backup' : 'Use a PIN instead'}
+              disabled={saving}
+              onPress={() => setWantsPin(true)}
+            />
+          )}
         </Box>
       </KeyboardAvoidingView>
     </Box>
@@ -336,6 +388,9 @@ const styles = StyleSheet.create({
     marginTop: 56,
   },
   titleAfterStep: {
+    marginTop: 32,
+  },
+  method: {
     marginTop: 32,
   },
   boxes: {

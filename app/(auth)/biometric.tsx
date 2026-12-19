@@ -14,9 +14,11 @@ import {
 } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
+import { confirmWithPhoneLock, hasAppPin } from '@/src/lib/app-pin';
 import { isBiometricUnlockTurnedOff } from '@/src/lib/biometric-unlock';
 import { hashPin } from '@/src/lib/hash-pin';
 import { PASSKEY_STORE_NAME } from '@/src/lib/passkey-store-name';
+import { getPhoneLock, PhoneLock } from '@/src/lib/phone-lock';
 import {
   PasskeyProvisionError,
   provisionPasskeyAtIndex,
@@ -33,7 +35,7 @@ import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert,
+  AppState,
   Dimensions,
   Image,
   Linking,
@@ -76,6 +78,40 @@ const OTHER_DEVICES = Platform.OS === 'ios' ? 'your other Apple devices' : 'your
 const OTHER_DEVICES_HINT =
   Platform.OS === 'ios' ? 'Sign in on your iPad or Mac too.' : 'Sign in on your other phones and tablets too.';
 
+/** O-02 on phones with no Face ID or fingerprint: the screen lock confirms. */
+const SCREEN_LOCK_COPY =
+  Platform.OS === 'ios'
+    ? {
+        subtitle: 'Your iPhone will ask to save it for Latch. Confirm with your passcode.',
+        title: 'Uses your iPhone passcode',
+        hint: 'The code that unlocks this phone. Keep it private, like a bank PIN.',
+        devicesTitle: 'Works on your Apple devices',
+        devicesHint: 'Sign in on your iPad or Mac.',
+      }
+    : {
+        subtitle: 'Your phone will ask to save it for Latch. Confirm with your screen lock.',
+        title: 'Uses your screen lock',
+        hint: 'The PIN, pattern or password that unlocks this phone. Keep it private.',
+        devicesTitle: 'Works on your Android devices',
+        devicesHint: 'Sign in on a new phone or tablet.',
+      };
+
+/**
+ * Android can open its Security page directly. iPhone only lets an app open its
+ * own settings page, so the copy on screen says where to go from there.
+ */
+async function openScreenLockSettings(): Promise<void> {
+  if (Platform.OS === 'android') {
+    try {
+      await Linking.sendIntent('android.settings.SECURITY_SETTINGS');
+      return;
+    } catch {
+      // Some phones don't offer that page. Fall through to the app's settings.
+    }
+  }
+  await Linking.openSettings();
+}
+
 /** O-03 "Try this first": how to turn the passkey store back on. */
 const PASSKEY_FIX_STEPS =
   Platform.OS === 'ios'
@@ -93,11 +129,13 @@ const Biometrics = () => {
 
   // setup mode state
   const [isProcessing, setIsProcessing] = useState(false);
-  // Gate setup rendering until we know whether the device has biometrics. Avoids
-  // flashing the biometric screen on devices that will be redirected to PIN.
-  const [checkingSetup, setCheckingSetup] = useState(!isUnlockMode);
+  // How this phone confirms a passkey, which decides the O-02 version to show.
+  // null until we know, so the wrong one never flashes.
+  const [phoneLock, setPhoneLock] = useState<PhoneLock | null>(null);
 
   // unlock mode state
+  // null until we know. With no Latch PIN the phone's own lock opens the app.
+  const [hasPin, setHasPin] = useState<boolean | null>(null);
   const [showPin, setShowPin] = useState(false);
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState(false);
@@ -161,18 +199,9 @@ const Biometrics = () => {
     // Block setup on devices with no lock screen at all. Without a device passcode
     // the private key cannot be stored with WHEN_PASSCODE_SET_THIS_DEVICE_ONLY on
     // iOS, and there is no hardware-backed auth boundary on either platform.
-    const securityLevel = await LocalAuthentication.getEnrolledLevelAsync();
-    if (securityLevel === LocalAuthentication.SecurityLevel.NONE) {
-      Alert.alert(
-        'Device Passcode Required',
-        'To keep your wallet secure, please set a PIN, password, or pattern on your device first, then return to Latch.',
-        [
-          { text: 'Not Now', style: 'cancel' },
-          { text: 'Open Settings', onPress: () => Linking.openSettings() },
-        ],
-      );
-      return;
-    }
+    const lock = await getPhoneLock();
+    setPhoneLock(lock);
+    if (lock === 'none') return;
 
     setIsProcessing(true);
     try {
@@ -217,20 +246,19 @@ const Biometrics = () => {
         setBiometricIcon('finger-print');
       }
 
-      // If the device can't do biometrics, skip this screen and go straight
-      // ahead. provisionAndContinue handles the device-passcode gate +
-      // navigation; if it returns without navigating, fall through and reveal
-      // the screen.
-      const hasHardware = await LocalAuthentication.hasHardwareAsync();
-      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-      if (!hasHardware || !isEnrolled) {
-        await provisionAndContinue();
-      }
-      setCheckingSetup(false);
+      setPhoneLock(await getPhoneLock());
     };
     detectType();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isUnlockMode]);
+
+  // Someone may come back from Settings having just added a screen lock or
+  // turned Face ID on.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') getPhoneLock().then(setPhoneLock).catch(() => {});
+    });
+    return () => subscription.remove();
+  }, []);
 
   // ─── Lockout countdown ────────────────────────────────────────────────────
 
@@ -279,6 +307,14 @@ const Biometrics = () => {
     if (resume) router.push(`/${resume}`);
   }, [router]);
 
+  const unlockWithPhone = useCallback(async () => {
+    // Checked each time: the phone's lock may have been added or removed since.
+    const lock = await getPhoneLock();
+    setPhoneLock(lock);
+    if (lock === 'none') return;
+    if (await confirmWithPhoneLock('Unlock Latch')) unlockSuccess();
+  }, [unlockSuccess]);
+
   const triggerBiometrics = useCallback(async () => {
     const result = await LocalAuthentication.authenticateAsync({
       promptMessage: 'Unlock Latch',
@@ -304,8 +340,15 @@ const Biometrics = () => {
         setBiometricLabel('Face ID');
         setBiometricIcon('scan');
       } else if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
-        setBiometricLabel('Touch ID');
+        setBiometricLabel(Platform.OS === 'ios' ? 'Touch ID' : 'fingerprint');
         setBiometricIcon('finger-print');
+      }
+
+      const pinSet = await hasAppPin();
+      setHasPin(pinSet);
+      if (!pinSet) {
+        await unlockWithPhone();
+        return;
       }
 
       // 2. Use biometrics if the device has them enrolled and the user didn't
@@ -481,6 +524,81 @@ const Biometrics = () => {
   );
 
   // ─── Unlock UI ────────────────────────────────────────────────────────────
+
+  if (isUnlockMode && !hasPin) {
+    if (hasPin === null || !phoneLock) return <Box flex={1} backgroundColor="surfaceBase" />;
+    const noLock = phoneLock === 'none';
+    const byBiometric = phoneLock === 'biometric';
+    const method = byBiometric
+      ? biometricLabel
+      : Platform.OS === 'ios'
+        ? 'iPhone passcode'
+        : 'screen lock';
+    // "with Face ID", but "with your fingerprint".
+    const withMethod = method.endsWith(' ID') ? method : `your ${method}`;
+    return (
+      <Box
+        flex={1}
+        backgroundColor="surfaceBase"
+        style={{ paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 24) }}
+      >
+        <StatusBar style={statusBarStyle} />
+        <Box alignItems="center">
+          <Image
+            source={require('@/src/assets/images/logoLoading.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+        </Box>
+        <Box flex={1} justifyContent="center" alignItems="center" px="l">
+          <Box
+            alignItems="center"
+            justifyContent="center"
+            backgroundColor="inputBox"
+            borderColor="inputOutline"
+            borderWidth={1}
+            style={styles.biometricCard}
+          >
+            {byBiometric && biometricIcon === 'scan' ? (
+              <Image
+                source={require('@/src/assets/images/face_id.png')}
+                style={styles.unlockGlyph}
+                resizeMode="contain"
+              />
+            ) : (
+              <Ionicons
+                name={byBiometric ? 'finger-print' : 'lock-closed'}
+                size={byBiometric ? 64 : 48}
+                color="#FFC508"
+              />
+            )}
+          </Box>
+          <Text
+            fontSize={20}
+            lineHeight={28}
+            {...font('medium')}
+            color="textPrimary"
+            textAlign="center"
+            style={styles.unlockTitle}
+          >
+            {noLock ? 'Set a screen lock first' : 'Welcome back'}
+          </Text>
+          <Text fontSize={16} lineHeight={24} color="textSubheading" textAlign="center" mt="xs">
+            {noLock
+              ? 'Latch opens with this phone’s lock, and it’s turned off. Turn it on in Settings, then come back.'
+              : `Unlock Latch with ${withMethod}.`}
+          </Text>
+        </Box>
+        <Box px="l">
+          {noLock ? (
+            <SetupButton label="Open Settings" onPress={openScreenLockSettings} />
+          ) : (
+            <SetupButton label={`Use ${method}`} onPress={unlockWithPhone} />
+          )}
+        </Box>
+      </Box>
+    );
+  }
 
   if (isUnlockMode) {
     const resetting = pinResetPhase !== 'idle';
@@ -670,9 +788,7 @@ const Biometrics = () => {
 
   // ─── Setup UI ─────────────────────────────────────────────────────────────
 
-  // Don't render anything until the biometric-availability check resolves;
-  // devices without biometrics are redirected to PIN setup before this point.
-  if (checkingSetup) {
+  if (!phoneLock) {
     return <Box flex={1} backgroundColor="surfaceBase" />;
   }
 
@@ -720,7 +836,9 @@ const Biometrics = () => {
     );
   }
 
-  // O-02 · Create your passkey
+  // O-02 · Create your passkey, or what to do first on a phone with no lock
+  const needsScreenLock = phoneLock === 'none';
+  const usesScreenLock = phoneLock === 'screenLock';
   return (
     <Box flex={1} backgroundColor="surfaceBase">
       <StatusBar style={statusBarStyle} />
@@ -741,23 +859,60 @@ const Biometrics = () => {
           </Box>
         )}
         <Box style={isNewWallet ? styles.setupTitleAfterStep : styles.setupTitle}>
-          <SetupTitle title="Create your passkey">
-            Your phone will ask to save it for Latch. Confirm with {biometricLabel}.
-          </SetupTitle>
-        </Box>
-        <Box style={styles.setupStack}>
-          <IconPoint icon="devices" title={`Works on ${OTHER_DEVICES}`}>
-            {OTHER_DEVICES_HINT}
-          </IconPoint>
-          {isNewWallet && (
-            <Note icon="key" title="It’s also your account’s first key">
-              It approves every payment. You can add a backup key later.
-            </Note>
+          {needsScreenLock ? (
+            <SetupTitle title="Set a screen lock first">
+              It keeps your passkey safe on this phone.
+            </SetupTitle>
+          ) : (
+            <SetupTitle title="Create your passkey">
+              {usesScreenLock
+                ? SCREEN_LOCK_COPY.subtitle
+                : `Your phone will ask to save it for Latch. Confirm with ${biometricLabel}.`}
+            </SetupTitle>
           )}
         </Box>
+        {needsScreenLock ? (
+          <Box style={styles.setupStack}>
+            {Platform.OS === 'ios' ? (
+              <IconPoint icon="lock" title="Add a passcode">
+                {`In your iPhone’s Settings, open ${biometricLabel === 'Touch ID' ? 'Touch ID' : 'Face ID'} & Passcode. Then come back here.`}
+              </IconPoint>
+            ) : (
+              <IconPoint icon="lock" title="Add a PIN, pattern or password">
+                Find it under Security in your phone’s Settings. Then come back here.
+              </IconPoint>
+            )}
+            <Note icon="key" title="It protects your passkey">
+              No one can use it without unlocking this phone first.
+            </Note>
+          </Box>
+        ) : (
+          <Box style={styles.setupStack}>
+            {usesScreenLock && (
+              <IconPoint icon="lock" title={SCREEN_LOCK_COPY.title}>
+                {SCREEN_LOCK_COPY.hint}
+              </IconPoint>
+            )}
+            <IconPoint
+              icon="devices"
+              title={usesScreenLock ? SCREEN_LOCK_COPY.devicesTitle : `Works on ${OTHER_DEVICES}`}
+            >
+              {usesScreenLock ? SCREEN_LOCK_COPY.devicesHint : OTHER_DEVICES_HINT}
+            </IconPoint>
+            {isNewWallet && (
+              <Note icon="key" title="It’s also your account’s first key">
+                It approves every payment. You can add a backup key later.
+              </Note>
+            )}
+          </Box>
+        )}
       </ScrollView>
       <Box px="l" pt="m" style={{ paddingBottom: Math.max(insets.bottom, 24) }}>
-        <SetupButton label="Create passkey" busy={isProcessing} onPress={provisionAndContinue} />
+        {needsScreenLock ? (
+          <SetupButton label="Open Settings" onPress={openScreenLockSettings} />
+        ) : (
+          <SetupButton label="Create passkey" busy={isProcessing} onPress={provisionAndContinue} />
+        )}
       </Box>
     </Box>
   );
@@ -815,6 +970,11 @@ const styles = StyleSheet.create({
     width: 115,
     height: 115,
     borderRadius: 24,
+  },
+  unlockGlyph: {
+    width: 64,
+    height: 64,
+    tintColor: '#FFC508',
   },
   unlockTitle: {
     marginTop: 32,

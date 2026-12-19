@@ -10,6 +10,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Dimensions, Modal, StyleSheet, TouchableOpacity, Vibration, View } from 'react-native';
+import { confirmWithPhoneLock, hasAppPin } from '@/src/lib/app-pin';
 import { hashPin } from '@/src/lib/hash-pin';
 
 const PIN_LENGTH = 4;
@@ -49,6 +50,9 @@ export default function TxAuthModal({
   const { width } = Dimensions.get('window');
 
   const [mode, setMode] = useState<'choice' | 'pin'>('choice');
+  // null until we know, and nothing can be confirmed until then. With no Latch
+  // PIN, the phone's own lock confirms instead.
+  const [hasPin, setHasPin] = useState<boolean | null>(null);
   const [biometricLabel, setBiometricLabel] = useState('Biometrics');
   const [biometricIcon, setBiometricIcon] = useState<'scan' | 'finger-print'>('scan');
   const [hasBiometrics, setHasBiometrics] = useState(false);
@@ -68,8 +72,10 @@ export default function TxAuthModal({
     setPinError(false);
     setAttempts(0);
     setLockedUntil(null);
+    setHasPin(null);
 
     const detect = async () => {
+      const pinSet = await hasAppPin();
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
       const isEnrolled = await LocalAuthentication.isEnrolledAsync();
       const available = hasHardware && isEnrolled;
@@ -86,8 +92,9 @@ export default function TxAuthModal({
         }
         setMode('choice');
       } else {
-        setMode('pin');
+        setMode(pinSet ? 'pin' : 'choice');
       }
+      setHasPin(pinSet);
     };
     detect();
   }, [visible]);
@@ -123,6 +130,11 @@ export default function TxAuthModal({
     } else {
       setMode('pin');
     }
+  };
+
+  // Stays open on a cancelled prompt, so they can try again or cancel.
+  const handlePhoneLock = async () => {
+    if (await confirmWithPhoneLock(promptMessage)) onResult(true);
   };
 
   const handlePinKey = useCallback(
@@ -191,7 +203,19 @@ export default function TxAuthModal({
                 {promptMessage}
               </Text>
 
-              {hasBiometrics && (
+              {hasPin === false && (
+                // When signing raises the phone's own prompt, that is the check.
+                <Button
+                  label="Confirm"
+                  variant="primary"
+                  leftIcon={
+                    <Ionicons name="checkmark" size={20} color={theme.colors.black} />
+                  }
+                  onPress={signingPromptsForBiometrics ? () => onResult(true) : handlePhoneLock}
+                  mb="m"
+                />
+              )}
+              {hasPin && hasBiometrics && (
                 <Button
                   label={signingPromptsForBiometrics ? 'Confirm' : `Use ${biometricLabel}`}
                   variant="primary"
@@ -206,15 +230,17 @@ export default function TxAuthModal({
                   mb="m"
                 />
               )}
-              <Button
-                label="Use PIN"
-                variant="outline"
-                leftIcon={
-                  <Ionicons name="keypad-outline" size={20} color={theme.colors.textPrimary} />
-                }
-                onPress={() => setMode('pin')}
-                mb="s"
-              />
+              {hasPin && (
+                <Button
+                  label="Use PIN"
+                  variant="outline"
+                  leftIcon={
+                    <Ionicons name="keypad-outline" size={20} color={theme.colors.textPrimary} />
+                  }
+                  onPress={() => setMode('pin')}
+                  mb="s"
+                />
+              )}
               <Button label="Cancel" variant="ghost" onPress={() => onResult(false)} />
             </>
           ) : (

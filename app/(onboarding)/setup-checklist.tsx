@@ -12,7 +12,7 @@ import { Card, StatusRow, TextLink } from '@/src/components/onboarding/Onboardin
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { EMAIL_BACKUP_LIVE } from '@/src/constants/constants';
-import { PHONE_ONLY_NAME, usePasskeyHome } from '@/src/lib/passkey-store-name';
+import { passkeyHomeCaption, usePasskeyHome } from '@/src/lib/passkey-store-name';
 import { useRouter, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
@@ -78,7 +78,7 @@ const SetupChecklist = () => {
           <StatusRow
             status="done"
             title="Create your passkey"
-            caption={passkeyHome === PHONE_ONLY_NAME ? 'On this phone only' : `Saved in ${passkeyHome}`}
+            caption={passkeyHomeCaption(passkeyHome)}
           />
           <StatusRow
             status="pending"

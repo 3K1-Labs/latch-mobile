@@ -110,11 +110,14 @@ function buildCoseEC2Key(xBytes: Uint8Array, yBytes: Uint8Array): Uint8Array {
   ]);
 }
 
-function buildAuthData(credentialId: Uint8Array, coseKeyBytes: Uint8Array): Uint8Array {
+function buildAuthData(
+  credentialId: Uint8Array,
+  coseKeyBytes: Uint8Array,
+  aaguid = new Uint8Array(16), // zero
+): Uint8Array {
   const rpIdHash = new Uint8Array(32).fill(0xab);
   const flags = Uint8Array.from([0x45]); // UP | UV | AT
   const signCount = new Uint8Array(4); // zero
-  const aaguid = new Uint8Array(16); // zero
   const credIdLen = Uint8Array.from([(credentialId.length >> 8) & 0xff, credentialId.length & 0xff]);
   return concat(rpIdHash, flags, signCount, aaguid, credIdLen, credentialId, coseKeyBytes);
 }
@@ -135,7 +138,8 @@ describe('createPlatformPasskeyCredential', () => {
   it('extracts the public key from attestationObject when response.publicKey is absent (iOS path)', async () => {
     const { xBytes, yBytes, expectedUncompressedHex } = generateP256KeyPair();
     const coseKey = buildCoseEC2Key(xBytes, yBytes);
-    const authData = buildAuthData(credentialId, coseKey);
+    const onePassword = Buffer.from('bada5566a7aa401fbd9645619a55120d', 'hex');
+    const authData = buildAuthData(credentialId, coseKey, new Uint8Array(onePassword));
     const attestationObject = buildAttestationObject(authData);
 
     (Passkey.create as jest.Mock).mockResolvedValue({
@@ -156,6 +160,7 @@ describe('createPlatformPasskeyCredential', () => {
       challenge: new Uint8Array(32),
     });
 
+    expect(result.aaguid).toBe('bada5566-a7aa-401f-bd96-45619a55120d');
     expect(result.publicKeyHex).toBe(expectedUncompressedHex);
     expect(result.credentialId).toBe(Buffer.from(credentialId).toString('hex'));
     expect(result.keyDataHex).toBe(expectedUncompressedHex + Buffer.from(credentialId).toString('hex'));
@@ -169,7 +174,7 @@ describe('createPlatformPasskeyCredential', () => {
       rawId: b64uEncode(credentialId),
       response: {
         clientDataJSON: b64uEncode('{}'),
-        // Deliberately garbage — must not be touched when response.publicKey is present.
+        // Deliberately garbage — must not fail the passkey when response.publicKey is present.
         attestationObject: b64uEncode(new Uint8Array([0xff, 0xff, 0xff])),
         publicKey: b64uEncode(new Uint8Array(spkiDer)),
       },
@@ -184,6 +189,7 @@ describe('createPlatformPasskeyCredential', () => {
       challenge: new Uint8Array(32),
     });
 
+    expect(result.aaguid).toBeUndefined();
     expect(result.publicKeyHex).toBe(expectedUncompressedHex);
   });
 

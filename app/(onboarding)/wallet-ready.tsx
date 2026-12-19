@@ -9,12 +9,13 @@ import { Card, InfoRow } from '@/src/components/onboarding/OnboardingParts';
 import { SetupButton, SetupHeading } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import { usePasskeyHome } from '@/src/lib/passkey-store-name';
+import { getStoredPasskeyLabel } from '@/src/lib/provision-passkey';
 import { shortenAddress } from '@/src/utils';
 import { copyToClipboard } from '@/src/utils/copy-to-clipboard';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,6 +25,13 @@ const WalletReady = () => {
   const insets = useSafeAreaInsets();
   const { accountAddress } = useLocalSearchParams<{ accountAddress?: string }>();
   const passkeyHome = usePasskeyHome();
+  // The name to look for in the password manager.
+  const [passkeyName, setPasskeyName] = useState<string | null>(null);
+  useEffect(() => {
+    getStoredPasskeyLabel(0)
+      .then((stored) => setPasskeyName(stored?.passkeyName ?? null))
+      .catch(() => {});
+  }, []);
 
   return (
     <Box flex={1} backgroundColor="surfaceBase">
@@ -43,7 +51,8 @@ const WalletReady = () => {
         <Box style={styles.stack}>
           <Card padded={false}>
             <InfoRow label="Keys" value="1 · Your passkey" />
-            <InfoRow label="Passkey saved in" value={passkeyHome} />
+            {passkeyName && <InfoRow label="Passkey name" value={passkeyName} />}
+            {passkeyHome && <InfoRow label="Passkey saved in" value={passkeyHome} />}
             <InfoRow label="Approvals needed" value="1 of 1" />
             <InfoRow
               label="Address"

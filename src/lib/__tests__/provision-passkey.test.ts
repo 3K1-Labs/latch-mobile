@@ -112,6 +112,8 @@ const platformCredential = {
   keyDataHex: '04' + '33'.repeat(64) + 'ccdd',
 };
 
+jest.mock('../passkey-provider', () => ({ savePasskeyProvider: jest.fn() }));
+
 jest.mock('../platform-passkey', () => ({
   isPlatformPasskeySupported: jest.fn(() => true),
   createPlatformPasskeyCredential: jest.fn(),

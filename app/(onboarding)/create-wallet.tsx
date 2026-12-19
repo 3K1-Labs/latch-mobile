@@ -14,7 +14,6 @@ import {
   SetupHeading,
 } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
-import { PASSKEY_STORE_NAME } from '@/src/lib/passkey-store-name';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
@@ -65,7 +64,7 @@ const CreateWallet = () => {
           <IconPoint icon="noWriting" title="Nothing to write down">
             No 12 secret words to lose.
           </IconPoint>
-          <IconPoint icon="cloudBackup" title={`Backed up to ${PASSKEY_STORE_NAME}`}>
+          <IconPoint icon="cloudBackup" title="Saved with your passwords">
             Sign back in on a new phone.
           </IconPoint>
           <IconPoint icon="private" title="Only you hold it">
