@@ -599,7 +599,7 @@ const Home = () => {
           ))}
         </Box>
 
-        <HomeBanners />
+        <HomeBanners swapInHistory={transactions?.some((t) => t.txType === 'swap') ?? false} />
 
         {(portfolio ?? []).length > 0 && (
           <Box paddingHorizontal="l" style={styles.section}>
