@@ -26,10 +26,11 @@ import LoadingBlur from '@/src/components/shared/LoadingBlur';
 import Text from '@/src/components/shared/Text';
 import * as Sentry from '@sentry/react-native';
 
-import { lookupWalletByPasskey } from '@/src/api/passkey-credential';
+import { lookupWalletByPasskey, PasskeyCredentialLookupError } from '@/src/api/passkey-credential';
 import { getNetworkId } from '@/src/constants/config';
 import { holdSignIn } from '@/src/lib/pending-sign-in';
 import { isPlatformPasskeySupported } from '@/src/lib/platform-passkey';
+import { classifyPasskeyFailure } from '@/src/lib/provision-passkey';
 import { signInToExistingWalletWithPlatformPasskey } from '@/src/lib/wallet-auth';
 // import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
@@ -41,6 +42,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Theme } from '@/src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
+
+const isOffline = (e: any) => /network error|timed out/i.test(String(e?.message));
+const OFFLINE_MESSAGE = 'We couldn’t connect. Check your internet and try again.';
 
 const SignInPasskey = () => {
   const statusBarStyle = useStatusBarStyle();
@@ -90,18 +94,22 @@ const SignInPasskey = () => {
    */
   const completeSignIn = async (
     smartAccountAddress: string,
-    discovered?: { label: string; seq: number },
+    discovered?: { label: string; seq: number; credentialIdHex: string },
   ) => {
     setError(null);
     setIsLoading(true);
     try {
-      const result = await signInToExistingWalletWithPlatformPasskey(smartAccountAddress);
+      const result = await signInToExistingWalletWithPlatformPasskey(
+        smartAccountAddress,
+        discovered?.credentialIdHex,
+      );
 
       // Saved to this phone only once a PIN is set (see set-pin.tsx), so closing
       // the app on the PIN page can't leave an account nobody can unlock.
       await holdSignIn({ smartAccountAddress, result, discovered });
       router.push({ pathname: '/(onboarding)/set-pin', params: { from: 'sign-in' } });
     } catch (e: any) {
+      if (classifyPasskeyFailure(e) === 'cancelled') return;
       // Same reasoning as deploy-account: this is where a passkey sign-in
       // failure stops. The address is a public C-address, and it is the one
       // thing that makes a report actionable — it says which account the OS
@@ -110,7 +118,11 @@ const SignInPasskey = () => {
         tags: { scope: 'sign-in-passkey', network: getNetworkId() },
         extra: { smartAccountAddress },
       });
-      setError(e?.message ?? 'Sign in failed. Please try again.');
+      setError(
+        isOffline(e)
+          ? OFFLINE_MESSAGE
+          : 'We found your wallet but couldn’t confirm your passkey. Please try again.',
+      );
     } finally {
       setIsLoading(false);
     }
@@ -134,13 +146,28 @@ const SignInPasskey = () => {
       // for the second ceremony completeSignIn is about to run, not still
       // "Looking for your wallet".
       setIsDiscovering(false);
-      await completeSignIn(found.smartAccountAddress, { label: found.label, seq: found.seq });
+      await completeSignIn(found.smartAccountAddress, {
+        label: found.label,
+        seq: found.seq,
+        credentialIdHex: found.credentialIdHex,
+      });
     } catch (e: any) {
+      if (classifyPasskeyFailure(e) === 'cancelled') {
+        setIsDiscovering(false);
+        return;
+      }
       Sentry.captureException(e instanceof Error ? e : new Error(String(e?.message ?? e)), {
         tags: { scope: 'sign-in-passkey-discovery', network: getNetworkId() },
       });
+      // The passkey worked but the server has no account for it, for example
+      // because its setup was never finished.
+      const notLinked = e instanceof PasskeyCredentialLookupError && e.status < 500;
       setError(
-        "Couldn't find a wallet with a passkey on this device. Make sure you're using the same Google or iCloud account.",
+        isOffline(e)
+          ? OFFLINE_MESSAGE
+          : notLinked
+            ? 'That passkey isn’t linked to a wallet. If you have another Latch passkey, try that one.'
+            : 'We couldn’t find your wallet. Please try again.',
       );
       setIsDiscovering(false);
     }

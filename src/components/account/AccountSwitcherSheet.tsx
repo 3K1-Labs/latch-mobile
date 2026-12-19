@@ -648,7 +648,10 @@ const AccountSwitcherSheet = ({
         return;
       }
 
-      const result = await signInToExistingWalletWithPlatformPasskey(found.smartAccountAddress);
+      const result = await signInToExistingWalletWithPlatformPasskey(
+        found.smartAccountAddress,
+        found.credentialIdHex,
+      );
 
       const listIndex = accounts.length;
       // signInToExistingWalletWithPlatformPasskey ran under PASSKEY_RP_ID, so

@@ -300,9 +300,14 @@ export interface NewDevicePasskeySignInResult {
  * the store), this only needs the smart account address — the caller
  * supplies it (e.g. pasted in on a "Sign in with passkey" screen) and gets
  * back everything needed to bootstrap a local WalletAccount afterwards.
+ *
+ * Pass `credentialIdHex` when the lookup already found which passkey was
+ * picked. Without it the OS offers every Latch passkey again, and picking a
+ * different one fails verification against this account.
  */
 export async function signInToExistingWalletWithPlatformPasskey(
   smartAccountAddress: string,
+  credentialIdHex?: string,
 ): Promise<NewDevicePasskeySignInResult> {
   const network = await findDeployedNetwork(smartAccountAddress);
   if (!network) {
@@ -325,7 +330,11 @@ export async function signInToExistingWalletWithPlatformPasskey(
   // Dynamic import: keeps react-native-passkey's native module out of every
   // consumer of this file unless a platform-passkey sign-in is actually run.
   const { signWithPlatformPasskey } = await import('./platform-passkey');
-  const sig = await signWithPlatformPasskey({ rpId: PASSKEY_RP_ID, challenge: nonceBytes });
+  const sig = await signWithPlatformPasskey({
+    rpId: PASSKEY_RP_ID,
+    challenge: nonceBytes,
+    allowCredentialIdHex: credentialIdHex,
+  });
   const derSig = compactSigToDER(sig.signature);
 
   const si = await xhrPost('/auth/sign-in', {

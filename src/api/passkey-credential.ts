@@ -42,6 +42,8 @@ export interface PasskeyCredentialRecord {
   smartAccountAddress: string;
   label: string;
   seq: number;
+  /** The passkey the person picked, so the sign-in that follows can ask for that one only. */
+  credentialIdHex: string;
 }
 
 // ─── transport ────────────────────────────────────────────────────────────────
@@ -123,5 +125,6 @@ export async function lookupWalletByPasskey(): Promise<PasskeyCredentialRecord> 
     smartAccountAddress: res.body.data.smart_account_address,
     label: res.body.data.label ?? '',
     seq: res.body.data.seq ?? 0,
+    credentialIdHex: sig.credentialIdHex,
   };
 }
