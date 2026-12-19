@@ -2,12 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
-import { TouchableOpacity } from 'react-native';
+import { Platform, TouchableOpacity } from 'react-native';
 import Toast from 'react-native-toast-message';
 
 import MoonPayAmountSheet, {
   MOONPAY_BASE_CURRENCY,
 } from '@/src/components/onramp/MoonPayAmountSheet';
+import MoonPayWidgetModal from '@/src/components/onramp/MoonPayWidgetModal';
 import BottomSheet from '@/src/components/shared/BottomSheet';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
@@ -37,6 +38,14 @@ const BuyXLMSheet = ({
   const { isDark } = useAppTheme();
   const [amountVisible, setAmountVisible] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  const [widgetUrl, setWidgetUrl] = useState<string | null>(null);
+
+  // Leaving MoonPay ends the whole Buy flow: back to the home screen, not to an
+  // amount the user has already spent.
+  const finishPurchase = () => {
+    setAmountVisible(false);
+    onClose();
+  };
 
   const openMoonPay = async (amount: string) => {
     if (preparing) return;
@@ -58,17 +67,33 @@ const BuyXLMSheet = ({
       });
       return;
     }
-    // Present the browser from the amount screen and only dismiss that screen
-    // once the browser closes. Dismissing it first races the presentation: the
-    // browser ends up presented by a view controller that is already going away,
-    // which leaves a black screen behind the MoonPay sheet.
-    try {
-      await WebBrowser.openBrowserAsync(url, {
-        presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
-      });
-    } finally {
-      setAmountVisible(false);
+    if (Platform.OS === 'android') {
+      // A Custom Tab, not a WebView: Android WebView supports neither Google
+      // Pay nor Google sign-in. This is the same Custom Tab MoonPay's
+      // recommended react-native-inappbrowser-reborn opens, without its extra
+      // native module. On Android the promise resolves as soon as the tab is
+      // open, so the Buy flow underneath is closed at once and the user lands
+      // on the home screen when they leave MoonPay.
+      try {
+        await WebBrowser.openBrowserAsync(url, {
+          showTitle: false,
+          enableBarCollapsing: true,
+          enableDefaultShareMenuItem: false,
+          toolbarColor: theme.colors.mainBackground,
+          // Keep the tab in the app's task: closing it returns to Latch, and
+          // it doesn't linger in recents as a separate MoonPay window.
+          createTask: false,
+        });
+      } finally {
+        finishPurchase();
+      }
+      return;
     }
+    // iOS: a fullscreen WebView modal stacked over the amount screen. The
+    // amount screen and this sheet close only once the widget has finished
+    // sliding away (MoonPayWidgetModal's onDismiss); dismissing a native modal
+    // while the one above it is still animating leaves a black screen behind.
+    setWidgetUrl(url);
   };
 
   return (
@@ -159,6 +184,13 @@ const BuyXLMSheet = ({
         onClose={() => setAmountVisible(false)}
         onContinue={openMoonPay}
         submitting={preparing}
+      />
+      {/* Sibling of the amount screen, presented over it while it is still
+          visible. */}
+      <MoonPayWidgetModal
+        url={widgetUrl}
+        onClose={() => setWidgetUrl(null)}
+        onDismiss={finishPurchase}
       />
     </>
   );
