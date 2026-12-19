@@ -137,7 +137,7 @@ function TokenRow({
       </Box>
       <Box alignItems="flex-end" gap="xs">
         <Text variant="p6" {...font('semibold')} lineHeight={24} letterSpacing={0} color="textPrimary">
-          {showBalance ? `${formatTokenAmount(token.amount)} ${token.code}` : '****'}
+          {showBalance ? formatTokenAmount(token.amount) : '****'}
         </Text>
         <Text variant="p7" lineHeight={18} letterSpacing={0} color="textSubheading">
           {showBalance ? fiatLabel : '****'}
