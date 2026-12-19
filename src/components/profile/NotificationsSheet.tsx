@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useTheme } from '@shopify/restyle';
 import { Image } from 'expo-image';
 import React, { useEffect } from 'react';
@@ -144,7 +145,7 @@ const NotificationsSheet = ({ visible, onClose }: Props) => {
             {iconFor(option.category)}
           </Box>
           <Box flex={1} gap="xs">
-            <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+            <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
               {option.title}
             </Text>
             <Text fontSize={14} lineHeight={19} color="textSubheading">

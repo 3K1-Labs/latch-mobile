@@ -6,6 +6,7 @@
  * `{responsePubkey, responseSignatureB64}` pair the initiator scans.
  */
 
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { PASSKEY_RP_ID } from '@/src/constants/config';
@@ -98,7 +99,7 @@ export default function PairScanQR() {
         >
           <Text
             variant="p6"
-            fontFamily="SFproSemibold"
+            {...font('semibold')}
             style={{ color: theme.colors.buttonLabel }}
           >
             Allow camera
@@ -118,7 +119,7 @@ export default function PairScanQR() {
         <Text
           variant="h10"
           color="textPrimary"
-          fontFamily="SFproSemibold"
+          {...font('semibold')}
           flex={1}
           textAlign="center"
           mr="xl"
@@ -165,7 +166,7 @@ export default function PairScanQR() {
             onPress={() => router.replace('/(tabs)')}
             style={[styles.cta, { marginTop: 24 }]}
           >
-            <Text variant="p6" color="textPrimary" fontFamily="SFproSemibold">
+            <Text variant="p6" color="textPrimary" {...font('semibold')}>
               Done
             </Text>
           </TouchableOpacity>

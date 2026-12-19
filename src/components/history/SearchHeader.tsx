@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Theme } from '@/src/theme/theme';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -167,7 +168,7 @@ const SearchHeader = ({
                   fontSize={14}
                   lineHeight={16}
                   letterSpacing={active ? 0 : 0.14}
-                  fontFamily={active ? 'SFproMedium' : 'SFproRegular'}
+                  {...font(active ? 'medium' : 'regular')}
                   style={{ color: active ? '#000000' : theme.colors.textMuted }}
                 >
                   {label}
@@ -184,7 +185,7 @@ const SearchHeader = ({
                     <Text
                       fontSize={11}
                       lineHeight={14}
-                      fontFamily="SFproSemibold"
+                      {...font('semibold')}
                       style={{ color: active ? '#FFC508' : '#000000' }}
                     >
                       {pendingCount}
@@ -220,7 +221,7 @@ const styles = StyleSheet.create({
     padding: 0,
     fontSize: 14,
     lineHeight: 18,
-    fontFamily: 'SFproRegular',
+    ...font('regular'),
   },
   filterIcon: {
     width: 24,

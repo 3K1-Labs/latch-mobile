@@ -10,6 +10,7 @@
  * shared link / pastes it.
  */
 
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { encodePacketParam, serializePacket, type CosignPacket } from '@/src/lib/cosign-packet';
@@ -69,7 +70,7 @@ const SharePacketModal: React.FC<SharePacketModalProps> = ({ visible, packet, on
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
 
         <Box bg="bg11" style={[styles.card, { borderColor: theme.colors.inputOutline }]}>
-          <Text variant="h10" color="textPrimary" fontFamily="SFproSemibold" mb="xs">
+          <Text variant="h10" color="textPrimary" {...font('semibold')} mb="xs">
             Send to the next owner
           </Text>
           <Text variant="p8" color="textSecondary" textAlign="center" mb="l">

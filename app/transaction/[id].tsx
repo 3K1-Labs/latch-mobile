@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Image } from 'expo-image';
@@ -80,7 +81,7 @@ const Value = ({ children }: { children: React.ReactNode }) => (
     fontSize={14}
     lineHeight={24}
     letterSpacing={0.28}
-    fontFamily="SFproMedium"
+    {...font('medium')}
     color="textPrimary"
     textAlign="right"
     numberOfLines={1}
@@ -161,7 +162,7 @@ const TransactionDetailScreen = () => {
         </Box>
 
         <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
-          <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+          <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
             Transaction Details
           </Text>
           <TouchableOpacity
@@ -191,7 +192,7 @@ const TransactionDetailScreen = () => {
             <Box alignItems="center">
               <Box flexDirection="row" alignItems="flex-end">
                 <Text
-                  fontFamily="SFproSemibold"
+                  {...font('semibold')}
                   fontSize={56}
                   lineHeight={72}
                   letterSpacing={-1.4}
@@ -203,7 +204,7 @@ const TransactionDetailScreen = () => {
                   {parseFloat(amount || '0').toLocaleString('en-US', { maximumFractionDigits: 7 })}
                 </Text>
                 <Text
-                  fontFamily="SFproSemibold"
+                  {...font('semibold')}
                   fontSize={16}
                   lineHeight={24}
                   color="textPrimary"
@@ -240,7 +241,7 @@ const TransactionDetailScreen = () => {
                   </Box>
                 </Box>
                 <Box alignItems="center" style={styles.stepText}>
-                  <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textPrimary">
+                  <Text fontSize={14} lineHeight={22} {...font('medium')} color="textPrimary">
                     {step}
                   </Text>
                   {stepStamp && (
@@ -331,7 +332,7 @@ const TransactionDetailScreen = () => {
                   fontSize={16}
                   lineHeight={24}
                   letterSpacing={0.32}
-                  fontFamily="SFproMedium"
+                  {...font('medium')}
                   color="textPrimary"
                 >
                   Stellar {ACTIVE_NETWORK.network === 'TESTNET' ? 'Testnet' : 'Mainnet'}

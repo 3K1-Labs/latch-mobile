@@ -11,6 +11,7 @@
  * to the next signer), Submit (once threshold is met).
  */
 
+import { font } from '@/src/theme/fonts';
 import { fetchDefaultContextRule } from '@/src/api/account-admin';
 import NicknameModal from '@/src/components/cosign/NicknameModal';
 import OwnerRow from '@/src/components/cosign/OwnerRow';
@@ -494,13 +495,13 @@ const CosignReview = () => {
                   justifyContent="space-between"
                   mb="m"
                 >
-                  <Text variant="p6" color="textPrimary" fontFamily="SFproSemibold">
+                  <Text variant="p6" color="textPrimary" {...font('semibold')}>
                     Approval Progress
                   </Text>
                   <Text
                     variant="p6"
                     color="primary700"
-                    fontFamily="SFproSemibold"
+                    {...font('semibold')}
                     style={{ fontVariant: ['tabular-nums'] }}
                   >
                     {packet.signatures.length} of {packet.threshold}
@@ -531,7 +532,7 @@ const CosignReview = () => {
               </Box>
 
               {/* Owners */}
-              <Text variant="p6" color="textPrimary" fontFamily="SFproSemibold" mb="s">
+              <Text variant="p6" color="textPrimary" {...font('semibold')} mb="s">
                 Owners
               </Text>
               {ownersLoading && owners.length === 0 ? (

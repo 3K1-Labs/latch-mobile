@@ -108,6 +108,22 @@ function extractCosePublicKeyFromAuthData(authData: Uint8Array): Uint8Array {
   return authData.subarray(offset);
 }
 
+/**
+ * The AAGUID: which app saved the passkey (see passkey-provider.ts). For display
+ * only, so anything unexpected gives undefined instead of failing a passkey that
+ * was already created.
+ */
+function readAaguid(attestationObject: string): string | undefined {
+  try {
+    const authData = parseAttestationObjectAuthData(b64uDecode(attestationObject));
+    if (authData.length < 53 || (authData[32] & AT_FLAG) === 0) return undefined;
+    const hex = Buffer.from(authData.subarray(37, 53)).toString('hex');
+    return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+  } catch {
+    return undefined;
+  }
+}
+
 // ─── SPKI DER (Android's response.publicKey) → uncompressed point hex ───────
 // Fixed 26-byte SubjectPublicKeyInfo header for id-ecPublicKey + prime256v1,
 // followed by the 65-byte uncompressed point. This header never varies for
@@ -155,6 +171,8 @@ export interface PlatformPasskeyCredential {
   keyDataHex: string;
   /** uncompressed P-256 pubkey hex alone (130 hex chars, starts with 04). */
   publicKeyHex: string;
+  /** Which app saved it, when the OS says. Display only. */
+  aaguid?: string;
 }
 
 export interface CreatePlatformPasskeyParams {
@@ -219,6 +237,7 @@ export async function createPlatformPasskeyCredential(
     credentialId: credentialIdHex,
     keyDataHex: publicKeyHex + credentialIdHex,
     publicKeyHex,
+    aaguid: readAaguid(result.response.attestationObject),
   };
 }
 

@@ -26,14 +26,12 @@ import LoadingBlur from '@/src/components/shared/LoadingBlur';
 import Text from '@/src/components/shared/Text';
 import * as Sentry from '@sentry/react-native';
 
-import { lookupWalletByPasskey } from '@/src/api/passkey-credential';
-import { getNetworkId, PASSKEY_RP_ID } from '@/src/constants/config';
-import { storePlatformPasskeyCredentialAtIndex } from '@/src/lib/passkey-webauthn';
+import { lookupWalletByPasskey, PasskeyCredentialLookupError } from '@/src/api/passkey-credential';
+import { getNetworkId } from '@/src/constants/config';
+import { holdSignIn } from '@/src/lib/pending-sign-in';
 import { isPlatformPasskeySupported } from '@/src/lib/platform-passkey';
-import { storePasskeyLabel } from '@/src/lib/provision-passkey';
+import { classifyPasskeyFailure } from '@/src/lib/provision-passkey';
 import { signInToExistingWalletWithPlatformPasskey } from '@/src/lib/wallet-auth';
-import { getPasskeyStorageKeys, useWalletStore } from '@/src/store/wallet';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 // import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -41,17 +39,18 @@ import { useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { requestDiscoveryAfterRestore } from '@/src/lib/membership';
 import { Theme } from '@/src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
+
+const isOffline = (e: any) => /network error|timed out/i.test(String(e?.message));
+const OFFLINE_MESSAGE = 'We couldn’t connect. Check your internet and try again.';
 
 const SignInPasskey = () => {
   const statusBarStyle = useStatusBarStyle();
   const theme = useTheme<Theme>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { accounts, appendAccount } = useWalletStore();
 
   const [isLoading, setIsLoading] = useState(false);
   const [isDiscovering, setIsDiscovering] = useState(false);
@@ -89,49 +88,28 @@ const SignInPasskey = () => {
   /**
    * Runs the actual sign-in ceremony once an address is known, however it
    * was found. `discovered` is only present on the no-address path — it's
-   * what the passkey-credentials index returned, and gets persisted locally
+   * what the passkey-credentials index returned, and is saved with the account
    * the same way provisionPasskeyAtIndex would have, so the account's name
    * survives past this one sign-in rather than starting over as "Account N".
    */
   const completeSignIn = async (
     smartAccountAddress: string,
-    discovered?: { label: string; seq: number },
+    discovered?: { label: string; seq: number; credentialIdHex: string },
   ) => {
     setError(null);
     setIsLoading(true);
     try {
-      const result = await signInToExistingWalletWithPlatformPasskey(smartAccountAddress);
-
-      const listIndex = accounts.length;
-      // signInToExistingWalletWithPlatformPasskey ran its ceremony under
-      // PASSKEY_RP_ID, so that is the RP this credential answers to.
-      await storePlatformPasskeyCredentialAtIndex(
-        { credentialId: result.credentialId, keyDataHex: result.keyDataHex },
-        listIndex,
-        PASSKEY_RP_ID,
-      );
-      if (discovered?.label) {
-        await storePasskeyLabel(getPasskeyStorageKeys(listIndex), discovered.label, discovered.seq);
-      }
-
-      await appendAccount(
-        {
-          index: -1,
-          name: discovered?.label || `Account ${listIndex + 1}`,
-          gAddress: '',
-          publicKeyHex: '',
-          smartAccountAddress,
-          image: null,
-          credentialId: result.credentialId,
-          network: result.network,
-        },
-        true,
+      const result = await signInToExistingWalletWithPlatformPasskey(
+        smartAccountAddress,
+        discovered?.credentialIdHex,
       );
 
-      await AsyncStorage.setItem('latch_onboarding_complete', 'true');
-      await requestDiscoveryAfterRestore();
-      router.replace('/(tabs)');
+      // Saved to this phone only once a PIN is set (see set-pin.tsx), so closing
+      // the app on the PIN page can't leave an account nobody can unlock.
+      await holdSignIn({ smartAccountAddress, result, discovered });
+      router.push({ pathname: '/(onboarding)/set-pin', params: { from: 'sign-in' } });
     } catch (e: any) {
+      if (classifyPasskeyFailure(e) === 'cancelled') return;
       // Same reasoning as deploy-account: this is where a passkey sign-in
       // failure stops. The address is a public C-address, and it is the one
       // thing that makes a report actionable — it says which account the OS
@@ -140,7 +118,11 @@ const SignInPasskey = () => {
         tags: { scope: 'sign-in-passkey', network: getNetworkId() },
         extra: { smartAccountAddress },
       });
-      setError(e?.message ?? 'Sign in failed. Please try again.');
+      setError(
+        isOffline(e)
+          ? OFFLINE_MESSAGE
+          : 'We found your wallet but couldn’t confirm your passkey. Please try again.',
+      );
     } finally {
       setIsLoading(false);
     }
@@ -164,35 +146,32 @@ const SignInPasskey = () => {
       // for the second ceremony completeSignIn is about to run, not still
       // "Looking for your wallet".
       setIsDiscovering(false);
-      await completeSignIn(found.smartAccountAddress, { label: found.label, seq: found.seq });
+      await completeSignIn(found.smartAccountAddress, {
+        label: found.label,
+        seq: found.seq,
+        credentialIdHex: found.credentialIdHex,
+      });
     } catch (e: any) {
+      if (classifyPasskeyFailure(e) === 'cancelled') {
+        setIsDiscovering(false);
+        return;
+      }
       Sentry.captureException(e instanceof Error ? e : new Error(String(e?.message ?? e)), {
         tags: { scope: 'sign-in-passkey-discovery', network: getNetworkId() },
       });
+      // The passkey worked but the server has no account for it, for example
+      // because its setup was never finished.
+      const notLinked = e instanceof PasskeyCredentialLookupError && e.status < 500;
       setError(
-        "Couldn't find a wallet with a passkey on this device. Make sure you're using the same Google or iCloud account.",
+        isOffline(e)
+          ? OFFLINE_MESSAGE
+          : notLinked
+            ? 'That passkey isn’t linked to a wallet. If you have another Latch passkey, try that one.'
+            : 'We couldn’t find your wallet. Please try again.',
       );
       setIsDiscovering(false);
     }
   };
-
-  const features: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
-    {
-      icon: 'sparkles',
-      title: 'Zero Typing',
-      body: 'No seed phrases, passwords, or contract addresses to enter.',
-    },
-    {
-      icon: 'shield-checkmark',
-      title: 'Hardware Protected',
-      body: "Your signing key never leaves your device's Secure Enclave.",
-    },
-    {
-      icon: 'cloud-done',
-      title: 'Synced Across Devices',
-      body: 'Backed up with Google Password Manager or iCloud Keychain.',
-    },
-  ];
 
   return (
     <Box flex={1} backgroundColor="surfaceBase">
@@ -212,10 +191,10 @@ const SignInPasskey = () => {
         />
 
         <Box style={styles.title}>
-          <SetupTitle title="Sign In with Passkey">
+          <SetupTitle title="Sign in with your passkey">
             {platformSupported
-              ? 'Restore your wallet using the passkey synced to Google Password Manager or iCloud Keychain.'
-              : "This device doesn't support synced passkeys. Use another recovery method below."}
+              ? 'We’ll look for it in your password manager.'
+              : 'This phone can’t use passkeys, so it can’t open your wallet.'}
           </SetupTitle>
         </Box>
 
@@ -240,53 +219,6 @@ const SignInPasskey = () => {
             >
               <Ionicons name="close" size={18} color={theme.colors.danger900} />
             </TouchableOpacity>
-          </Box>
-        )}
-
-        {platformSupported ? (
-          <Box
-            backgroundColor="inputBox"
-            borderColor="inputOutline"
-            borderWidth={1}
-            style={styles.card}
-          >
-            {features.map((f, i) => (
-              <Box key={f.title}>
-                {i > 0 && <Box height={1} backgroundColor="inputOutline" style={styles.divider} />}
-                <Box flexDirection="row" alignItems="center" gap="m">
-                  <Box alignItems="center" justifyContent="center" style={styles.iconTile}>
-                    <Ionicons name={f.icon} size={18} color="#FFC508" />
-                  </Box>
-                  <Box flex={1}>
-                    <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
-                      {f.title}
-                    </Text>
-                    <Text fontSize={14} lineHeight={20} color="textSubheading">
-                      {f.body}
-                    </Text>
-                  </Box>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        ) : (
-          <Box
-            alignItems="center"
-            backgroundColor="inputBox"
-            borderColor="inputOutline"
-            borderWidth={1}
-            style={styles.card}
-          >
-            <Box alignItems="center" justifyContent="center" style={styles.unsupportedIcon}>
-              <Ionicons name="hardware-chip-outline" size={28} color="#706F6F" />
-            </Box>
-            <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary" textAlign="center">
-              Passkeys Not Supported
-            </Text>
-            <Text fontSize={14} lineHeight={20} color="textSubheading" textAlign="center" mt="xs">
-              This device or operating system does not support synced platform passkeys. You can
-              still access your wallet another way.
-            </Text>
           </Box>
         )}
 
@@ -401,49 +333,13 @@ const SignInPasskey = () => {
 
         <Box flex={1} />
 
-        {platformSupported ? (
-          <Box gap="sm" style={styles.actions}>
+        {platformSupported && (
+          <Box style={styles.actions}>
             <SetupButton
-              label={isDiscovering ? 'Looking for your passkey…' : 'Find My Wallet'}
+              label={isDiscovering ? 'Looking for your passkey…' : 'Find my wallet'}
               onPress={handleUseSyncedPasskey}
               busy={isBusy}
             />
-            <TouchableOpacity
-              accessibilityRole="button"
-              activeOpacity={0.7}
-              onPress={() => router.push('/(onboarding)/import-phrase')}
-              disabled={isBusy}
-              style={styles.link}
-            >
-              <Text fontSize={14} lineHeight={22} color="textSubheading">
-                Don&apos;t have a passkey?{' '}
-                <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textPrimary">
-                  Import Recovery Phrase
-                </Text>
-              </Text>
-            </TouchableOpacity>
-          </Box>
-        ) : (
-          <Box gap="sm" style={styles.actions}>
-            <SetupButton
-              label="Import Recovery Phrase"
-              onPress={() => router.push('/(onboarding)/import-phrase')}
-            />
-            <TouchableOpacity
-              accessibilityRole="button"
-              activeOpacity={0.8}
-              onPress={() =>
-                router.push({
-                  pathname: '/(onboarding)/collect-email',
-                  params: { mode: 'recovery' },
-                })
-              }
-              style={styles.secondaryButton}
-            >
-              <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
-                Recover with Email
-              </Text>
-            </TouchableOpacity>
           </Box>
         )}
       </ScrollView>
@@ -470,43 +366,8 @@ const styles = StyleSheet.create({
     padding: 16,
     backgroundColor: 'rgba(254,95,56,0.08)',
   },
-  card: {
-    marginTop: 32,
-    borderRadius: 24,
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-  },
-  divider: {
-    marginVertical: 16,
-  },
-  iconTile: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: '#1A1A1A',
-  },
-  unsupportedIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: '#1A1A1A',
-    marginBottom: 16,
-  },
   actions: {
     marginTop: 32,
-  },
-  link: {
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  secondaryButton: {
-    height: 48,
-    borderRadius: 100,
-    backgroundColor: '#0F0F0F',
-    borderWidth: 1,
-    borderColor: '#1A1A1A',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });
 

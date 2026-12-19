@@ -9,6 +9,7 @@
  * submit re-reads fetchRuleThreshold); this screen only reflects progress.
  */
 
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { useNow } from '@/src/hooks/use-now';
@@ -148,7 +149,7 @@ export default function PendingApproval() {
         <Text
           variant="h10"
           color="textPrimary"
-          fontFamily="SFproSemibold"
+          {...font('semibold')}
           flex={1}
           textAlign="center"
           mr="xl"
@@ -184,7 +185,7 @@ export default function PendingApproval() {
 
         {requests.map((req) => (
           <Box key={req.id} backgroundColor="bg11" borderRadius={20} padding="m" mb="m">
-            <Text variant="h11" color="textPrimary" fontFamily="SFproSemibold">
+            <Text variant="h11" color="textPrimary" {...font('semibold')}>
               Co-sign request
             </Text>
             <Text variant="p7" color="textSecondary" mt="xs">
@@ -235,7 +236,7 @@ export default function PendingApproval() {
                   ) : (
                     <Text
                       variant="p7"
-                      fontFamily="SFproSemibold"
+                      {...font('semibold')}
                       style={{ color: theme.colors.black }}
                     >
                       Broadcast
@@ -257,7 +258,7 @@ export default function PendingApproval() {
                   ) : (
                     <Text
                       variant="p7"
-                      fontFamily="SFproSemibold"
+                      {...font('semibold')}
                       style={{ color: theme.colors.buttonLabel }}
                     >
                       Approve

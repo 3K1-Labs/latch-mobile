@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { RoundBackButton, SetupButton } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import LoadingBlur from '@/src/components/shared/LoadingBlur';
@@ -233,7 +234,7 @@ const ConfirmSwap = () => {
 
       <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} style={styles.backButton} />
-        <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
           Confirm Swap
         </Text>
       </Box>

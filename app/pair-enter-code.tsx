@@ -10,6 +10,7 @@
  *      add_signer tx is the initiator's responsibility.
  */
 
+import { font } from '@/src/theme/fonts';
 import { ApiError } from '@/src/api/api-error';
 import { getPairCodeMeta, submitPairCodeResponse } from '@/src/api/pair-code';
 import Box from '@/src/components/shared/Box';
@@ -91,7 +92,7 @@ export default function PairEnterCode() {
         <Text
           variant="h10"
           color="textPrimary"
-          fontFamily="SFproSemibold"
+          {...font('semibold')}
           flex={1}
           textAlign="center"
           mr="xl"
@@ -135,7 +136,7 @@ export default function PairEnterCode() {
             >
               <Text
                 variant="p6"
-                fontFamily="SFproSemibold"
+                {...font('semibold')}
                 style={{
                   color:
                     code.length === 6 ? theme.colors.mainBackground : theme.colors.textSecondary,
@@ -163,7 +164,7 @@ export default function PairEnterCode() {
               variant="h11"
               color="textPrimary"
               mt="m"
-              fontFamily="SFproSemibold"
+              {...font('semibold')}
               textAlign="center"
             >
               Sent. Confirm on the other device.
@@ -172,7 +173,7 @@ export default function PairEnterCode() {
               The other device will finish the pairing on-chain. You can close this screen.
             </Text>
             <TouchableOpacity onPress={() => router.replace('/(tabs)')} style={styles.cta}>
-              <Text variant="p6" color="textPrimary" fontFamily="SFproSemibold">
+              <Text variant="p6" color="textPrimary" {...font('semibold')}>
                 Done
               </Text>
             </TouchableOpacity>
@@ -224,7 +225,7 @@ const styles = StyleSheet.create({
     fontSize: 36,
     letterSpacing: 8,
     textAlign: 'center',
-    fontFamily: 'SFproSemibold',
+    ...font('semibold'),
     paddingVertical: 20,
     borderRadius: 16,
     borderWidth: 1,

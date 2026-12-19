@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useTheme } from '@shopify/restyle';
 import * as Clipboard from 'expo-clipboard';
 import React from 'react';
@@ -54,7 +55,7 @@ const URLInputSheet = ({ url, onChangeUrl, onConnect, isConnecting = false }: UR
             flex: 1,
             color: theme.colors.textPrimary,
             fontSize: 16,
-            fontFamily: 'SFproRegular',
+            ...font('regular'),
             width: '100%',
           }}
         />

@@ -20,6 +20,12 @@
 
 import type { SessionKey, SessionKeyAction } from '@/src/store/permissions';
 
+/**
+ * Turn on only when PHASE 2 ships. Until then the UI says "Coming soon" and
+ * won't create keys, so nobody relies on limits that nothing enforces.
+ */
+export const SESSION_KEYS_LIVE: boolean = false;
+
 export interface CreateSessionKeyParams {
   name: string;
   allowedActions: SessionKeyAction[];

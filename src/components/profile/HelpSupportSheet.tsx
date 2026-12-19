@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
 import React from 'react';
@@ -45,7 +46,7 @@ const HelpSupportSheet = ({ visible, onClose }: Props) => {
           style={styles.header}
         >
           <RoundBackButton onPress={onClose} />
-          <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+          <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
             Help &amp; Support
           </Text>
           <Box width={40} />
@@ -54,7 +55,7 @@ const HelpSupportSheet = ({ visible, onClose }: Props) => {
       contentContainerStyle={styles.content}
     >
       <Box gap="s" mb="l">
-        <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
           Need a hand?
         </Text>
         <Text fontSize={14} lineHeight={20} letterSpacing={0.14} color="textSubheading">

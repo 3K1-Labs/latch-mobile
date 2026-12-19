@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import * as Haptics from 'expo-haptics';
@@ -95,10 +96,10 @@ const ApprovalSlider: React.FC<ApprovalSliderProps> = ({ value, total, onChange 
       style={styles.card}
     >
       <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-        <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textSubheading">
+        <Text fontSize={16} lineHeight={24} {...font('medium')} color="textSubheading">
           Approvals Required
         </Text>
-        <Text fontSize={12} lineHeight={18} fontFamily="SFproMedium" color="textSubheading">
+        <Text fontSize={12} lineHeight={18} {...font('medium')} color="textSubheading">
           {value} of {total}
         </Text>
       </Box>

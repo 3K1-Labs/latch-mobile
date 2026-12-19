@@ -5,6 +5,7 @@ import { ActivityIndicator } from 'react-native';
 
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
+import { font } from '@/src/theme/fonts';
 import { Theme } from '@/src/theme/theme';
 
 export type StepStatus = 'done' | 'active' | 'pending' | 'error';
@@ -17,11 +18,10 @@ export interface DeployStep {
 
 interface Props {
   steps: DeployStep[];
-  // When reduced motion is on, the active step shows a static dot instead of a spinner.
   reduceMotion?: boolean;
 }
 
-const INDICATOR = 28;
+const INDICATOR = 24;
 
 const StepIndicator = ({
   status,
@@ -38,11 +38,11 @@ const StepIndicator = ({
         width={INDICATOR}
         height={INDICATOR}
         borderRadius={INDICATOR / 2}
-        backgroundColor="primary700"
+        backgroundColor="timelineDone"
         justifyContent="center"
         alignItems="center"
       >
-        <Ionicons name="checkmark" size={16} color={theme.colors.black} />
+        <Ionicons name="checkmark" size={15} color={theme.colors.timelineDoneIcon} />
       </Box>
     );
   }
@@ -57,78 +57,83 @@ const StepIndicator = ({
         justifyContent="center"
         alignItems="center"
       >
-        <Ionicons name="close" size={16} color={theme.colors.textWhite} />
+        <Ionicons name="close" size={15} color={theme.colors.textWhite} />
       </Box>
     );
   }
 
   if (status === 'active') {
     return (
-      <Box
-        width={INDICATOR}
-        height={INDICATOR}
-        // borderRadius={INDICATOR / 2}
-        // borderWidth={2}
-        // borderColor="primary700"
-        justifyContent="center"
-        alignItems="center"
-      >
+      <Box width={INDICATOR} height={INDICATOR} justifyContent="center" alignItems="center">
         {reduceMotion ? (
-          <Box width={10} height={10} borderRadius={5} backgroundColor="primary700" />
+          <Box width={10} height={10} borderRadius={5} backgroundColor="textPrimary" />
         ) : (
-          <ActivityIndicator size="small" color={theme.colors.primary700} />
+          <ActivityIndicator size="small" color={theme.colors.textPrimary} />
         )}
       </Box>
     );
   }
 
-  // pending
   return (
     <Box
       width={INDICATOR}
       height={INDICATOR}
       borderRadius={INDICATOR / 2}
       borderWidth={2}
-      borderColor="gray800"
+      borderColor="inputOutline"
     />
   );
 };
 
-const DeployTimeline = ({ steps, reduceMotion }: Props) => {
-  return (
-    <Box>
-      {steps.map((step, index) => {
-        const isLast = index === steps.length - 1;
-        const connectorColor = step.status === 'done' ? 'primary700' : 'gray800';
-
-        return (
-          <Box key={step.label} flexDirection="row">
-            <Box alignItems="center" width={INDICATOR}>
-              <StepIndicator status={step.status} reduceMotion={reduceMotion} />
-              {!isLast && (
-                <Box width={2} height={28} backgroundColor={connectorColor} marginTop="xs" />
-              )}
-            </Box>
-
-            <Box marginLeft="m" flex={1} marginBottom={isLast ? 'none' : 'm'}>
-              <Text
-                variant="h11"
-                fontWeight="700"
-                color={step.status === 'pending' ? 'textSecondary' : 'textPrimary'}
-              >
-                {step.label}
-              </Text>
-              {step.caption ? (
-                <Text variant="p7" color="textSecondary" mt="xs">
-                  {step.caption}
-                </Text>
-              ) : null}
-            </Box>
+/**
+ * Setup progress as a vertical timeline: a mark per step, joined by a line
+ * that fills in as each step finishes.
+ */
+const DeployTimeline = ({ steps, reduceMotion }: Props) => (
+  <Box>
+    {steps.map((step, index) => {
+      const isLast = index === steps.length - 1;
+      return (
+        <Box
+          key={step.label}
+          flexDirection="row"
+          accessible
+          accessibilityLabel={`${step.label}${step.caption ? `. ${step.caption}` : ''}`}
+          accessibilityState={{ busy: step.status === 'active', checked: step.status === 'done' }}
+        >
+          <Box alignItems="center" width={INDICATOR}>
+            <StepIndicator status={step.status} reduceMotion={reduceMotion} />
+            {!isLast && (
+              <Box
+                flex={1}
+                width={2}
+                borderRadius={1}
+                style={{ marginVertical: 4, minHeight: 16 }}
+                backgroundColor={step.status === 'done' ? 'timelineDone' : 'inputOutline'}
+              />
+            )}
           </Box>
-        );
-      })}
-    </Box>
-  );
-};
+
+          <Box flex={1} marginLeft="m" style={{ paddingBottom: isLast ? 0 : 44, gap: 2 }}>
+            <Text
+              variant="p6"
+              lineHeight={24}
+              letterSpacing={0}
+              {...font('medium')}
+              color={step.status === 'pending' ? 'textSubheading' : 'textPrimary'}
+            >
+              {step.label}
+            </Text>
+            {step.caption ? (
+              <Text variant="p7" lineHeight={20} letterSpacing={0} color="textSubheading">
+                {step.caption}
+              </Text>
+            ) : null}
+          </Box>
+        </Box>
+      );
+    })}
+  </Box>
+);
 
 export default DeployTimeline;

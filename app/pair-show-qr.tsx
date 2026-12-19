@@ -8,6 +8,7 @@
  * signature, and drives the on-chain admin tx (same as link-code mode).
  */
 
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { fetchDefaultContextRule } from '@/src/api/account-admin';
@@ -117,7 +118,7 @@ export default function PairShowQR() {
         <TouchableOpacity onPress={() => router.back()} hitSlop={8} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
-        <Text variant="h10" color="textPrimary" fontFamily="SFproSemibold" flex={1} textAlign="center" mr="xl">
+        <Text variant="h10" color="textPrimary" {...font('semibold')} flex={1} textAlign="center" mr="xl">
           Pairing QR
         </Text>
       </Box>
@@ -140,7 +141,7 @@ export default function PairShowQR() {
             }}
             style={[styles.cta, { backgroundColor: theme.colors.buttonBg }]}
           >
-            <Text variant="p6" fontFamily="SFproSemibold" style={{ color: theme.colors.buttonLabel }}>
+            <Text variant="p6" {...font('semibold')} style={{ color: theme.colors.buttonLabel }}>
               Scan response
             </Text>
           </TouchableOpacity>
@@ -175,11 +176,11 @@ export default function PairShowQR() {
       {stage.kind === 'done' && (
         <Box flex={1} justifyContent="center" alignItems="center">
           <Ionicons name="checkmark-circle" size={48} color={theme.colors.textPrimary} />
-          <Text variant="h11" color="textPrimary" mt="m" fontFamily="SFproSemibold">
+          <Text variant="h11" color="textPrimary" mt="m" {...font('semibold')}>
             Device paired
           </Text>
           <TouchableOpacity onPress={() => router.replace('/(tabs)')} style={[styles.cta, { marginTop: 24 }]}>
-            <Text variant="p6" color="textPrimary" fontFamily="SFproSemibold">
+            <Text variant="p6" color="textPrimary" {...font('semibold')}>
               Done
             </Text>
           </TouchableOpacity>

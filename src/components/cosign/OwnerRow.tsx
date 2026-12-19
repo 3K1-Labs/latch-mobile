@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { Theme } from '@/src/theme/theme';
@@ -46,7 +47,7 @@ const OwnerRow: React.FC<Props> = ({ label, isYou, approved, onEditNickname }) =
       </Box>
 
       <Box flex={1} flexDirection="row" alignItems="center">
-        <Text variant="p6" color="textPrimary" fontFamily="SFproSemibold" numberOfLines={1}>
+        <Text variant="p6" color="textPrimary" {...font('semibold')} numberOfLines={1}>
           {label}
         </Text>
         {!isYou && onEditNickname && (

@@ -1,4 +1,5 @@
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
+import { font } from '@/src/theme/fonts';
 import { logout } from '@/src/api/latch-auth';
 import AccountSwitcherSheet from '@/src/components/account/AccountSwitcherSheet';
 import { RoundBackButton } from '@/src/components/onboarding/SetupChrome';
@@ -6,13 +7,13 @@ import AboutSheet from '@/src/components/profile/AboutSheet';
 import NotificationsSheet from '@/src/components/profile/NotificationsSheet';
 import AppearanceSheet from '@/src/components/profile/AppearanceSheet';
 import AddressBookSheet from '@/src/components/profile/AddressBookSheet';
-import BackupSheet from '@/src/components/profile/BackupSheet';
 import CurrencySheet from '@/src/components/profile/CurrencySheet';
 import DrawerProfileHeader from '@/src/components/profile/DrawerProfileHeader';
 import HelpSupportSheet from '@/src/components/profile/HelpSupportSheet';
 import LogoutPromptSheet from '@/src/components/profile/LogoutPromptSheet';
 import NetworkSheet from '@/src/components/profile/NetworkSheet';
 import PermissionsSheet from '@/src/components/profile/PermissionsSheet';
+import { SESSION_KEYS_LIVE } from '@/src/lib/permissions-service';
 import { LATCH_PRIVACY_URL } from '@/src/constants/constants';
 import { openInAppBrowser } from '@/src/lib/open-in-app-browser';
 import RecoveryPhraseSheet from '@/src/components/profile/RecoveryPhraseSheet';
@@ -81,7 +82,6 @@ const Settings = () => {
   const [helpSupportVisible, setHelpSupportVisible] = useState(false);
   const [aboutVisible, setAboutVisible] = useState(false);
   const [logoutVisible, setLogoutVisible] = useState(false);
-  const [backupVisible, setBackupVisible] = useState(false);
 
   const activeAccount = accounts[activeAccountIndex];
   const isPasskeyAccount = !activeAccount?.gAddress;
@@ -119,7 +119,7 @@ const Settings = () => {
 
       <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} style={styles.back} />
-        <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
           Settings
         </Text>
       </Box>
@@ -215,7 +215,6 @@ const Settings = () => {
           onClose={() => setLogoutVisible(false)}
           onConfirm={handleLogout}
         />
-        <BackupSheet visible={backupVisible} onClose={() => setBackupVisible(false)} />
 
         <SettingsSearchContext.Provider value={search}>
           <Box style={styles.groups}>
@@ -254,12 +253,8 @@ const Settings = () => {
               <SettingItem
                 svg={ICONS.toggle}
                 label="Permissions"
+                value={SESSION_KEYS_LIVE ? undefined : 'Coming soon'}
                 onPress={() => setPermissionsVisible(true)}
-              />
-              <SettingItem
-                icon="cloud-upload"
-                label="Wallet Backup"
-                onPress={() => setBackupVisible(true)}
               />
             </SettingsGroup>
 
@@ -346,7 +341,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     // Keeps the bundled SF Pro vertically centred in an iOS TextInput.
     lineHeight: 18,
-    fontFamily: 'SFproRegular',
+    ...font('regular'),
   },
   groups: {
     marginTop: 34,

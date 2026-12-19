@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -139,7 +140,7 @@ const AccountInfo = () => {
 
       <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} style={styles.back} />
-        <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
           Profile
         </Text>
       </Box>
@@ -232,7 +233,7 @@ const AccountInfo = () => {
                   <Text
                     fontSize={18}
                     lineHeight={26}
-                    fontFamily="SFproMedium"
+                    {...font('medium')}
                     color="textPrimary"
                     numberOfLines={1}
                   >
@@ -263,7 +264,7 @@ const AccountInfo = () => {
             <Text
               fontSize={18}
               lineHeight={26}
-              fontFamily="SFproMedium"
+              {...font('medium')}
               color="textPrimary"
               numberOfLines={1}
             >
@@ -357,7 +358,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     // Keeps the bundled SF Pro vertically centred in an iOS TextInput.
     lineHeight: 22,
-    fontFamily: 'SFproMedium',
+    ...font('medium'),
   },
 });
 

@@ -11,7 +11,7 @@
 import * as Sentry from '@sentry/react-native';
 
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
-import { logout, uploadBackup } from '@/src/api/latch-auth';
+import { logout } from '@/src/api/latch-auth';
 import { deploySmartAccount as deploySmartAccountPasskey } from '@/src/api/passkey';
 import { deploySmartAccount as deploySmartAccountEd25519 } from '@/src/api/smart-account';
 import { discoverMigration } from '@/src/lib/migration';
@@ -19,12 +19,12 @@ import { commitPendingAppearance, loadPendingAppearance } from '@/src/lib/wallet
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { SetupButton, SetupHeading } from '@/src/components/onboarding/SetupChrome';
+import { Mascot } from '@/src/components/mascot/Mascot';
 import Box from '@/src/components/shared/Box';
-import DeployTimeline, { type DeployStep, type StepStatus } from '@/src/components/deploy/DeployTimeline';
+import DeployTimeline, { type StepStatus } from '@/src/components/deploy/DeployTimeline';
+import { passkeyHomeCaption, usePasskeyHome } from '@/src/lib/passkey-store-name';
 import {
   getStoredPasskeyLabel,
-  notifyIfDeviceOnly,
-  notifyIfWeakBiometricGate,
   provisionPasskeyAtIndex,
 } from '@/src/lib/provision-passkey';
 import { getNetworkId } from '@/src/constants/config';
@@ -41,7 +41,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Image } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Stage =
@@ -120,8 +120,6 @@ async function getOrCreatePasskeyCredentials(): Promise<{
   // as a fallback for credentials missing at deploy time (direct deep-link,
   // retry after wipe). See provision-passkey.ts.
   const provisioned = await provisionPasskeyAtIndex(0, { requireBiometric: useBiometric });
-  notifyIfDeviceOnly(provisioned);
-  notifyIfWeakBiometricGate(provisioned);
 
   return {
     credentialId: provisioned.credentialId,
@@ -133,6 +131,7 @@ async function getOrCreatePasskeyCredentials(): Promise<{
 
 const DeployAccount = () => {
   const statusBarStyle = useStatusBarStyle();
+  const passkeyHome = usePasskeyHome();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   // `flow === 'shared'` means this is a multisig onboarding: deploy the creator's
@@ -142,7 +141,6 @@ const DeployAccount = () => {
   const { setActiveWallet, setSmartAccountAddress, accounts } = useWalletStore();
 
   const [stage, setStage] = useState<Stage>('auth');
-  const [errorMsg, setErrorMsg] = useState('');
   //  const [smartAccountAddress, setLocalSmartAccount] = useState('');
   const [retryCount, setRetryCount] = useState(0);
   const [isMnemonicPath, setIsMnemonicPath] = useState(false);
@@ -308,31 +306,10 @@ const DeployAccount = () => {
         }
         setSmartAccountAddress(deployedAddress);
 
-        // ── Step 5: upload encrypted backup ───────────────────────────────────
-        // Skip for the shared flow: uploadBackup consumes and deletes the
-        // recovery-password session, and the multisig doesn't exist yet. The
-        // single backup is deferred to shared-wallet-review, which runs once
-        // both the personal and multisig accounts are in ACCOUNTS.
-        //
-        // Awaited (not fire-and-forget): the user is about to be told setup
-        // succeeded, so a failed upload must be known before that happens.
-        // We still let them proceed to the dashboard either way — the wallet
-        // itself deployed fine — but a failure here leaves a durable flag so
-        // the dashboard can prompt a retry via BackupSheet, since this screen
-        // navigates away and can't show a retry action itself. See BACKUP_PENDING.
-        if (flow !== 'shared') {
-          try {
-            await uploadBackup();
-          } catch (err: any) {
-            __DEV__ && console.log('[backup] upload failed:', err?.message);
-            await AsyncStorage.setItem(ASYNC_KEYS.BACKUP_PENDING, 'true');
-          }
-        }
-
         if (!cancelled) {
-          // Surface success — user explicitly taps "Go to Dashboard" to proceed.
+          // Let the last row tick, then move on to the ready screen.
           setStage('success');
-          setTimeout(() => goToDashboard(deployedAddress), 1500);
+          setTimeout(() => goToDashboard(deployedAddress), 700);
         }
       } catch (err: any) {
         __DEV__ && console.log(err);
@@ -351,7 +328,6 @@ const DeployAccount = () => {
           },
         });
         if (!cancelled) {
-          setErrorMsg(err?.message ?? 'Deployment failed. Please try again.');
           setStage('error');
         }
       }
@@ -419,7 +395,6 @@ const DeployAccount = () => {
   };
 
   const retry = () => {
-    setErrorMsg('');
     setStage('auth');
     setRetryCount((c) => c + 1);
   };
@@ -440,28 +415,33 @@ const DeployAccount = () => {
   };
 
   const statuses = stepStatuses();
-  const steps: DeployStep[] = [
-    { label: isMnemonicPath ? 'Wallet imported' : 'Identity verified', status: statuses[0] },
+  const steps: { label: string; caption?: string; status: StepStatus }[] = [
+    isMnemonicPath
+      ? { label: 'Wallet imported', status: statuses[0] }
+      : {
+          label: statuses[0] === 'done' ? 'Passkey saved' : 'Confirming your passkey',
+          caption: passkeyHomeCaption(passkeyHome),
+          status: statuses[0],
+        },
     {
-      label: 'Deploying on Stellar',
+      label: 'Creating your account',
+      caption: 'Free. Latch pays the fee.',
       status: statuses[1],
-      caption: statuses[1] === 'active' ? 'This can take up to 30 seconds' : undefined,
     },
-    { label: 'Finalizing', status: statuses[2] },
+    {
+      label: 'Finishing up',
+      status: statuses[2],
+    },
   ];
 
-  const heading =
-    stage === 'success'
-      ? 'You’re all set'
-      : stage === 'error'
-        ? 'Setup failed'
-        : 'Setting up your\nsmart account';
+  // Success keeps the working heading: the last row ticks, then the
+  // "Your account is ready" screen does the celebrating.
+  const heading = stage === 'error' ? 'Setup didn’t finish' : 'Setting up your account';
+  // The raw error goes to Sentry above; people get a plain sentence.
   const subheading =
-    stage === 'success'
-      ? 'Your smart account is ready.'
-      : stage === 'error'
-        ? errorMsg
-        : 'This usually takes a few moments. Keep the app open.';
+    stage === 'error'
+      ? 'Something went wrong. Your passkey is safe, so you can try again.'
+      : 'Usually a few seconds. Keep the app open.';
 
   return (
     <Box flex={1} backgroundColor="surfaceBase">
@@ -470,31 +450,24 @@ const DeployAccount = () => {
       <Box
         flex={1}
         paddingHorizontal="l"
-        style={{ paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 24) }}
+        style={{ paddingTop: insets.top + 124, paddingBottom: Math.max(insets.bottom, 24) }}
       >
-        {/* Logo */}
-        <Image
-          source={require('@/src/assets/images/logoLoading.png')}
-          style={{ width: 56, height: 56 }}
-          resizeMode="contain"
-        />
+        {/* O-05 · Hero */}
+        <SetupHeading title={heading} subtitle={subheading} />
 
-        {/* Hero */}
-        <Box mt="xxl">
-          <SetupHeading title={heading} subtitle={subheading} align="left" />
-        </Box>
-
-        {/* Timeline */}
-        <Box mt="xxl">
+        {/* O-05 · Progress */}
+        <Box style={{ marginTop: 48 }}>
           <DeployTimeline steps={steps} reduceMotion={reduceMotion} />
         </Box>
 
-        <Box flex={1} />
+        <Box flex={1} alignItems="center" justifyContent="flex-end">
+          {stage !== 'error' && (
+            <Mascot mood={stage === 'success' ? 'success' : 'working'} reduceMotion />
+          )}
+        </Box>
 
         {/* Error recovery — bottom anchored */}
-        {stage === 'error' && (
-          <SetupButton label="Try Again" onPress={retry} />
-        )}
+        {stage === 'error' && <SetupButton label="Try again" onPress={retry} />}
       </Box>
     </Box>
   );

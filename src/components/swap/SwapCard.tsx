@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { Theme } from '@/src/theme/theme';
@@ -114,7 +115,7 @@ const styles = StyleSheet.create({
     fontSize: 32,
     lineHeight: 40,
     letterSpacing: -0.5,
-    fontFamily: 'SFproMedium',
+    ...font('medium'),
     padding: 0,
   },
   chip: {

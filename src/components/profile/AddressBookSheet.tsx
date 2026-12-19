@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
 import { Image } from 'expo-image';
@@ -121,7 +122,7 @@ const AddressBookSheet = ({ visible, onClose, prefillAddress }: Props) => {
           style={styles.header}
         >
           <RoundBackButton onPress={handleBack} />
-          <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+          <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
             {screenState === 'FORM' && editingEntry ? 'Edit Address' : 'Address Book'}
           </Text>
           {screenState === 'LIST' ? (

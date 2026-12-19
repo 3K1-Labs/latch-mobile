@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Text from '@/src/components/shared/Text';
 import { type TokenBalance } from '@/src/hooks/use-portfolio';
 import { useTokenIcon } from '@/src/hooks/use-token-list';
@@ -72,7 +73,7 @@ const ShareCard = ({ token, address, onClose }: Props) => {
               variant="p8"
               color="textSecondary"
               textAlign="center"
-              style={{ fontFamily: 'SFproRegular', letterSpacing: 0.5 }}
+              style={{ ...font('regular'), letterSpacing: 0.5 }}
             >
               {address}
             </Text>

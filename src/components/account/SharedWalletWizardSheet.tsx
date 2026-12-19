@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import {
   fetchDefaultContextRule,
   fetchFactoryVerifiers,
@@ -71,11 +72,6 @@ interface ResultState {
 interface Props {
   visible: boolean;
   onClose: () => void;
-  /** Called after the new multisig wallet is created, once this sheet has
-   * closed, so the caller can prompt for the recovery password and back it
-   * up (e.g. by opening BackupSheet) — uploadBackup() can't do this itself
-   * post-onboarding, since the password session is gone by then. */
-  onNeedsBackup?: () => void;
 }
 
 // Name and owners carry their title in the header; approvals and review put
@@ -101,7 +97,7 @@ const StepIntro = ({ step }: { step: Step }) => {
   const { heading, body } = STEP_INTRO[step];
   return heading ? (
     <Box alignItems="center" gap="s" style={styles.introCentered}>
-      <Text fontSize={20} lineHeight={28} fontFamily="SFproMedium" color="textPrimary" textAlign="center">
+      <Text fontSize={20} lineHeight={28} {...font('medium')} color="textPrimary" textAlign="center">
         {heading}
       </Text>
       <Text fontSize={16} lineHeight={24} color="textSubheading" textAlign="center">
@@ -131,7 +127,7 @@ function describeMemberReadError(message: string): string {
   return 'could not read account';
 }
 
-const SharedWalletWizardSheet = ({ visible, onClose, onNeedsBackup }: Props) => {
+const SharedWalletWizardSheet = ({ visible, onClose }: Props) => {
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
 
@@ -471,10 +467,6 @@ const SharedWalletWizardSheet = ({ visible, onClose, onNeedsBackup }: Props) => 
     setResult(null);
     if (wasSuccess) {
       resetAndClose();
-      // Close this sheet's Modal before opening BackupSheet's — two Modals
-      // changing presentation state in the same tick wedges the native
-      // modal host on iOS.
-      onNeedsBackup?.();
     }
   };
 
@@ -646,7 +638,7 @@ const SharedWalletWizardSheet = ({ visible, onClose, onNeedsBackup }: Props) => 
             <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
               <RoundBackButton onPress={handleHeaderBack} style={styles.back} />
               {STEP_TITLES[step] ? (
-                <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+                <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
                   {STEP_TITLES[step]}
                 </Text>
               ) : null}

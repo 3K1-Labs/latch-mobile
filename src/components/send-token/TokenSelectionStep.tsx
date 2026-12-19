@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import TokenBalanceRow from '@/src/components/shared/TokenBalanceRow';
@@ -102,7 +103,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     // Keeps the bundled SF Pro vertically centred in an iOS TextInput.
     lineHeight: 18,
-    fontFamily: 'SFproRegular',
+    ...font('regular'),
   },
   columns: {
     marginTop: 24,

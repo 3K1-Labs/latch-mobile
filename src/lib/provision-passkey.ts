@@ -32,6 +32,7 @@
  *   - createDeviceOnlyPasskeyAtIndex creates a local key, but only a caller
  *     that has already gotten explicit, informed consent (confirmDeviceOnlyFallback)
  *     may call it — never automatically, and never from inside a catch block.
+ *     No screen offers it today: new accounts always use a platform passkey.
  */
 
 import * as Sentry from '@sentry/react-native';
@@ -44,6 +45,7 @@ import { PASSKEY_RP_ID } from '@/src/constants/config';
 import { getPasskeyStorageKeys, SECURE_KEYS } from '@/src/store/wallet';
 
 import { describePasskeyFailure } from './passkey-failure';
+import { savePasskeyProvider } from './passkey-provider';
 import {
   createPasskeyCredential,
   storePasskeyCredentialAtIndex,
@@ -364,6 +366,8 @@ export async function provisionPasskeyAtIndex(
     await storePlatformPasskeyCredentialAtIndex(credential, listIndex, PASSKEY_RP_ID);
     await storePasskeyLabel(keys, passkeyName, seq);
     await commitPasskeySeq(seq);
+    // Setup screens say where the first passkey was saved.
+    if (listIndex === 0) await savePasskeyProvider(credential.credentialId, credential.aaguid);
     return { ...credential, kind: 'platform', passkeyName, seq };
   } catch (err) {
     const kind = classifyPasskeyFailure(err);

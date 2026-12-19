@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import SwipeableRow from '@/src/components/shared/SwipeableRow';
 import Text from '@/src/components/shared/Text';
@@ -53,7 +54,7 @@ const AddressBookItem = ({ label, address, onPress, onDelete }: AddressBookItemP
           backgroundColor="avatarBgStrong"
           style={styles.avatar}
         >
-          <Text fontSize={14} lineHeight={22} fontFamily="SFproSemibold" color="textPrimary">
+          <Text fontSize={14} lineHeight={22} {...font('semibold')} color="textPrimary">
             {initials(label)}
           </Text>
         </Box>
@@ -61,7 +62,7 @@ const AddressBookItem = ({ label, address, onPress, onDelete }: AddressBookItemP
           <Text
             fontSize={18}
             lineHeight={26}
-            fontFamily="SFproMedium"
+            {...font('medium')}
             color="textPrimary"
             numberOfLines={1}
           >

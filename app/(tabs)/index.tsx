@@ -1,9 +1,12 @@
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { createMoonPayWidgetUrl, isDepositIntentExpired } from '@/src/api/latch-auth';
 import HistoryItem from '@/src/components/history/HistoryItem';
 import BuyXLMSheet from '@/src/components/home/BuyXLMSheet';
 import FundWalletSheet from '@/src/components/home/FundWalletSheet';
+import HomeBanners from '@/src/components/home/HomeBanners';
 import PendingApprovalBanner from '@/src/components/home/PendingApprovalBanner';
+import { SetupButton } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import Skeleton from '@/src/components/shared/Skeleton';
 import Text from '@/src/components/shared/Text';
@@ -16,17 +19,19 @@ import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { usePortfolio, type TokenBalance } from '@/src/hooks/use-portfolio';
 import { usePrices } from '@/src/hooks/use-prices';
 import { StellarPayment, useStellarTransactions } from '@/src/hooks/use-stellar-transactions';
-import { useTokenIcon } from '@/src/hooks/use-token-list';
+import { useTokenIcon, useTokenName } from '@/src/hooks/use-token-list';
 import { useTrackedTokens } from '@/src/hooks/use-tracked-tokens';
 import { discoverMigration } from '@/src/lib/migration';
+import { useDashboardPrefsStore } from '@/src/store/dashboard-prefs';
 import { useNotificationStore } from '@/src/store/notification-store';
 import { avatarKey, useWalletStore } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
 import {
-  calculatePortfolio24hChangeFormatted,
+  calculatePortfolio24hChange,
   getTotalUSDBalance,
   shortenAddress,
 } from '@/src/utils';
+import { formatTokenAmount } from '@/src/utils/format-amount';
 import { copyToClipboard } from '@/src/utils/copy-to-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
@@ -37,12 +42,10 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import {
-  FlatList,
   RefreshControl,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -76,7 +79,7 @@ const SectionHeader = ({
   onPress?: () => void;
 }) => (
   <Box flexDirection="row" justifyContent="space-between" alignItems="center" mb="m">
-    <Text variant="p6" fontFamily="SFproMedium" lineHeight={20} letterSpacing={0.16} color="textPrimary">
+    <Text variant="p6" {...font('medium')} lineHeight={20} letterSpacing={0.16} color="textPrimary">
       {title}
     </Text>
     {action && (
@@ -90,13 +93,6 @@ const SectionHeader = ({
   </Box>
 );
 
-const banners = [
-  { id: 1, image: require('@/src/assets/banners/smart-accounts.png') },
-  { id: 2, image: require('@/src/assets/banners/multisig.png') },
-  { id: 3, image: require('@/src/assets/banners/swap.png') },
-  { id: 4, image: require('@/src/assets/banners/session-keys.png') },
-];
-
 function TokenRow({
   token,
   showBalance,
@@ -107,15 +103,7 @@ function TokenRow({
   fiatLabel: string;
 }) {
   const iconUrl = useTokenIcon(token.code, token.issuer);
-  const amount = parseFloat(token.amount);
-  // 7dp for every token, not just XLM — a non-native balance under 0.01 (e.g.
-  // dust left over from a swap) otherwise rounds to the same "0.00" shown for
-  // an empty wallet. minimumFractionDigits still pads a round number to 2dp,
-  // so this is a no-op for ordinary balances.
-  const formattedAmount = amount.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 7,
-  });
+  const name = useTokenName(token.code, token.issuer);
 
   return (
     <Box
@@ -132,18 +120,26 @@ function TokenRow({
         <TokenIcon iconUrl={iconUrl} size={32} />
       </Box>
       <Box flex={1} gap="xs">
-        <Text variant="p6" fontFamily="SFproMedium" lineHeight={24} letterSpacing={0} color="textPrimary">
+        <Text variant="p6" {...font('medium')} lineHeight={24} letterSpacing={0} color="textPrimary">
           {token.code}
         </Text>
-        <Text variant="p7" lineHeight={14} letterSpacing={0} color="textSubheading">
-          {token.code === 'XLM' ? 'Stellar Lumens' : token.code}
-        </Text>
+        {name && (
+          <Text
+            variant="p7"
+            lineHeight={18}
+            letterSpacing={0}
+            color="textSubheading"
+            numberOfLines={1}
+          >
+            {name}
+          </Text>
+        )}
       </Box>
       <Box alignItems="flex-end" gap="xs">
-        <Text variant="p6" fontFamily="SFproSemibold" lineHeight={24} letterSpacing={0} color="textPrimary">
-          {showBalance ? `${formattedAmount} ${token.code}` : '****'}
+        <Text variant="p6" {...font('semibold')} lineHeight={24} letterSpacing={0} color="textPrimary">
+          {showBalance ? formatTokenAmount(token.amount) : '****'}
         </Text>
-        <Text variant="p7" lineHeight={14} letterSpacing={0} color="textSubheading">
+        <Text variant="p7" lineHeight={18} letterSpacing={0} color="textSubheading">
           {showBalance ? fiatLabel : '****'}
         </Text>
       </Box>
@@ -155,12 +151,11 @@ const Home = () => {
   const theme = useTheme<Theme>();
   const statusBarStyle = useStatusBarStyle();
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
   const tabBarScroll = useTabBarScroll();
 
   const { smartAccountAddress, accounts, activeAccountIndex, mnemonic, avatars } = useWalletStore();
-  const [showBalance, setShowBalance] = useState(false);
-  const [bannerIndex, setBannerIndex] = useState(0);
+  const showBalance = !useDashboardPrefsStore((s) => s.balanceHidden);
+  const toggleBalance = useDashboardPrefsStore((s) => s.toggleBalance);
   const [fundVisible, setFundVisible] = useState(false);
   const [receiveVisible, setReceiveVisible] = useState(false);
 
@@ -226,6 +221,11 @@ const Home = () => {
     createDepositIntent.mutate({ smartAccountAddress: plan.address });
   };
 
+  const openFund = () => {
+    setFundVisible(true);
+    ensureDepositIntent();
+  };
+
   // The MoonPay link comes from latch-api, which signs it with MoonPay's secret
   // key, picks the sandbox or production host to match, and mints the funding
   // intent (pool address + memo) the purchase pays into. A link built on the
@@ -266,7 +266,7 @@ const Home = () => {
 
   const { tokens: trackedTokens } = useTrackedTokens();
 
-  const { data: prices, refetch: refetchPrices } = usePrices();
+  const { data: prices, refetch: refetchPrices, isPlaceholderData: pricesLoading } = usePrices();
   const { formatUsdValue, formatToken, usedFallback } = useDisplayFiat();
   // No blocking overlay on either of these. Both render their own section
   // state, so balances are usable while the (far slower) history scan is still
@@ -285,6 +285,7 @@ const Home = () => {
     data: transactions,
     refetch: refetchTx,
     isLoading: txLoading,
+    isError: txError,
   } = useStellarTransactions(smartAccountAddress);
 
   const { data: migrationState } = useQuery({
@@ -316,27 +317,40 @@ const Home = () => {
     [portfolio, livePrices],
   );
 
+  const isEmptyAccount = !!portfolio && portfolio.every((t) => !(parseFloat(t.amount) > 0));
+
+  // The whole portfolio over 24 hours, in money and percent. Left out when the
+  // account is empty or nothing in it has a price.
   const dayChange = useMemo(() => {
-    return calculatePortfolio24hChangeFormatted({
+    const { usd, percent } = calculatePortfolio24hChange({
       prices: livePrices,
-      portfolio: portfolio as TokenBalance[],
+      portfolio: portfolio ?? [],
     });
-  }, [portfolio, livePrices]);
+    if (!totalUsd || pricesLoading) return null;
+    // Compare what will be shown, so a move under 0.01% isn't tinted or signed.
+    const shown = Number(percent.toFixed(2));
+    const sign = shown > 0 ? '+' : shown < 0 ? '-' : '';
+    const money = formatUsdValue(shown === 0 ? 0 : Math.abs(usd)).text;
+    return {
+      text: `${sign}${money} (${sign}${Math.abs(shown).toFixed(2)}%)`,
+      color:
+        shown > 0
+          ? theme.colors.success600
+          : shown < 0
+            ? theme.colors.danger900
+            : theme.colors.textSubheading,
+    };
+  }, [
+    portfolio,
+    livePrices,
+    totalUsd,
+    pricesLoading,
+    formatUsdValue,
+    theme.colors.success600,
+    theme.colors.danger900,
+    theme.colors.textSubheading,
+  ]);
 
-  // Tint the 24h badge by direction. Null when flat (or when the balance is
-  // hidden) so it falls back to the neutral chip rather than claiming a gain of
-  // exactly 0.00% is "up". dayChange is a toFixed string, so parse before
-  // comparing — '-0.00' and '0.00' both land on 0 and stay neutral.
-  const dayChangeTint = useMemo(() => {
-    const value = parseFloat(dayChange);
-    if (!showBalance || !Number.isFinite(value) || value === 0) return null;
-    return value > 0
-      ? { background: 'rgba(0,199,53,0.16)', text: theme.colors.success600 }
-      : { background: 'rgba(254,95,56,0.16)', text: theme.colors.danger900 };
-  }, [dayChange, showBalance, theme.colors.success600, theme.colors.danger900]);
-
-  const xlmToken = useMemo(() => portfolio?.find((t) => t.code === 'XLM'), [portfolio]);
-  const spendableXlm = useMemo(() => parseFloat(xlmToken?.amount ?? '0') || 0, [xlmToken]);
   const recentTx = useMemo(() => transactions?.slice(0, 3) ?? [], [transactions]);
 
   const handleRowPress = (tx: StellarPayment) => {
@@ -408,7 +422,7 @@ const Home = () => {
               </Text>
               <Text
                 variant="p6"
-                fontFamily="SFproMedium"
+                {...font('medium')}
                 lineHeight={24}
                 letterSpacing={0}
                 color="textPrimary"
@@ -475,7 +489,7 @@ const Home = () => {
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel={showBalance ? 'Hide balance' : 'Show balance'}
-            onPress={() => setShowBalance(!showBalance)}
+            onPress={toggleBalance}
             style={styles.balanceToggle}
           >
             <Image
@@ -483,12 +497,14 @@ const Home = () => {
               contentFit="contain"
               style={styles.eye}
             />
-            <Text variant="p8" fontFamily="SFproMedium" lineHeight={20} letterSpacing={0} color="textSubheading">
-              Total Balance
+            <Text variant="p8" {...font('medium')} lineHeight={20} letterSpacing={0} color="textSubheading">
+              Total balance
             </Text>
           </TouchableOpacity>
 
-          {portfolioLoading ? (
+          {/* Until real prices arrive only stablecoins have one, so a total
+              would be wrong, not just early. */}
+          {portfolioLoading || (showBalance && pricesLoading && !isEmptyAccount) ? (
             <Box my="s">
               <Skeleton width={180} height={40} borderRadius={10} />
             </Box>
@@ -498,30 +514,24 @@ const Home = () => {
                 ? '****'
                 : // No figure at all beats a fabricated one: with nothing fetched
                   // and nothing cached, "$0.00" would read as an empty wallet.
-                  portfolio
+                  portfolio && (prices || isEmptyAccount)
                   ? formatUsdValue(totalUsd).text
                   : '—'}
             </Text>
           )}
 
-          <Box flexDirection="row" alignItems="center" gap="xs" mt="xs">
-            <Text variant="p8" lineHeight={20} letterSpacing={0} color="textSubheading">
-              {showBalance
-                ? `${spendableXlm.toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 7,
-                  })} XLM`
-                : '****'}
+          {!showBalance ? (
+            <Text variant="p8" lineHeight={20} letterSpacing={0} color="textSubheading" mt="xs">
+              ****
             </Text>
-            <Text
-              variant="p8"
-              lineHeight={20}
-              letterSpacing={0}
-              style={{ color: dayChangeTint?.text ?? 'rgba(162,162,162,0.55)' }}
-            >
-              {showBalance ? `${dayChange ?? 0.0}%` : '****'}
+          ) : dayChange ? (
+            <Text variant="p8" lineHeight={20} letterSpacing={0} color="textSubheading" mt="xs">
+              <Text variant="p8" style={{ color: dayChange.color }}>
+                {dayChange.text}
+              </Text>{' '}
+              in 24 hours
             </Text>
-          </Box>
+          ) : null}
 
           {/* Freshness, not a spinner. A background refresh has to be visible
               without blocking, and a persisted snapshot must never pass for a
@@ -547,8 +557,7 @@ const Home = () => {
                 activeOpacity={0.7}
                 onPress={() => {
                   if (item.label === 'Fund') {
-                    setFundVisible(true);
-                    ensureDepositIntent();
+                    openFund();
                   } else if (item.label === 'Swap') {
                     // Swap is a tab, not a stacked screen — navigate() switches
                     // to it (matching the tab bar) instead of pushing a second
@@ -579,7 +588,7 @@ const Home = () => {
               </TouchableOpacity>
               <Text
                 variant="p7"
-                fontFamily="SFproMedium"
+                {...font('medium')}
                 lineHeight={22}
                 letterSpacing={0}
                 color="textSubheading"
@@ -590,44 +599,11 @@ const Home = () => {
           ))}
         </Box>
 
-        <Box style={styles.banners}>
-          <FlatList
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            data={banners}
-            onScroll={(e) => {
-              const x = e.nativeEvent.contentOffset.x;
-              setBannerIndex(Math.round(x / screenWidth));
-            }}
-            scrollEventThrottle={16}
-            keyExtractor={(item) => item.id.toString()}
-            renderItem={({ item }) => (
-              <Box width={screenWidth} alignItems="center" justifyContent="center">
-                <Box width={screenWidth - 48} height={100} overflow="hidden" borderRadius={20}>
-                  <Image source={item.image} contentFit="cover" style={styles.fill} />
-                </Box>
-              </Box>
-            )}
-          />
-          <Box flexDirection="row" justifyContent="center" style={styles.dots}>
-            {banners.map((banner, i) => (
-              <Box
-                key={banner.id}
-                width={bannerIndex === i ? 12 : 6}
-                height={6}
-                borderRadius={3}
-                style={{
-                  backgroundColor: bannerIndex === i ? '#FFC508' : theme.colors.dotInactive,
-                }}
-              />
-            ))}
-          </Box>
-        </Box>
+        <HomeBanners swapInHistory={transactions?.some((t) => t.txType === 'swap') ?? false} />
 
         {(portfolio ?? []).length > 0 && (
           <Box paddingHorizontal="l" style={styles.section}>
-            <SectionHeader title="My Assets" />
+            <SectionHeader title="My assets" />
             <Box gap="s">
               {(portfolio ?? []).map((token) => {
                 const usd = parseFloat(token.amount) * (livePrices[token.code]?.price || 0);
@@ -671,7 +647,7 @@ const Home = () => {
                   <Ionicons name="swap-horizontal" size={20} color="#000" />
                 </Box>
                 <Box flex={1}>
-                  <Text variant="p7" fontFamily="SFproMedium" style={{ color: theme.colors.warningTitle }}>
+                  <Text variant="p7" {...font('medium')} style={{ color: theme.colors.warningTitle }}>
                     Assets on classic account
                   </Text>
                   <Text variant="p8" style={{ color: theme.colors.warningBody }} mt="xs">
@@ -686,14 +662,14 @@ const Home = () => {
 
         <Box paddingHorizontal="l" style={styles.section}>
           <SectionHeader
-            title="Recent Activity"
+            title="Recent activity"
             action="View all"
             onPress={() => router.push('/(tabs)/history')}
           />
 
           {/* The history scan is much slower than the balance fetch, so it gets
-              its own state here rather than holding the screen. "No Activity
-              Yet" is only the truth once a fetch has actually completed —
+              its own state here rather than holding the screen. "No activity
+              yet" is only the truth once a fetch has actually completed —
               while one is still running it would be a guess. */}
           {txLoading ? (
             <Box>
@@ -701,17 +677,45 @@ const Home = () => {
                 <Skeleton key={i} width="100%" height={64} borderRadius={16} mb="s" />
               ))}
             </Box>
+          ) : txError && recentTx.length === 0 ? (
+            <Box
+              flexDirection="row"
+              alignItems="center"
+              justifyContent="space-between"
+              gap="m"
+              backgroundColor="inputBox"
+              borderWidth={1}
+              borderColor="inputOutline"
+              borderRadius={16}
+              padding="m"
+            >
+              <Text variant="p7" lineHeight={20} letterSpacing={0} color="textSubheading" flex={1}>
+                We couldn’t load your activity.
+              </Text>
+              <TouchableOpacity accessibilityRole="button" hitSlop={12} onPress={() => refetchTx()}>
+                <Text variant="p7" {...font('medium')} lineHeight={20} letterSpacing={0} color="textPrimary">
+                  Try again
+                </Text>
+              </TouchableOpacity>
+            </Box>
           ) : recentTx.length === 0 ? (
-            <Box alignItems="center" gap="l" style={styles.empty}>
+            <Box alignItems="center" gap="m">
               <Image source={ICONS.emptyMascot} contentFit="contain" style={styles.emptyMascot} />
               <Box alignItems="center" gap="xs">
-                <Text variant="p6" fontFamily="SFproMedium" lineHeight={20} letterSpacing={0.16} color="textPrimary">
-                  No Activity Yet
+                <Text variant="p6" {...font('medium')} lineHeight={20} letterSpacing={0.16} color="textPrimary">
+                  No activity yet
                 </Text>
                 <Text variant="p7" lineHeight={20} letterSpacing={0.14} color="textSubheading">
-                  Fund your wallet & get started!
+                  {isEmptyAccount
+                    ? 'Add money to get started.'
+                    : 'Your payments and swaps will show up here.'}
                 </Text>
               </Box>
+              {isEmptyAccount && (
+                <Box alignSelf="stretch" mt="s">
+                  <SetupButton label="Add money" onPress={openFund} />
+                </Box>
+              )}
             </Box>
           ) : (
             recentTx.map((tx) => (
@@ -720,6 +724,7 @@ const Home = () => {
                 item={tx}
                 smartAccountAddress={smartAccountAddress}
                 handleRowPress={handleRowPress}
+                hideAmount={!showBalance}
               />
             ))
           )}
@@ -755,10 +760,6 @@ const Home = () => {
 };
 
 const styles = StyleSheet.create({
-  fill: {
-    width: '100%',
-    height: '100%',
-  },
   headerAccount: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -812,7 +813,7 @@ const styles = StyleSheet.create({
     height: 13.6,
   },
   balanceValue: {
-    fontFamily: 'SFproRoundedBold',
+    ...font('roundedBold'),
     fontSize: 44,
     lineHeight: 48,
     letterSpacing: -2,
@@ -828,13 +829,6 @@ const styles = StyleSheet.create({
   actionIcon: {
     width: 32,
     height: 32,
-  },
-  banners: {
-    marginTop: 28,
-  },
-  dots: {
-    gap: 3,
-    marginTop: 11,
   },
   migration: {
     marginTop: 8,
@@ -852,12 +846,9 @@ const styles = StyleSheet.create({
     width: 10,
     height: 20,
   },
-  empty: {
-    marginTop: 32,
-  },
   emptyMascot: {
-    width: 172.5,
-    height: 164.5,
+    width: 115,
+    height: 110,
   },
   tokenRow: {
     paddingHorizontal: 18,

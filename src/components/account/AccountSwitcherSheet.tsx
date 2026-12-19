@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import {
   fetchDefaultContextRule,
   fetchFactoryVerifiers,
@@ -48,8 +49,6 @@ import { storePlatformPasskeyCredentialAtIndex } from '@/src/lib/passkey-webauth
 import { isPlatformPasskeySupported } from '@/src/lib/platform-passkey';
 import {
   getStoredPasskeyLabel,
-  notifyIfDeviceOnly,
-  notifyIfWeakBiometricGate,
   provisionPasskeyAtIndex,
   storePasskeyLabel,
 } from '@/src/lib/provision-passkey';
@@ -111,11 +110,6 @@ export type SheetStep =
 interface Props {
   visible: boolean;
   onClose: () => void;
-  /** Called after a new account/multisig wallet is created, once this sheet
-   * has closed, so the caller can prompt for the recovery password and back
-   * it up (e.g. by opening BackupSheet) — uploadBackup() can't do this
-   * itself post-onboarding, since the password session is gone by then. */
-  onNeedsBackup?: () => void;
   /** Step to land on when the sheet opens. Defaults to the account list; pass
    * e.g. 'add-info' to open straight into account creation. */
   initialStep?: SheetStep;
@@ -159,7 +153,6 @@ function describeMemberReadError(message: string): string {
 const AccountSwitcherSheet = ({
   visible,
   onClose,
-  onNeedsBackup,
   initialStep,
   mandatory = false,
   onSwitchBack,
@@ -506,10 +499,6 @@ const AccountSwitcherSheet = ({
       resetMultisigState();
       setStep('list');
       onClose();
-      // Close this sheet's Modal before opening BackupSheet's — two Modals
-      // changing presentation state in the same tick wedges the native
-      // modal host on iOS (see handleSwitch below for the same constraint).
-      onNeedsBackup?.();
     }
   };
 
@@ -572,8 +561,6 @@ const AccountSwitcherSheet = ({
           requireBiometric: useBiometric,
           accountLabel: name,
         });
-        notifyIfDeviceOnly(provisioned);
-        notifyIfWeakBiometricGate(provisioned);
         const { credentialId, publicKeyHex, keyDataHex, passkeyName, seq } = provisioned;
 
         newAccount = await addPasskeyAccount(credentialId, publicKeyHex);
@@ -594,10 +581,6 @@ const AccountSwitcherSheet = ({
 
       switchAccount(currentLength);
       onClose();
-      // This account's key material has never been backed up — prompt for
-      // the recovery password via BackupSheet rather than silently skipping
-      // it (uploadBackup() can't run here itself; see onNeedsBackup above).
-      onNeedsBackup?.();
     } catch (err: any) {
       setCreateAccountError(err?.message || 'Failed to create account');
       if (newAccount) {
@@ -665,7 +648,10 @@ const AccountSwitcherSheet = ({
         return;
       }
 
-      const result = await signInToExistingWalletWithPlatformPasskey(found.smartAccountAddress);
+      const result = await signInToExistingWalletWithPlatformPasskey(
+        found.smartAccountAddress,
+        found.credentialIdHex,
+      );
 
       const listIndex = accounts.length;
       // signInToExistingWalletWithPlatformPasskey ran under PASSKEY_RP_ID, so
@@ -787,7 +773,7 @@ const AccountSwitcherSheet = ({
                     style={{
                       flex: 1,
                       color: theme.colors.textPrimary,
-                      fontFamily: 'SFproRegular',
+                      ...font('regular'),
                       fontSize: 16,
                       letterSpacing: -0.32,
                       padding: 0,
@@ -973,7 +959,7 @@ const AccountSwitcherSheet = ({
               style={{ marginTop: 23, marginBottom: 24, paddingHorizontal: 24 }}
             >
               <RoundBackButton onPress={handleMultisigBack} />
-              <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+              <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
                 {MULTISIG_STEP_TITLES[step]}
               </Text>
               <Box width={40} />
@@ -1085,7 +1071,7 @@ const AccountSwitcherSheet = ({
                     style={{ paddingHorizontal: 20, paddingVertical: 14 }}
                   >
                     <Box flex={1} pr="s">
-                      <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+                      <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
                         {offNetworkCount} account{offNetworkCount === 1 ? '' : 's'} on{' '}
                         {otherNetworkLabel}
                       </Text>

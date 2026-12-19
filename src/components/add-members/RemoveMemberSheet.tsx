@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
 import Box from '@/src/components/shared/Box';
@@ -76,7 +77,7 @@ const RemoveMemberSheet: React.FC<Props> = ({ visible, onCancel, onConfirm }) =>
         </Box>
 
         <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
-          <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+          <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
             Remove Owner
           </Text>
           <TouchableOpacity

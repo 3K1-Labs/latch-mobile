@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ANDROID_FONT_FILES } from '@/src/theme/fonts';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import NetInfo from '@react-native-community/netinfo';
 import * as Sentry from '@sentry/react-native';
@@ -12,15 +13,17 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { LogBox } from 'react-native';
+import { LogBox, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import 'react-native-reanimated';
 import '../shim';
 import { queryClient } from '../src/api/client';
 import Box from '../src/components/shared/Box';
+import LockGate from '../src/components/shared/LockGate';
 import AppToast from '../src/components/toast/AppToast';
 import { hydrateActiveNetwork } from '../src/constants/config';
+import { EMAIL_BACKUP_LIVE } from '../src/constants/constants';
 import { useDeviceIntegrity } from '../src/hooks/use-device-integrity';
 import { useInactivityLock } from '../src/hooks/use-inactivity-lock';
 import { useThemedStatusBar } from '../src/hooks/use-themed-status-bar';
@@ -28,7 +31,9 @@ import { useThemedStatusBar } from '../src/hooks/use-themed-status-bar';
 import { useOtaUpdate } from '../src/hooks/use-ota-update';
 import { useWalletConnect } from '../src/hooks/use-walletconnect';
 import { useWalletConnectDeepLink } from '../src/hooks/use-walletconnect-deeplink';
+import { hydrateAppLock } from '../src/store/app-lock';
 import { hydrateAppearance } from '../src/store/appearance';
+import { hydrateDashboardPrefs } from '../src/store/dashboard-prefs';
 import { hydrateDisplayCurrency } from '../src/store/display-currency';
 import { AppThemeProvider, useAppTheme } from '../src/theme/ThemeContext';
 
@@ -89,7 +94,10 @@ function RootLayoutContent() {
 
   return (
     <Box flex={1} onTouchStart={recordActivity}>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{ headerShown: false }}
+        screenLayout={({ route, children }) => <LockGate route={route}>{children}</LockGate>}
+      >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="send-token" />
         <Stack.Screen name="receive-token" />
@@ -130,6 +138,11 @@ function RootLayoutContent() {
         <Stack.Screen name="pending-approval" options={{ headerShown: false }} />
         <Stack.Screen name="wc-session-proposal" options={{ presentation: 'modal' }} />
         <Stack.Screen name="wc-session-request" options={{ presentation: 'modal' }} />
+        <Stack.Protected guard={EMAIL_BACKUP_LIVE}>
+          <Stack.Screen name="(onboarding)/get-started" />
+          <Stack.Screen name="(onboarding)/collect-email" />
+          <Stack.Screen name="(onboarding)/set-recovery-password" />
+        </Stack.Protected>
       </Stack>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <AppToast />
@@ -144,21 +157,19 @@ export default Sentry.wrap(function RootLayout() {
   const [networkReady, setNetworkReady] = useState(false);
 
   useEffect(() => {
-    Promise.all([hydrateActiveNetwork(), hydrateDisplayCurrency(), hydrateAppearance()]).finally(() =>
-      setNetworkReady(true),
-    );
+    Promise.all([
+      hydrateActiveNetwork(),
+      hydrateDisplayCurrency(),
+      hydrateDashboardPrefs(),
+      hydrateAppearance(),
+      hydrateAppLock(),
+    ]).finally(() => setNetworkReady(true));
   }, []);
 
+  // iOS uses the system font (SF Pro), so it loads no font files; Android loads
+  // Inter. See src/theme/fonts.ts.
   const [fontsLoaded] = useFonts({
-    SFproThin: require('../assets/fonts/SFPRO-Thin.ttf'),
-    SFproRegular: require('../assets/fonts/SFPRO-Regular.ttf'),
-    SFproMedium: require('../assets/fonts/SFPRO-Medium.ttf'),
-    SFproBold: require('../assets/fonts/SFPRO-bold.ttf'),
-    SFproRoundedBold: require('../assets/fonts/SFProRounded-Bold.ttf'),
-    SFproRoundedMedium: require('../assets/fonts/SFProRounded-Medium.ttf'),
-    SFproSemibold: require('../assets/fonts/SFPRO-Semibold.ttf'),
-    SFproSemiboldItalic: require('../assets/fonts/SFPRO-Semibolditalic.otf'),
-    SFproLight: require('../assets/fonts/SFPRO-Light.ttf'),
+    ...(Platform.OS === 'android' ? ANDROID_FONT_FILES : {}),
     ...Ionicons.font,
   });
 

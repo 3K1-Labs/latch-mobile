@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { requestDiscoveryAfterRestore } from '@/src/lib/membership';
 import { restoreStellarWallet } from '@/src/lib/seed-wallet';
@@ -210,7 +211,7 @@ const styles = StyleSheet.create({
   wordInput: {
     flex: 1,
     padding: 0,
-    fontFamily: 'SFproMedium',
+    ...font('medium'),
     fontSize: 14,
     lineHeight: 18,
   },

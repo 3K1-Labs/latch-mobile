@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import OnboardingIllustration, {
   ARTBOARD_HEIGHT,
@@ -22,6 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const SLIDE_TEXT_HEIGHT = 136;
 const FOOTER_HEIGHT = 181;
+const TITLE_LINE_HEIGHT = 29;
 
 const Onboarding = () => {
   const statusBarStyle = useStatusBarStyle();
@@ -72,18 +74,45 @@ const Onboarding = () => {
         style={{ flex: 1 }}
         renderItem={({ item }) => (
           <Box width={width} alignItems="center">
-            <OnboardingIllustration illustration={item.illustration} scale={artScale} />
-            <Box alignItems="center" px="l">
-              <Text
-                variant="title"
-                fontFamily="SFproSemibold"
-                lineHeight={29}
-                letterSpacing={0}
-                textAlign="center"
-                marginBottom="sm"
-              >
-                {item.title}
-              </Text>
+            <Box>
+              <OnboardingIllustration illustration={item.illustration} scale={artScale} />
+              {item.titleOnArt && (
+                <Text
+                  variant="title"
+                  {...font('bold')}
+                  color="textWhite"
+                  textAlign="center"
+                  // Sized to fit the rock it's drawn on, so it can't grow with the text size.
+                  allowFontScaling={false}
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    top: item.titleOnArt.top * artScale,
+                    fontSize: item.titleOnArt.fontSize * artScale,
+                    lineHeight: item.titleOnArt.lineHeight * artScale,
+                  }}
+                >
+                  {item.title}
+                </Text>
+              )}
+            </Box>
+            <Box width="100%" alignItems="center" px="l">
+              {item.titleOnArt ? (
+                // Keeps the description at the same height as on the other slides.
+                <Box height={TITLE_LINE_HEIGHT * 2} marginBottom="sm" />
+              ) : (
+                <Text
+                  variant="title"
+                  {...font('semibold')}
+                  lineHeight={TITLE_LINE_HEIGHT}
+                  letterSpacing={0}
+                  textAlign="center"
+                  marginBottom="sm"
+                >
+                  {item.title}
+                </Text>
+              )}
               <Text
                 variant="p5"
                 lineHeight={22}
@@ -107,12 +136,12 @@ const Onboarding = () => {
           dotSize={5}
           activeWidth={10}
           dotMargin={1}
-          activeColor="white"
+          activeColor="textPrimary"
           inactiveColor="textSubtle"
         />
         <Box width="100%" gap={10} mt="l">
           <Button
-            label="Create Wallet"
+            label="Get started"
             variant="ghost"
             bg="buttonBg"
             labelColor="buttonLabel"
@@ -143,11 +172,11 @@ const Onboarding = () => {
             // onPress={() => router.navigate('/(onboarding)/choose-wallet')}
           />
           <Button
-            label="I Already have a Wallet"
+            label="I already have a wallet"
             variant="ghost"
             labelColor="textSubheading"
             labelStyle={styles.buttonLabel}
-            onPress={() => router.navigate('/(onboarding)/get-started')}
+            onPress={() => router.navigate('/(onboarding)/sign-in-passkey')}
           />
         </Box>
         <Text
@@ -165,7 +194,7 @@ const Onboarding = () => {
             fontWeight="600"
             onPress={() => openInAppBrowser(LATCH_TERMS_URL)}
           >
-            Terms of Service.
+            Terms of Service
           </Text>
           {/* {' and '}
           <Text
@@ -176,7 +205,7 @@ const Onboarding = () => {
           >
             Privacy Policy
           </Text> */}
-          {/* . */}
+          .
         </Text>
       </Box>
     </Box>
@@ -190,8 +219,7 @@ const styles = StyleSheet.create({
   buttonLabel: {
     fontSize: 16,
     lineHeight: 24,
-    fontFamily: 'SFproMedium',
-    fontWeight: 'normal',
+    ...font('medium'),
   },
 });
 

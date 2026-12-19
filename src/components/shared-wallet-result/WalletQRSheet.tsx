@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Text from '@/src/components/shared/Text';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
@@ -70,7 +71,7 @@ const WalletQRSheet: React.FC<WalletQRSheetProps> = ({ visible, address, onClose
               variant="p8"
               color="textSecondary"
               textAlign="center"
-              style={{ fontFamily: 'SFproRegular', letterSpacing: 0.5 }}
+              style={{ ...font('regular'), letterSpacing: 0.5 }}
             >
               {address}
             </Text>

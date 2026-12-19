@@ -10,6 +10,7 @@
  * See docs/multisig-build-plan.md "Phase P2" for the full flow.
  */
 
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { Theme } from '@/src/theme/theme';
@@ -35,7 +36,7 @@ export default function AddDevice() {
         <TouchableOpacity onPress={() => router.back()} hitSlop={8} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
-        <Text variant="h10" color="textPrimary" fontFamily="SFproSemibold" flex={1} textAlign="center" mr="xl">
+        <Text variant="h10" color="textPrimary" {...font('semibold')} flex={1} textAlign="center" mr="xl">
           Add a device
         </Text>
       </Box>
@@ -114,7 +115,7 @@ function ModeCard({ icon, title, subtitle, onPress, theme }: ModeCardProps) {
           <Ionicons name={icon} size={22} color={theme.colors.textPrimary} />
         </Box>
         <Box flex={1}>
-          <Text variant="h11" color="textPrimary" fontFamily="SFproSemibold">
+          <Text variant="h11" color="textPrimary" {...font('semibold')}>
             {title}
           </Text>
           <Text variant="p7" color="textSecondary" mt="xs" lineHeight={18}>

@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
 import { Image } from 'expo-image';
@@ -220,7 +221,7 @@ const FundingStatusSheet = ({ visible, deposit, onBack, onClose, onRetry }: Prop
         </Box>
         <Box alignItems="center" style={styles.heroText}>
           {headline ? (
-            <Text fontFamily="SFproSemibold" letterSpacing={-1.4} color="textPrimary" numberOfLines={1}>
+            <Text {...font('semibold')} letterSpacing={-1.4} color="textPrimary" numberOfLines={1}>
               <Text fontSize={40} lineHeight={40}>
                 {headline[0]}
               </Text>
@@ -229,7 +230,7 @@ const FundingStatusSheet = ({ visible, deposit, onBack, onClose, onRetry }: Prop
               </Text>
             </Text>
           ) : (
-            <Text fontSize={24} lineHeight={40} fontFamily="SFproSemibold" color="textSubheading">
+            <Text fontSize={24} lineHeight={40} {...font('semibold')} color="textSubheading">
               --
             </Text>
           )}
@@ -237,7 +238,7 @@ const FundingStatusSheet = ({ visible, deposit, onBack, onClose, onRetry }: Prop
         </Box>
       </Box>
 
-      <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textSubheading">
+      <Text fontSize={14} lineHeight={22} {...font('medium')} color="textSubheading">
         Transaction Timeline
       </Text>
       <Box
@@ -274,7 +275,7 @@ const FundingStatusSheet = ({ visible, deposit, onBack, onClose, onRetry }: Prop
                 <Text
                   fontSize={14}
                   lineHeight={22}
-                  fontFamily="SFproSemibold"
+                  {...font('semibold')}
                   color={step.status === 'inactive' ? 'textSubheading' : 'textPrimary'}
                 >
                   {step.time ?? '--'}
@@ -287,7 +288,7 @@ const FundingStatusSheet = ({ visible, deposit, onBack, onClose, onRetry }: Prop
 
       {!!d.txHash && (
         <Box style={styles.hashSection}>
-          <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="textSubheading">
+          <Text fontSize={14} lineHeight={22} {...font('medium')} color="textSubheading">
             Transaction Hash
           </Text>
           <Box

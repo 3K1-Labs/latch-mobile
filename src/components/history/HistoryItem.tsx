@@ -1,6 +1,8 @@
+import { font } from '@/src/theme/fonts';
 import { StellarPayment } from '@/src/hooks/use-stellar-transactions';
 import { useTokenIcon } from '@/src/hooks/use-token-list';
 import { formatRelativeTime, shortenAddress } from '@/src/utils';
+import { formatTokenAmount } from '@/src/utils/format-amount';
 import { Image } from 'expo-image';
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import Box from '../shared/Box';
@@ -14,11 +16,14 @@ const HistoryItem = ({
   smartAccountAddress,
   handleRowPress,
   showDirection = false,
+  hideAmount = false,
 }: {
   item: StellarPayment;
   smartAccountAddress: string | null;
   handleRowPress: (tx: StellarPayment) => void;
   showDirection?: boolean;
+  /** Covers the amount while the dashboard's balances are hidden. */
+  hideAmount?: boolean;
 }) => {
   const iconUrl = useTokenIcon(item.assetCode);
 
@@ -31,11 +36,7 @@ const HistoryItem = ({
   // rather than by the transaction type.
   const isOutgoingLeg = item.from === smartAccountAddress;
   const code = item.assetCode ?? 'XLM';
-  const amountNum = parseFloat(item.amount);
-  const formattedAmount = amountNum.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 7,
-  });
+  const formattedAmount = formatTokenAmount(item.amount);
 
   const label = isSwap
     ? 'Swap'
@@ -47,9 +48,9 @@ const HistoryItem = ({
           ? 'Received'
           : 'Contract Call';
   const counterparty = isSent
-    ? `To: ${shortenAddress(item.to)}`
+    ? `To: ${shortenAddress(item.to, 4)}`
     : isReceived
-      ? `From: ${shortenAddress(item.from)}`
+      ? `From: ${shortenAddress(item.from, 4)}`
       : code;
 
   return (
@@ -60,7 +61,7 @@ const HistoryItem = ({
         </Box>
         <Box flex={1} gap="xs">
           <Box flexDirection="row" alignItems="center" gap="s">
-            <Text variant="p6" fontFamily="SFproMedium" lineHeight={24} letterSpacing={0} color="textPrimary">
+            <Text variant="p6" {...font('medium')} lineHeight={24} letterSpacing={0} color="textPrimary">
               {label}
             </Text>
             {showDirection && (isSent || isReceived) && (
@@ -82,12 +83,14 @@ const HistoryItem = ({
           </Text>
         </Box>
         <Box alignItems="flex-end" gap="xs">
-          <Text variant="p6" fontFamily="SFproSemibold" lineHeight={24} letterSpacing={0} color="textPrimary">
-            {isSwap || isBridge
-              ? `${isOutgoingLeg ? '-' : '+'}${formattedAmount} ${code}`
-              : isSent || isReceived
-                ? `${isSent ? '-' : '+'}${formattedAmount} ${code}`
-                : '—'}
+          <Text variant="p6" {...font('semibold')} lineHeight={24} letterSpacing={0} color="textPrimary">
+            {hideAmount
+              ? '****'
+              : isSwap || isBridge
+                ? `${isOutgoingLeg ? '-' : '+'}${formattedAmount} ${code}`
+                : isSent || isReceived
+                  ? `${isSent ? '-' : '+'}${formattedAmount} ${code}`
+                  : '—'}
           </Text>
           <Text variant="p7" lineHeight={14} letterSpacing={0} color="textSubheading">
             {formatRelativeTime(item.createdAt)}

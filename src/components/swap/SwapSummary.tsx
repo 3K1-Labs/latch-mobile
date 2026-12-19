@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import React from 'react';
@@ -33,7 +34,7 @@ export const SummaryValue = ({ children }: { children: React.ReactNode }) => (
   <Text
     fontSize={16}
     lineHeight={24}
-    fontFamily="SFproMedium"
+    {...font('medium')}
     color="textPrimary"
     numberOfLines={1}
     flexShrink={1}

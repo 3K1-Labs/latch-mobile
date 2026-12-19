@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { Image } from 'expo-image';
@@ -16,7 +17,7 @@ const EmptyAddressBook = () => (
           fontSize={16}
           lineHeight={20}
           letterSpacing={0.16}
-          fontFamily="SFproMedium"
+          {...font('medium')}
           color="textPrimary"
           textAlign="center"
         >

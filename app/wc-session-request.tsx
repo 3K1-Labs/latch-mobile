@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import DappHeader from '@/src/components/walletconnect/DappHeader';
 import RequestWarnings from '@/src/components/walletconnect/RequestWarnings';
 import TransactionSummary from '@/src/components/walletconnect/TransactionSummary';
@@ -101,7 +102,7 @@ export default function WCSessionRequestScreen() {
           {meta && (
             <DappHeader name={meta.name} url={meta.url} icon={meta.icons?.[0]} />
           )}
-          <Text variant="h10" color="textPrimary" fontFamily="SFproSemibold" textAlign="center">
+          <Text variant="h10" color="textPrimary" {...font('semibold')} textAlign="center">
             {method === 'stellar_signAndSubmitXDR' ? 'Sign & Submit' : 'Sign Transaction'}
           </Text>
           <Text variant="p7" color="textSecondary" textAlign="center" mt="xs">
@@ -122,7 +123,7 @@ export default function WCSessionRequestScreen() {
             // would be rejected by approveSignRequest anyway, so say why and
             // leave Reject as the only sensible action.
             <Box backgroundColor="cardBackground" borderRadius={16} padding="m">
-              <Text variant="p7" color="textPrimary" fontFamily="SFproSemibold" mb="xs">
+              <Text variant="p7" color="textPrimary" {...font('semibold')} mb="xs">
                 This request can&apos;t be signed
               </Text>
               <Text variant="p7" color="textSecondary">

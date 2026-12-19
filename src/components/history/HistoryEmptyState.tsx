@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { Image } from 'expo-image';
 import React from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
@@ -13,7 +14,7 @@ const HistoryEmptyState = ({ title, subtitle }: { title: string; subtitle: strin
   return (
     <Box height={height / 2} justifyContent="center" alignItems="center" paddingHorizontal="xl" gap="xs">
       <Image source={EMPTY_MASCOT} contentFit="contain" style={styles.mascot} />
-      <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary" textAlign="center">
+      <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary" textAlign="center">
         {title}
       </Text>
       <Text fontSize={14} lineHeight={22} color="textSubheading" textAlign="center">

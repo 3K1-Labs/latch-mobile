@@ -180,20 +180,6 @@ export default {
           },
         },
       ],
-      [
-        'expo-font',
-        {
-          fonts: [
-            './assets/fonts/SFPRO-Thin.ttf',
-            './assets/fonts/SFPRO-Regular.ttf',
-            './assets/fonts/SFPRO-Medium.ttf',
-            './assets/fonts/SFPRO-bold.ttf',
-            './assets/fonts/SFPRO-Semibolditalic.otf',
-            './assets/fonts/SFProRounded-Medium.ttf',
-            './assets/fonts/SFProRounded-Bold.ttf',
-          ],
-        },
-      ],
       // [
       //   '@hot-updater/react-native',
       //   {
@@ -230,6 +216,10 @@ export default {
             enableSceneSupport: true,
           },
           android: {
+            // Android 9, the first version with system passkeys. Older phones
+            // could only hold a key Latch stores itself, which is easier to
+            // steal and lost with the phone.
+            minSdkVersion: 28,
             compileSdkVersion: 36,
             // Play rejects an upload whose target API is below the level it
             // required a year earlier ("Target SDK of artifact is too low"),

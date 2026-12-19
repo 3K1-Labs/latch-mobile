@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 /**
  * account-signers.tsx — every signer on the active account: the primary
@@ -215,7 +216,7 @@ export default function AccountSigners() {
               style={[styles.deviceIcon, !device.isLocal && styles.tabletIcon]}
             />
             <Box flex={1} gap="xs">
-              <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary" numberOfLines={1}>
+              <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary" numberOfLines={1}>
                 {device.isLocal && !device.isBackupSigner ? `${device.label} (This Device)` : device.label}
               </Text>
               <Text fontSize={12} lineHeight={14} letterSpacing={0.12} color="textSubheading">
@@ -232,7 +233,7 @@ export default function AccountSigners() {
               hitSlop={8}
               onPress={() => (isPendingAdd ? retryConfirmAdd(device) : retryConfirmRemove(device))}
             >
-              <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" color="accentGreen">
+              <Text fontSize={14} lineHeight={22} {...font('medium')} color="accentGreen">
                 Retry
               </Text>
             </TouchableOpacity>
@@ -259,7 +260,7 @@ export default function AccountSigners() {
 
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} />
-        <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
           Signers
         </Text>
         <TouchableOpacity
@@ -284,7 +285,7 @@ export default function AccountSigners() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
       >
         <Box gap="s">
-          <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+          <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
             Signer Management
           </Text>
           <Text fontSize={14} lineHeight={20} letterSpacing={0.14} color="textSubheading">
@@ -308,7 +309,7 @@ export default function AccountSigners() {
           {syncing ? (
             <ActivityIndicator size="small" color={theme.colors.textSubheading} />
           ) : (
-            <Text fontSize={16} lineHeight={24} fontFamily="SFproSemibold" color="textPrimary">
+            <Text fontSize={16} lineHeight={24} {...font('semibold')} color="textPrimary">
               {devices.length}
             </Text>
           )}

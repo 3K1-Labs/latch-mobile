@@ -20,10 +20,10 @@ export const maskAddress = (address: string, startChars = 8, endChars = 4): stri
   return `${start}...${end}`;
 };
 
-export function shortenAddress(address: string | null): string {
+export function shortenAddress(address: string | null, chars = 6): string {
   if (!address) return '—';
-  if (address.length <= 12) return address;
-  return `${address.slice(0, 6)}…${address.slice(-6)}`;
+  if (address.length <= chars * 2) return address;
+  return `${address.slice(0, chars)}…${address.slice(-chars)}`;
 }
 
 export function formatRelativeTime(dateStr?: string): string {
@@ -51,10 +51,8 @@ interface CryptoData {
   portfolio: TokenBalance[];
 }
 
-export function calculatePortfolio24hChangeFormatted(
-  data: CryptoData,
-  decimals: number = 2,
-): string {
+/** How much the whole portfolio moved in 24 hours, in USD and percent. */
+export function calculatePortfolio24hChange(data: CryptoData): { usd: number; percent: number } {
   const livePrices = data.prices ?? {};
   const portfolio = data.portfolio ?? [];
 
@@ -77,12 +75,10 @@ export function calculatePortfolio24hChangeFormatted(
     pastTotalValue += pastAssetValue;
   });
 
-  if (pastTotalValue === 0) return (0).toFixed(decimals);
+  if (pastTotalValue === 0) return { usd: 0, percent: 0 };
 
-  const totalPercentageChange = ((currentTotalValue - pastTotalValue) / pastTotalValue) * 100;
-
-  // .toFixed() handles the decimal constraints cleanly
-  return totalPercentageChange.toFixed(decimals);
+  const usd = currentTotalValue - pastTotalValue;
+  return { usd, percent: (usd / pastTotalValue) * 100 };
 }
 
 export function getTotalUSDBalance({

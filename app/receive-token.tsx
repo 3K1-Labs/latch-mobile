@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { RoundBackButton } from '@/src/components/onboarding/SetupChrome';
 import AddressStage from '@/src/components/receive-token/AddressStage';
 import TokenSelectionStep from '@/src/components/send-token/TokenSelectionStep';
@@ -48,7 +49,7 @@ const ReceiveToken = () => {
           textAlign="center"
           fontSize={18}
           lineHeight={26}
-          fontFamily="SFproMedium"
+          {...font('medium')}
           color="textPrimary"
           numberOfLines={1}
         >

@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { useTheme } from '@shopify/restyle';
 import { BlurView } from 'expo-blur';
 import React, { useEffect } from 'react';
@@ -111,7 +112,7 @@ const LoadingBlur: React.FC<Props> = ({
               />
             </View>
 
-            <Text variant="h9" fontFamily={'SFproSemibold'} color={isDark ? 'textWhite' : 'black'}>
+            <Text variant="h9" {...font('semibold')} color={isDark ? 'textWhite' : 'black'}>
               {text}
             </Text>
             {subText && (

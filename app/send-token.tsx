@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import { RoundBackButton, SetupButton } from '@/src/components/onboarding/SetupChrome';
 import AddressBookSheet from '@/src/components/profile/AddressBookSheet';
 import AmountEntryStep from '@/src/components/send-token/AmountEntryStep';
@@ -554,7 +555,7 @@ const SendToken = () => {
             <Text
               fontSize={24}
               lineHeight={32}
-              fontFamily="SFproMedium"
+              {...font('medium')}
               color="textPrimary"
               mt="l"
               mb="s"
@@ -632,7 +633,7 @@ const SendToken = () => {
           textAlign="center"
           fontSize={18}
           lineHeight={26}
-          fontFamily="SFproMedium"
+          {...font('medium')}
           color="textPrimary"
           numberOfLines={1}
         >

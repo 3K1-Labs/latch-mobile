@@ -16,15 +16,18 @@ import {
   RoundBackButton,
   SetupButton,
   SetupHeading,
+  SetupTitle,
 } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
+import { useSecureScreen } from '@/src/hooks/use-secure-screen';
 import { SECURE_KEYS } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
 import { shortenAddress } from '@/src/utils';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@shopify/restyle';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Image } from 'expo-image';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import { Formik } from 'formik';
@@ -51,7 +54,12 @@ const enterSchema = Yup.object({
   confirm: Yup.string(),
 });
 
+const EXPIRED_MESSAGE = 'Your code has expired. Get a new one to carry on.';
+
 const SetRecoveryPassword = () => {
+  // The password can be shown on this screen, so keep it out of screenshots.
+  useSecureScreen();
+
   const theme = useTheme<Theme>();
   const statusBarStyle = useStatusBarStyle();
   const router = useRouter();
@@ -73,17 +81,33 @@ const SetRecoveryPassword = () => {
   const [pendingPassword, setPendingPassword] = useState('');
   const [pickerError, setPickerError] = useState('');
   const [isRestoringChoice, setIsRestoringChoice] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  // The recovery token lasts 15 minutes; after that only a new code helps.
+  const [expired, setExpired] = useState(false);
 
   const title = walletChoices
-    ? 'Select a Wallet'
+    ? 'Choose an account'
     : isEnter
-      ? 'Enter Recovery Password'
+      ? 'Enter your recovery password'
       : 'Create Recovery Password';
   const subtitle = walletChoices
-    ? 'Multiple backups were found for this email. Choose which one to restore.'
+    ? 'This email has more than one backup.'
     : isEnter
-      ? 'Enter the recovery password you set when you created your wallet.'
+      ? 'The one you chose when you backed up Latch.'
       : 'This password encrypts your wallet backup. Write it down — if you forget it, your backup cannot be recovered.';
+
+  const isExpired = (err: unknown) => err instanceof LatchAPIError && err.status === 401;
+
+  const finishRecovery = async () => {
+    await AsyncStorage.setItem('latch_onboarding_complete', 'true');
+    // The account is already saved, so drop the earlier screens — going back
+    // from the PIN page would skip it and lock this phone out later.
+    if (router.canDismiss()) router.dismissAll();
+    router.replace({ pathname: '/(onboarding)/set-pin', params: { from: 'recovery' } });
+  };
+
+  const getNewCode = () =>
+    router.replace({ pathname: '/(onboarding)/collect-email', params: { mode: 'recovery' } });
 
   const restoreWithWallet = async (address: string) => {
     if (!recoveryToken) return;
@@ -91,9 +115,12 @@ const SetRecoveryPassword = () => {
     setPickerError('');
     try {
       await fetchAndRestoreBackup(recoveryToken, pendingPassword, address);
-      await AsyncStorage.setItem('latch_onboarding_complete', 'true');
-      router.replace({ pathname: '/(onboarding)/set-pin', params: { from: 'recovery' } });
+      await finishRecovery();
     } catch (err: any) {
+      if (isExpired(err)) {
+        setExpired(true);
+        return;
+      }
       setPickerError(err?.message ?? 'Something went wrong. Please try again.');
     } finally {
       setIsRestoringChoice(false);
@@ -106,7 +133,10 @@ const SetRecoveryPassword = () => {
   ) => {
     try {
       if (isEnter) {
-        if (!recoveryToken) throw new Error('Missing recovery token');
+        if (!recoveryToken) {
+          setExpired(true);
+          return;
+        }
         try {
           await fetchAndRestoreBackup(recoveryToken, values.password);
         } catch (err) {
@@ -115,10 +145,13 @@ const SetRecoveryPassword = () => {
             setWalletChoices(err.wallets);
             return;
           }
+          if (isExpired(err)) {
+            setExpired(true);
+            return;
+          }
           throw err;
         }
-        await AsyncStorage.setItem('latch_onboarding_complete', 'true');
-        router.replace({ pathname: '/(onboarding)/set-pin', params: { from: 'recovery' } });
+        await finishRecovery();
       } else {
         await SecureStore.setItemAsync(SECURE_KEYS.RECOVERY_PASSWORD_SESSION, values.password);
         if (flow === 're-anchor') {
@@ -152,7 +185,7 @@ const SetRecoveryPassword = () => {
 
   return (
     <KeyboardAwareScrollView
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: theme.colors.surfaceBase }}
       contentContainerStyle={{ flexGrow: 1 }}
       bottomOffset={16}
       keyboardShouldPersistTaps="handled"
@@ -171,9 +204,21 @@ const SetRecoveryPassword = () => {
         </Box>
 
         {/* Title */}
-        <Box mt="l" mb="xxl">
-          <SetupHeading title={title} subtitle={subtitle} />
-        </Box>
+        {isEnter ? (
+          <Box mb="xl" style={styles.recoveryTitle}>
+            <SetupTitle title={title}>{subtitle}</SetupTitle>
+          </Box>
+        ) : (
+          <Box mt="l" mb="xxl">
+            <SetupHeading title={title} subtitle={subtitle} />
+          </Box>
+        )}
+
+        {expired && (
+          <Text variant="body" color="danger900" mb="m">
+            {EXPIRED_MESSAGE}
+          </Text>
+        )}
 
         {walletChoices ? (
           <Box flex={1}>
@@ -181,7 +226,7 @@ const SetRecoveryPassword = () => {
               <TouchableOpacity
                 key={address}
                 onPress={() => restoreWithWallet(address)}
-                disabled={isRestoringChoice}
+                disabled={isRestoringChoice || expired}
                 activeOpacity={0.7}
               >
                 <Box
@@ -202,7 +247,7 @@ const SetRecoveryPassword = () => {
             ))}
 
             {pickerError !== '' && (
-              <Text variant="body" color="danger900" textAlign="center" mb="m">
+              <Text variant="body" color="danger900" mb="m">
                 {pickerError}
               </Text>
             )}
@@ -210,6 +255,12 @@ const SetRecoveryPassword = () => {
             {isRestoringChoice && (
               <Box alignItems="center" mt="m">
                 <ActivityIndicator color={theme.colors.primary700} />
+              </Box>
+            )}
+
+            {expired && (
+              <Box mt="auto">
+                <SetupButton label="Get a new code" onPress={getNewCode} />
               </Box>
             )}
           </Box>
@@ -237,7 +288,8 @@ const SetRecoveryPassword = () => {
                 borderRadius={16}
                 paddingHorizontal="m"
                 height={56}
-                justifyContent="center"
+                flexDirection="row"
+                alignItems="center"
                 mb="s"
               >
                 <TextInput
@@ -246,13 +298,32 @@ const SetRecoveryPassword = () => {
                   onBlur={handleBlur('password')}
                   placeholder="Recovery password"
                   placeholderTextColor={theme.colors.textSecondary}
-                  secureTextEntry
+                  secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType={isEnter ? 'done' : 'next'}
                   onSubmitEditing={isEnter ? () => submit() : undefined}
                   style={[styles.input, { color: theme.colors.textPrimary }]}
                 />
+                {isEnter && (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                    hitSlop={12}
+                    onPress={() => setShowPassword((shown) => !shown)}
+                  >
+                    <Image
+                      source={
+                        showPassword
+                          ? require('@/src/assets/images/home/eye-off.svg')
+                          : require('@/src/assets/images/home/eye.svg')
+                      }
+                      contentFit="contain"
+                      tintColor={theme.colors.textSecondary}
+                      style={styles.eye}
+                    />
+                  </TouchableOpacity>
+                )}
               </Box>
 
               {touched.password && errors.password ? (
@@ -300,9 +371,17 @@ const SetRecoveryPassword = () => {
 
               <Box mt="auto">
                 <SetupButton
-                  label={isSubmitting ? '' : isEnter ? 'Restore Wallet' : 'Continue'}
+                  label={
+                    isSubmitting
+                      ? ''
+                      : expired
+                        ? 'Get a new code'
+                        : isEnter
+                          ? 'Recover account'
+                          : 'Continue'
+                  }
                   busy={isSubmitting}
-                  onPress={() => submit()}
+                  onPress={expired ? getNewCode : () => submit()}
                 />
                 {isSubmitting && (
                   <Box
@@ -328,6 +407,15 @@ const SetRecoveryPassword = () => {
 };
 
 const styles = StyleSheet.create({
+  // Lines up with the other "I already have a wallet" screens.
+  recoveryTitle: {
+    marginTop: 40,
+  },
+  eye: {
+    width: 22,
+    height: 22,
+    marginLeft: 12,
+  },
   input: {
     fontSize: 16,
     flex: 1,

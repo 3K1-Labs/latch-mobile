@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import HistoryItem from '@/src/components/history/HistoryItem';
 import { RoundBackButton } from '@/src/components/onboarding/SetupChrome';
 import PendingCosignList from '@/src/components/history/PendingCosignList';
@@ -137,7 +138,7 @@ const History = () => {
 
   const renderSectionHeader = ({ section: { title } }: { section: { title: string } }) => (
     <Box style={styles.section}>
-      <Text fontSize={12} lineHeight={20} fontFamily="SFproMedium" color="textSubheading">
+      <Text fontSize={12} lineHeight={20} {...font('medium')} color="textSubheading">
         {title.toUpperCase()}
       </Text>
     </Box>
@@ -149,7 +150,7 @@ const History = () => {
 
       <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} style={styles.backButton} />
-        <Text fontSize={18} lineHeight={26} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
           Transaction History
         </Text>
       </Box>
@@ -178,7 +179,7 @@ const History = () => {
             Could not load transactions.
           </Text>
           <TouchableOpacity onPress={() => refetch()} hitSlop={8}>
-            <Text fontSize={14} lineHeight={22} fontFamily="SFproMedium" style={styles.retry}>
+            <Text fontSize={14} lineHeight={22} {...font('medium')} style={styles.retry}>
               Retry
             </Text>
           </TouchableOpacity>

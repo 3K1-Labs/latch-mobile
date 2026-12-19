@@ -1,3 +1,4 @@
+import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { Ionicons } from '@expo/vector-icons';
@@ -50,7 +51,7 @@ const MethodOptionCard: React.FC<MethodOptionCardProps> = ({
         )}
       </Box>
       <Box flex={1}>
-        <Text fontSize={16} lineHeight={24} fontFamily="SFproMedium" color="textPrimary">
+        <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
           {title}
         </Text>
         <Text fontSize={12} lineHeight={18} color="textSubheading">
