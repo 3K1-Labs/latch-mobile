@@ -68,3 +68,20 @@ export function describePasskeyFailure(err: unknown, rpId: string): string {
     }
   }
 }
+
+/**
+ * Whether someone backed out of the passkey sheet. Follows `cause`, because the
+ * signing path wraps the native error in a readable one. Android reports a
+ * dismissed sheet and an empty one identically, so both count as backing out.
+ */
+export function isPasskeyCancelled(err: unknown): boolean {
+  for (let e = err, depth = 0; e && depth < 4; depth++) {
+    const { error, message, cause } = e as { error?: string; message?: string; cause?: unknown };
+    if (error === 'UserCancelled') return true;
+    if (/cancell?ed the selector|activity is cancell?ed|CancellationException/i.test(message ?? '')) {
+      return true;
+    }
+    e = cause;
+  }
+  return false;
+}

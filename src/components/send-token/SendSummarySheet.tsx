@@ -30,7 +30,10 @@ interface Props {
   amount: string;
   fiatLabel?: string;
   rows: SummaryRow[];
+  /** A line above the button: why sending is blocked, or what we're waiting for. */
+  notice?: { text: string; isError?: boolean };
   primaryLabel: string;
+  primaryDisabled?: boolean;
   onPrimary: () => void;
   /** Omit to hide the close button (the receipt can only be left via its button). */
   onClose?: () => void;
@@ -52,7 +55,9 @@ const SendSummarySheet = ({
   amount,
   fiatLabel,
   rows,
+  notice,
   primaryLabel,
+  primaryDisabled,
   onPrimary,
   onClose,
   secondaryLabel,
@@ -111,7 +116,12 @@ const SendSummarySheet = ({
               onPress={onClose}
               style={[styles.close, { backgroundColor: theme.colors.inputOutline }]}
             >
-              <Image source={CLOSE} contentFit="contain" style={styles.closeIcon} />
+              <Image
+                source={CLOSE}
+                contentFit="contain"
+                tintColor={theme.colors.iconPrimary}
+                style={styles.closeIcon}
+              />
             </TouchableOpacity>
           )}
         </Box>
@@ -198,8 +208,20 @@ const SendSummarySheet = ({
           ))}
         </Box>
 
-        <Box style={styles.actions}>
-          <SetupButton label={primaryLabel} onPress={onPrimary} />
+        {notice && (
+          <Text
+            fontSize={14}
+            lineHeight={22}
+            color={notice.isError ? 'inputError' : 'textSubheading'}
+            textAlign="center"
+            style={styles.notice}
+          >
+            {notice.text}
+          </Text>
+        )}
+
+        <Box style={notice ? styles.actionsBelowNotice : styles.actions}>
+          <SetupButton label={primaryLabel} disabled={primaryDisabled} onPress={onPrimary} />
           {secondaryLabel && onSecondary && (
             <TouchableOpacity
               accessibilityRole="button"
@@ -286,6 +308,12 @@ const styles = StyleSheet.create({
   },
   actions: {
     marginTop: 40,
+  },
+  notice: {
+    marginTop: 16,
+  },
+  actionsBelowNotice: {
+    marginTop: 20,
   },
   secondary: {
     alignItems: 'center',

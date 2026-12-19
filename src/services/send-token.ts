@@ -29,6 +29,7 @@ import {
 import * as Sentry from '@sentry/react-native';
 
 import { createLogger } from '@/src/lib/logger';
+import { trackSubmit } from '@/src/lib/send-outcome';
 import {
   approvedTransfer,
   BuiltTransactionMismatchError,
@@ -309,6 +310,8 @@ export interface SendTokenParams {
 
 export interface SendTokenResult {
   hash: string;
+  /** False while the network is still settling it; the hash can be followed. */
+  confirmed: boolean;
   /** The max network fee latch-api charged the wallet for this send. */
   networkFee: NetworkFee;
 }
@@ -398,8 +401,10 @@ export async function sendTokenFromSmartAccount(params: SendTokenParams): Promis
   const authEntries = [...built.authEntries];
   authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
-  const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
-  return { hash, networkFee };
+  const { hash, status } = await trackSubmit(() =>
+    submitBuiltTransaction(built.txXdr, authEntries),
+  );
+  return { hash, confirmed: status === 'SUCCESS', networkFee };
 }
 
 // ─── Passkey send ─────────────────────────────────────────────────────────────
@@ -718,8 +723,10 @@ export async function sendTokenFromPasskeyAccount(
     authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
     stage = 'submit';
-    const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
-    return { hash, networkFee };
+    const { hash, status } = await trackSubmit(() =>
+      submitBuiltTransaction(built.txXdr, authEntries),
+    );
+    return { hash, confirmed: status === 'SUCCESS', networkFee };
   } catch (err) {
     Sentry.captureException(err instanceof Error ? err : new Error(String(err)), {
       tags: {

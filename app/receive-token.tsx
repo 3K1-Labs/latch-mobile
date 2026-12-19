@@ -53,7 +53,7 @@ const ReceiveToken = () => {
           color="textPrimary"
           numberOfLines={1}
         >
-          {selectedToken ? 'Receive Token' : 'Select Token'}
+          {selectedToken ? 'Receive token' : 'Select token'}
         </Text>
         <Box width={40} />
       </Box>
