@@ -15,6 +15,7 @@ import Box from '@/src/components/shared/Box';
 import Button from '@/src/components/shared/Button';
 import Text from '@/src/components/shared/Text';
 import TokenIcon from '@/src/components/shared/TokenIcon';
+import AppToast from '@/src/components/toast/AppToast';
 import { usePrices } from '@/src/hooks/use-prices';
 import { Theme } from '@/src/theme/theme';
 import { UNPRICED_LABEL } from '@/src/utils/format-fiat';
@@ -219,6 +220,9 @@ const MoonPayAmountSheet = ({ visible, onClose, onContinue, submitting }: Props)
           }}
         </Formik>
       </Box>
+      {/* A Modal is its own window; without a host here, the "MoonPay
+          unavailable" toast paints behind it on the root host. */}
+      {visible && <AppToast />}
     </Modal>
   );
 };

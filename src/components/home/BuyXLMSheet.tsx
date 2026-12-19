@@ -113,16 +113,14 @@ const BuyXLMSheet = ({
               alignItems="center"
               mr="m"
             >
-              <Text variant="p7" color="white" fontWeight="700">
-                MP
-              </Text>
+              <Ionicons name="card-outline" size={22} color="white" />
             </Box>
             <Box flex={1}>
               <Text variant="p6" color="textPrimary" fontWeight="700">
-                MoonPay
+                Buy with card
               </Text>
               <Text variant="p8" color="textSecondary" mt="xs">
-                150+ countries · Card & bank transfer
+                Debit card or bank transfer
               </Text>
             </Box>
             <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />

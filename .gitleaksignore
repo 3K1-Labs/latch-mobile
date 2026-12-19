@@ -1,0 +1,3 @@
+# False positives (generic-api-key): an identifier alias and a storage key name.
+74df22f79379685892ba19c2a817f4c57fec5272:src/lib/cosign-transport.ts:generic-api-key:147
+2b0b6edbb1a7bd87611c5065577c1eec160fba50:src/store/notification-prefs.ts:generic-api-key:9
