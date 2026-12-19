@@ -440,41 +440,40 @@ const Biometrics = () => {
    * credential — device biometrics already unlock the app on their own (see
    * triggerBiometrics), so a fresh biometric check here is exactly as strong
    * a proof of "this is the device owner" and is enough to let them set a new
-   * one. No biometrics enrolled means there is no local factor left to prove
-   * identity with at all — the honest answer is to recover the wallet itself
-   * (passkey sign-in elsewhere resolves the account from the chain), not a
-   * local bypass.
+   * one.
+   *
+   * Offered only while biometric unlock is available and the user hasn't turned
+   * it off: someone who opted out did so on purpose (a shared phone, another
+   * person enrolled), and a reset must not quietly bring that factor back.
+   * Phones with no biometrics have no reset yet; that path is undecided.
    */
-  // const handleForgotPin = useCallback(async () => {
-  //   if (!biometricEnabledForUnlock) {
-  //     Alert.alert(
-  //       "Can't Reset PIN Here",
-  //       "This device has no biometric unlock enrolled, so there's no other way to confirm it's you locally. Recover your wallet instead, then set a new PIN from there.",
-  //       [
-  //         { text: 'Cancel', style: 'cancel' },
-  //         {
-  //           text: 'Recover Wallet',
-  //           onPress: () => router.push('/(onboarding)/sign-in-passkey'),
-  //         },
-  //       ],
-  //     );
-  //     return;
-  //   }
+  const handleForgotPin = useCallback(async () => {
+    // Checked again here: enrolment or the choice may have changed since the
+    // screen opened.
+    const available =
+      (await LocalAuthentication.hasHardwareAsync()) &&
+      (await LocalAuthentication.isEnrolledAsync()) &&
+      !(await isBiometricUnlockTurnedOff());
+    if (!available) {
+      setBiometricEnabledForUnlock(false);
+      return;
+    }
 
-  //   const result = await LocalAuthentication.authenticateAsync({
-  //     promptMessage: "Verify it's you to reset your PIN",
-  //     disableDeviceFallback: true,
-  //     cancelLabel: 'Cancel',
-  //   });
-  //   if (!result.success) return;
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage: "Verify it's you to reset your PIN",
+      // The phone's passcode doesn't unlock Latch, so it can't reset the PIN.
+      disableDeviceFallback: true,
+      cancelLabel: 'Cancel',
+    });
+    if (!result.success) return;
 
-  //   setPin('');
-  //   setPinError(false);
-  //   setNewPin('');
-  //   setNewPinConfirm('');
-  //   setNewPinError(false);
-  //   setPinResetPhase('set');
-  // }, [biometricEnabledForUnlock, router]);
+    setPin('');
+    setPinError(false);
+    setNewPin('');
+    setNewPinConfirm('');
+    setNewPinError(false);
+    setPinResetPhase('set');
+  }, []);
 
   /**
    * Keypad handler for the reset flow's two steps (set, then confirm) — the
@@ -645,9 +644,9 @@ const Biometrics = () => {
             <Box alignItems="center" px="l" style={styles.pinTitle}>
               <Text fontSize={20} lineHeight={28} {...font('medium')} color="textPrimary" textAlign="center">
                 {pinResetPhase === 'set'
-                  ? 'Set a New PIN'
+                  ? 'Set a new PIN'
                   : pinResetPhase === 'confirm'
-                    ? 'Confirm New PIN'
+                    ? 'Confirm new PIN'
                     : 'Welcome back'}
               </Text>
               <Text
@@ -693,6 +692,19 @@ const Biometrics = () => {
             </Box>
 
             <Box flex={1} justifyContent="flex-end" px="m" gap="sm">
+              {!resetting && biometricEnabledForUnlock && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  activeOpacity={0.6}
+                  onPress={handleForgotPin}
+                  hitSlop={12}
+                  style={styles.forgotPin}
+                >
+                  <Text fontSize={14} lineHeight={22} {...font('medium')} color="textSubheading">
+                    Forgot PIN?
+                  </Text>
+                </TouchableOpacity>
+              )}
               {KEYPAD_ROWS.map((row, rIdx) => (
                 <Box key={rIdx} flexDirection="row" justifyContent="space-between">
                   {row.map((key, kIdx) => {
@@ -978,6 +990,11 @@ const styles = StyleSheet.create({
   },
   unlockTitle: {
     marginTop: 32,
+  },
+  forgotPin: {
+    alignSelf: 'center',
+    paddingVertical: 4,
+    marginBottom: 8,
   },
   secondaryButton: {
     height: 48,
