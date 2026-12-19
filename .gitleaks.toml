@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+# Public passkey-provider AAGUIDs mapped to names like "Apple Passwords".
+# Only UUIDs, and only in this file.
+[[allowlists]]
+description = "Public passkey authenticator AAGUIDs"
+condition = "AND"
+paths = ['''^src/lib/passkey-provider\.ts$''']
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
