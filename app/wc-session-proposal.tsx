@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { shortenAddress } from '@/src/utils';
 
 export default function WCSessionProposalScreen() {
   const insets = useSafeAreaInsets();
@@ -104,7 +105,7 @@ export default function WCSessionProposalScreen() {
           </Text>
           <Text variant="p6" color="textPrimary" {...font('medium')} numberOfLines={1}>
             {smartAccountAddress
-              ? `${smartAccountAddress.slice(0, 8)}…${smartAccountAddress.slice(-8)}`
+              ? shortenAddress(smartAccountAddress)
               : 'No wallet'}
           </Text>
         </Box>

@@ -3,6 +3,7 @@ import Text from '@/src/components/shared/Text';
 import type { NetworkFee } from '@/src/api/transaction-build';
 import React from 'react';
 import { Image, TouchableOpacity } from 'react-native';
+import { shortenAddress } from '@/src/utils';
 
 interface Props {
   amount: string;
@@ -15,7 +16,7 @@ interface Props {
 }
 
 const SuccessStep = ({ amount, tokenCode, recipient, networkFee, onContinue, onSaveAddress }: Props) => {
-  const shortRecipient = `${recipient.slice(0, 6)}...${recipient.slice(-4)}`;
+  const shortRecipient = shortenAddress(recipient);
 
   return (
     <Box flex={1} paddingHorizontal="l" justifyContent="space-between" pb="xl">

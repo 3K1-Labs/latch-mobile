@@ -20,6 +20,7 @@ import { useSharedWalletNaming } from '@/src/store/shared-wallet-naming';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import { Theme } from '@/src/theme/theme';
+import { shortenAddress } from '@/src/utils';
 
 const Schema = Yup.object().shape({
   name: Yup.string().max(40, 'Name is too long'),
@@ -125,7 +126,7 @@ const SharedWalletNamingModal = () => {
     dismiss(address);
   };
 
-  const shortAddress = address ? `${address.slice(0, 6)}…${address.slice(-4)}` : '';
+  const shortAddress = address ? shortenAddress(address) : '';
 
   return (
     <Modal

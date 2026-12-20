@@ -14,6 +14,7 @@ import {
   STELLAR_RPC_URL,
 } from '@/src/constants/config';
 import { getMySignerKeyForWallet } from '@/src/lib/cosign-packet-flow';
+import { shortenAddress } from '@/src/utils';
 
 export interface RosterMember {
   /** Canonical signer key — stable id for rendering. */
@@ -39,7 +40,6 @@ function simParams() {
   };
 }
 
-const short = (s: string): string => (s.length > 14 ? `${s.slice(0, 8)}…${s.slice(-6)}` : s);
 
 export function useMultisigRoster(address: string | null | undefined) {
   return useQuery<MultisigRoster>({
@@ -65,7 +65,7 @@ export function useMultisigRoster(address: string | null | undefined) {
       const members: RosterMember[] = rule.signers.map((s) => ({
         id: s.signerKey,
         kind: s.kind,
-        display: s.kind === 'delegated' ? short(s.address ?? '') : short(s.keyDataHex),
+        display: s.kind === 'delegated' ? shortenAddress(s.address ?? '') : shortenAddress(s.keyDataHex),
         isYou: !!s.keyDataHex && s.keyDataHex.toLowerCase() === mine,
       }));
 

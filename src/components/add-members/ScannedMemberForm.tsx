@@ -8,6 +8,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import * as Yup from 'yup';
+import { shortenAddress } from '@/src/utils';
 
 const schema = Yup.object().shape({
   name: Yup.string().trim().required('Member name is required'),
@@ -18,9 +19,6 @@ interface ScannedMemberFormProps {
   onAdd: (name: string, address: string) => void;
   onScanAgain: () => void;
 }
-
-const truncate = (str: string) =>
-  str.length > 20 ? `${str.slice(0, 8)}...${str.slice(-8)}` : str;
 
 const ScannedMemberForm: React.FC<ScannedMemberFormProps> = ({ address, onAdd, onScanAgain }) => {
   // Defence-in-depth: if a non-C-address somehow reached this form
@@ -67,7 +65,7 @@ const ScannedMemberForm: React.FC<ScannedMemberFormProps> = ({ address, onAdd, o
               style={{ borderWidth: 1, borderColor: '#2E2E2E' }}
             >
               <Text variant="p7" color="primary" fontWeight="600">
-                {truncate(address)}
+                {shortenAddress(address)}
               </Text>
             </Box>
 

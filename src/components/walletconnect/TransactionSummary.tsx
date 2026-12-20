@@ -9,15 +9,12 @@ import Text from '@/src/components/shared/Text';
 import { useAppTheme } from '@/src/theme/ThemeContext';
 import type { Theme } from '@/src/theme/theme';
 import type { RequestReview } from '@/src/lib/wc-request-review';
+import { shortenAddress } from '@/src/utils';
 
 interface Props {
   review: RequestReview;
   /** The account the session was approved against, so it can be marked "(you)" */
   accountAddress?: string | null;
-}
-
-function truncate(address: string): string {
-  return address.length > 12 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address;
 }
 
 function relativeExpiry(expiresAt?: string): string {
@@ -68,7 +65,7 @@ export default function TransactionSummary({ review, accountAddress }: Props) {
             )}
             {op.sourceOverride && (
               <Text variant="p7" color="textTertiary" mt="xs">
-                on behalf of {truncate(op.sourceOverride)}
+                on behalf of {shortenAddress(op.sourceOverride)}
               </Text>
             )}
           </Box>
@@ -82,7 +79,7 @@ export default function TransactionSummary({ review, accountAddress }: Props) {
       <Box backgroundColor="cardBackground" borderRadius={16} padding="m" gap="s">
         <DetailRow
           label="From"
-          value={`${truncate(review.source)}${isOwnSource ? '  (you)' : ''}`}
+          value={`${shortenAddress(review.source)}${isOwnSource ? '  (you)' : ''}`}
         />
         <DetailRow label="Fee" value={`${review.fee} XLM`} />
         {review.memo && (

@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 
 import HistoryEmptyState from './HistoryEmptyState';
+import { shortenAddress } from '@/src/utils';
 
 interface Props {
   requests: PendingPacketView[];
@@ -25,9 +26,6 @@ interface Props {
   theme: Theme;
   isDark: boolean;
 }
-
-const truncate = (addr: string): string =>
-  addr.length > 10 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
 
 /**
  * History tab pending-filter content. Renders the cosign queue for the
@@ -129,7 +127,7 @@ const PendingCosignList: React.FC<Props> = ({
                         {ready ? 'Ready to broadcast' : 'Awaiting signatures'}
                       </Text>
                       <Text variant="p8" color="textSecondary" mt="xs" numberOfLines={1}>
-                        {truncate(req.smartAccountAddress)} · {req.network}
+                        {shortenAddress(req.smartAccountAddress)} · {req.network}
                       </Text>
                     </Box>
                   </Box>

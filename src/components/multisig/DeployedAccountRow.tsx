@@ -6,14 +6,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import React from 'react';
 import { TouchableOpacity } from 'react-native';
+import { shortenAddress } from '@/src/utils';
 
 interface Props {
   wallet: MultisigWallet;
   onPress?: () => void;
 }
-
-const truncate = (addr: string): string =>
-  addr.length > 10 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
 
 /**
  * Account-list row for a deployed multisig — looks like a regular
@@ -49,7 +47,7 @@ const DeployedAccountRow: React.FC<Props> = ({ wallet, onPress }) => {
             {wallet.name}
           </Text>
           <Text variant="p8" color="textSecondary" mt="xs">
-            {wallet.cAddress ? truncate(wallet.cAddress) : ''}
+            {wallet.cAddress ? shortenAddress(wallet.cAddress) : ''}
           </Text>
         </Box>
         <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />

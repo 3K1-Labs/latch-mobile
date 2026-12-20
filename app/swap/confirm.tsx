@@ -22,7 +22,7 @@ import { signingRaisesBiometricPrompt } from '@/src/lib/cosign-packet-flow';
 import { createSwap } from '@/src/lib/cosign-transport';
 import { getActiveSwapProvider } from '@/src/services/swap/registry';
 import { useWalletStore } from '@/src/store/wallet';
-import { maskAddress } from '@/src/utils';
+import { shortenAddress } from '@/src/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -133,7 +133,7 @@ const ConfirmSwap = () => {
 
   const spendFiat = formatToken(params.amountIn, prices?.[params.fromCode]?.price).text;
   const receiveFiat = formatToken(quote?.amountOut ?? '0', prices?.[params.toCode]?.price).text;
-  const accountLabel = smartAccountAddress ? maskAddress(smartAccountAddress) : '—';
+  const accountLabel = smartAccountAddress ? shortenAddress(smartAccountAddress) : '—';
 
   const handleConfirm = async () => {
     if (!quote || !smartAccountAddress) return;

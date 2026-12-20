@@ -4,6 +4,7 @@ import type { AppNotification } from '@/src/api/notifications';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { useAppTheme } from '@/src/theme/ThemeContext';
+import { useNow } from '@/src/hooks/use-now';
 import { formatRelativeTime } from '@/src/utils';
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
 
 const NotificationRow = ({ item, onPress }: Props) => {
   const { isDark } = useAppTheme();
+  const now = useNow(60_000);
 
   return (
     <TouchableOpacity activeOpacity={0.7} onPress={() => onPress(item)}>
@@ -54,7 +56,7 @@ const NotificationRow = ({ item, onPress }: Props) => {
           </Text>
         </Box>
         <Text variant="p8" color="textSecondary" ml="s">
-          {formatRelativeTime(item.created_at)}
+          {formatRelativeTime(item.created_at, now)}
         </Text>
       </Box>
     </TouchableOpacity>
