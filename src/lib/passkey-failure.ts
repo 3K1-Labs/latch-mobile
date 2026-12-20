@@ -69,6 +69,28 @@ export function describePasskeyFailure(err: unknown, rpId: string): string {
   }
 }
 
+/** The account's saved passkey isn't on this phone, so the phone had nothing to ask for. */
+export class PasskeyMissingError extends Error {
+  /** Position in the accounts list of the account whose passkey is missing. */
+  readonly listIndex: number;
+
+  constructor(listIndex: number, cause?: unknown) {
+    super('This account’s passkey isn’t on this phone. Nothing was approved.');
+    this.name = 'PasskeyMissingError';
+    this.listIndex = listIndex;
+    this.cause = cause;
+  }
+}
+
+/** Finds a PasskeyMissingError, including inside an error that wraps it. */
+export function findPasskeyMissing(err: unknown): PasskeyMissingError | null {
+  for (let e = err, depth = 0; e && depth < 4; depth++) {
+    if (e instanceof PasskeyMissingError) return e;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return null;
+}
+
 /**
  * Whether someone backed out of the passkey sheet. Follows `cause`, because the
  * signing path wraps the native error in a readable one. Android reports a

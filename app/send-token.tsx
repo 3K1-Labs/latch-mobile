@@ -29,7 +29,7 @@ import { diagnoseAuthFailure, isAuthFailure } from '@/src/lib/tx-diagnostics';
 import type { NetworkFee } from '@/src/api/transaction-build';
 import { fetchChargedFee } from '@/src/lib/network-fee';
 import { rememberRecipient } from '@/src/lib/recent-recipients';
-import { isPasskeyCancelled } from '@/src/lib/passkey-failure';
+import { handlePasskeyStop } from '@/src/store/missing-passkey';
 import {
   clearPendingSend,
   getPendingSend,
@@ -405,7 +405,7 @@ const SendToken = () => {
             err instanceof Error ? (err.stack ?? err.message) : err,
           );
         }
-        if (isPasskeyCancelled(err)) {
+        if (handlePasskeyStop(err, { shared: true })) {
           setStatus('initial');
           return;
         }
@@ -489,7 +489,7 @@ const SendToken = () => {
       }
       forgetSubmitted();
       // Backing out of the passkey sheet isn't a failure: return to the review.
-      if (isPasskeyCancelled(err)) {
+      if (handlePasskeyStop(err)) {
         setStatus('initial');
         return;
       }

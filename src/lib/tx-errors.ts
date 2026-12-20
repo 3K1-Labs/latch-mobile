@@ -11,6 +11,7 @@
  */
 
 import { TransactionBuildError } from '@/src/api/transaction-build';
+import { findPasskeyMissing } from '@/src/lib/passkey-failure';
 import { BuiltTransactionMismatchError } from '@/src/services/verify-built-auth';
 
 function raw(err: unknown): string {
@@ -81,6 +82,9 @@ export function friendlyTxError(err: unknown): string {
   if (err instanceof BuiltTransactionMismatchError) {
     return "The prepared transaction didn't match what you approved, so it wasn't signed. Nothing was sent.";
   }
+
+  const missing = findPasskeyMissing(err);
+  if (missing) return missing.message;
 
   const msg = raw(err);
   const lower = msg.toLowerCase();

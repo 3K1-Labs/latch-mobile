@@ -297,6 +297,16 @@ interface WalletStore {
   /** Switch the active account to the given list position. */
   switchAccount: (listIndex: number) => Promise<void>;
 
+  /**
+   * Record that this phone now signs for an account with a different passkey.
+   * Call only through src/lib/switch-passkey.ts, which checks the passkey
+   * is approved for the account and saves it for signing.
+   */
+  setAccountPasskey: (
+    listIndex: number,
+    passkey: { credentialId: string; keyDataHex: string },
+  ) => Promise<void>;
+
   /** Rename an account by its list position. */
   renameAccount: (listIndex: number, name: string) => Promise<void>;
 
@@ -745,6 +755,45 @@ export const useWalletStore = create<WalletStore>((set, get) => ({
     );
     await persistAccounts(updated);
     set({ accounts: updated });
+  },
+
+  setAccountPasskey: async (listIndex, { credentialId, keyDataHex }) => {
+    const { accounts, avatars } = get();
+    const account = accounts[listIndex];
+    if (!account) return;
+    const key = keyDataHex.toLowerCase();
+    const updatedAccount: WalletAccount = {
+      ...account,
+      credentialId,
+      // 65-byte public key, then the credential id. Signed-in accounts keep it empty.
+      publicKeyHex: account.publicKeyHex ? keyDataHex.slice(0, 130) : '',
+      // Without this the Signers page would keep calling the old passkey this
+      // device. An unlisted new one is filled in by syncSignersFromChain.
+      devices: account.devices?.map((d) => {
+        if (d.keyDataHex.toLowerCase() === key) {
+          return { ...d, isLocal: true, isBackupSigner: undefined };
+        }
+        if (!d.isLocal) return d;
+        return {
+          ...d,
+          isLocal: false,
+          label: 'Previous passkey',
+          // Lets it be removed, unless it counts towards a shared threshold.
+          ...(account.adminRuleId == null ? { isBackupSigner: true } : {}),
+        };
+      }),
+    };
+    const updated = accounts.map((a, i) => (i === listIndex ? updatedAccount : a));
+    await persistAccounts(updated);
+    set({ accounts: updated });
+
+    // Profile pictures are filed under the public key, so carry this one over.
+    const image = avatars[avatarKey(account)];
+    if (image) {
+      const moved = { ...avatars, [avatarKey(updatedAccount)]: image };
+      set({ avatars: moved });
+      await persistAvatars(moved).catch(() => {});
+    }
   },
 
   updateAccountDevicesAt: async (listIndex, devices, adminRuleId) => {

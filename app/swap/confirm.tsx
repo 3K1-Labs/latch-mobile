@@ -12,6 +12,7 @@ import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { useSwapQuote } from '@/src/hooks/use-swap-quote';
 import { useTokenIcon } from '@/src/hooks/use-token-list';
 import { friendlyTxError, retryOnStaleFeeQuote } from '@/src/lib/tx-errors';
+import { handlePasskeyStop } from '@/src/store/missing-passkey';
 import type { NetworkFee } from '@/src/api/transaction-build';
 import {
   estimateSwapFee,
@@ -213,6 +214,7 @@ const ConfirmSwap = () => {
       if (__DEV__) {
         console.log('[swap-exec] FAILED:', err instanceof Error ? err.message : err);
       }
+      if (handlePasskeyStop(err, { shared: !!activeAccount?.isMultisig })) return;
       router.dismissTo({
         pathname: '/(auth)/thank-you',
         params: {

@@ -18,6 +18,7 @@ import { RoundBackButton } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { removeBackupSignerOnChain } from '@/src/lib/backup-signer-tx';
+import { handlePasskeyStop } from '@/src/store/missing-passkey';
 import { createLogger } from '@/src/lib/logger';
 import { Device, useWalletStore } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
@@ -180,6 +181,7 @@ export default function AccountSigners() {
       });
       await persist(devices.filter((d) => d.signerKey !== device.signerKey));
     } catch (err) {
+      if (handlePasskeyStop(err)) return;
       log.error('remove backup signer failed', err);
       setError(err instanceof Error ? err.message : String(err));
     } finally {

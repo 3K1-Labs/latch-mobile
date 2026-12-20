@@ -347,7 +347,10 @@ export async function signInToExistingWalletWithPlatformPasskey(
     network,
   });
   if (si.status !== 200 || !si.body?.data?.access_token) {
-    throw new Error(si.body?.error?.message ?? `sign-in failed (${si.status})`);
+    throw Object.assign(
+      new Error(si.body?.error?.message ?? `sign-in failed (${si.status})`),
+      { status: si.status },
+    );
   }
 
   const tokens: TokenPair = {

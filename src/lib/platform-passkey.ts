@@ -247,6 +247,12 @@ export interface SignWithPlatformPasskeyParams {
   challenge: Uint8Array;
   /** Restrict the ceremony to this device's credential; omit to let the OS offer any matching passkey. */
   allowCredentialIdHex?: string;
+  /**
+   * Fail with `NoCredentials`, showing nothing, when the passkey isn't on this
+   * phone. Otherwise the system offers a QR code, and closing that looks the
+   * same as cancelling.
+   */
+  onlyOnThisPhone?: boolean;
 }
 
 /**
@@ -262,19 +268,22 @@ export interface SignWithPlatformPasskeyParams {
 export async function signWithPlatformPasskey(
   params: SignWithPlatformPasskeyParams,
 ): Promise<PasskeySignature & { credentialIdHex: string }> {
-  const result = await Passkey.get({
+  const request = {
     challenge: b64uEncode(params.challenge),
     rpId: params.rpId,
     allowCredentials: params.allowCredentialIdHex
       ? [
           {
-            type: 'public-key',
+            type: 'public-key' as const,
             id: b64uEncode(Buffer.from(params.allowCredentialIdHex, 'hex')),
           },
         ]
       : undefined,
-    userVerification: 'required',
-  });
+    userVerification: 'required' as const,
+  };
+  const result = params.onlyOnThisPhone
+    ? await Passkey.getImmediate(request)
+    : await Passkey.get(request);
 
   return {
     authenticatorData: b64uDecode(result.response.authenticatorData),

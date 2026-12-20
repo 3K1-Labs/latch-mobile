@@ -17,6 +17,7 @@ import {
   signChallengePasskey,
 } from '@/src/lib/pairing-payload';
 import { restoreStellarWallet } from '@/src/lib/seed-wallet';
+import { handlePasskeyStop } from '@/src/store/missing-passkey';
 import { SECURE_KEYS, useWalletStore } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
 import { useAppTheme } from '@/src/theme/ThemeContext';
@@ -70,6 +71,10 @@ export default function PairScanQR() {
       const reply = JSON.stringify({ responsePubkey, responseSignatureB64 });
       setStage({ kind: 'showReply', payload: reply });
     } catch (err) {
+      if (handlePasskeyStop(err)) {
+        setStage({ kind: 'scan' });
+        return;
+      }
       setStage({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
     }
   };

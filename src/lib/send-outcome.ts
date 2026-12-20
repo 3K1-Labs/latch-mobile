@@ -7,7 +7,7 @@
  * attempt builds and signs a new transaction. pending-send.ts then finds out.
  */
 import { TransactionRelayError } from '@/src/api/transaction-relay';
-import { isPasskeyCancelled } from '@/src/lib/passkey-failure';
+import { findPasskeyMissing, isPasskeyCancelled } from '@/src/lib/passkey-failure';
 import { friendlyTxError } from '@/src/lib/tx-errors';
 
 /** The transfer was handed over, but nothing came back to say whether it landed. */
@@ -29,7 +29,7 @@ function certainlyNotSent(err: unknown): boolean {
     return err.status >= 400 && err.status < 500 && err.status !== 408;
   }
   // Both happen while getting a session, before the request is made.
-  if (isPasskeyCancelled(err)) return true;
+  if (isPasskeyCancelled(err) || findPasskeyMissing(err)) return true;
   return err instanceof Error && err.message === 'Not authenticated';
 }
 
