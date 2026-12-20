@@ -11,7 +11,6 @@ import {
   SendToken as SendTokenType,
 } from '@/src/components/send-token/types';
 import Box from '@/src/components/shared/Box';
-import LoadingBlur from '@/src/components/shared/LoadingBlur';
 import Text from '@/src/components/shared/Text';
 import TxAuthModal from '@/src/components/shared/TxAuthModal';
 import { getNetworkId, getTransactionExplorerUrl, STELLAR_RPC_URL } from '@/src/constants/config';
@@ -55,16 +54,15 @@ import {
 import * as Sentry from '@sentry/react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image as SvgImage } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, TouchableOpacity } from 'react-native';
+import { BackHandler, Linking, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const ICONS = {
   qr: require('@/src/assets/images/send/qr-scan.svg'),
-  success: require('@/src/assets/images/result/tx-success.svg'),
   failed: require('@/src/assets/images/result/tx-failed.svg'),
   unsure: require('@/src/assets/images/home/empty-mascot.svg'),
 };
@@ -116,6 +114,15 @@ const SendToken = () => {
   const [selectedWallet, setSelectedWallet] = useState<Recipient | null>(null);
   const [amount, setAmount] = useState('0');
   const [status, setStatus] = useState<SendStatus>('initial');
+  // Within 'sending': false while the passkey prompt is still waiting.
+  const [isApproved, setIsApproved] = useState(false);
+
+  // Leaving mid-send would hide whether the money went out.
+  useEffect(() => {
+    if (status !== 'sending') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [status]);
   const [txHash, setTxHash] = useState<string | undefined>(undefined);
   const [networkFee, setNetworkFee] = useState<NetworkFee | undefined>(undefined);
   const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
@@ -364,6 +371,7 @@ const SendToken = () => {
     // signing inline, open a cosign request that members approve, then any
     // member broadcasts (see src/lib/multisig-send.ts + /pending-approval).
     if (activeAccount?.isMultisig) {
+      setIsApproved(false);
       setStatus('sending');
       try {
         if (__DEV__) {
@@ -409,6 +417,7 @@ const SendToken = () => {
       typeof feeEstimate === 'object' && !('error' in feeEstimate) ? feeEstimate : undefined;
 
     const attemptSend = async () => {
+      setIsApproved(!isPasskeyAccount);
       if (isPasskeyAccount) {
         return sendTokenFromPasskeyAccount({
           smartAccountAddress,
@@ -417,6 +426,7 @@ const SendToken = () => {
           destinationAddress: selectedWallet.address,
           amount,
           approvedFee,
+          onApproved: () => setIsApproved(true),
         });
       }
       const { deriveWalletAtIndex } = await import('@/src/lib/seed-wallet');
@@ -431,6 +441,7 @@ const SendToken = () => {
       });
     };
 
+    setIsApproved(!isPasskeyAccount);
     setStatus('sending');
     try {
       const result = await retryOnStaleFeeQuote(attemptSend);
@@ -634,6 +645,22 @@ const SendToken = () => {
     : '';
   const alreadySaved = !!selectedWallet && !!findAddressBookEntry(selectedWallet.address);
 
+  const isGoingOut = status === 'pending' || (status === 'sending' && isApproved);
+  const sendProgress =
+    status === 'success'
+      ? 'done'
+      : isGoingOut
+        ? 'sending'
+        : status === 'sending'
+          ? 'approving'
+          : 'idle';
+  // A shared wallet only opens a request here; nothing is sent until the others approve.
+  const sendingLabel = activeAccount?.isMultisig
+    ? 'Creating request…'
+    : isApproved
+      ? 'Sending…'
+      : 'Waiting for approval…';
+
   const renderHeaderAction = () => {
     // Only choosing a recipient has an action here.
     if (status !== 'initial' || !selectedToken || selectedWallet) return <Box width={40} />;
@@ -748,6 +775,7 @@ const SendToken = () => {
       style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
     >
       <StatusBar style={statusBarStyle} />
+      <Stack.Screen options={{ gestureEnabled: status !== 'sending' }} />
 
       <Box
         flexDirection="row"
@@ -778,25 +806,23 @@ const SendToken = () => {
             isSubmitted || (reviewVisible && (status === 'initial' || status === 'sending'))
           }
           title={`${
-            status === 'success' ? 'Sent' : status === 'pending' ? 'Sending' : 'Send'
+            status === 'success' ? 'Sent' : isGoingOut ? 'Sending' : 'Send'
           } to ${recipientName}`}
           token={selectedToken}
           amount={groupAmount(amount)}
           fiatLabel={price ? formatToken(amount, price).text : undefined}
           rows={[
             { label: 'Recipient', value: recipientRow },
-            { label: 'Network', value: networkLabel },
             { label: 'Network fee', value: feeLabel },
-            ...(isSubmitted && txHash
-              ? [
-                  {
-                    label: 'Transaction',
-                    value: shortenAddress(txHash),
-                    onPress: () => Linking.openURL(getTransactionExplorerUrl(txHash)),
-                    accessibilityLabel: 'View on Stellar Expert',
-                  },
-                ]
-              : []),
+            // Swapped rather than added, so the sheet stays the same height.
+            isSubmitted && txHash
+              ? {
+                  label: 'Transaction',
+                  value: shortenAddress(txHash),
+                  onPress: () => Linking.openURL(getTransactionExplorerUrl(txHash)),
+                  accessibilityLabel: 'View on Stellar Expert',
+                }
+              : { label: 'Network', value: networkLabel },
           ]}
           notice={
             feeError
@@ -808,13 +834,15 @@ const SendToken = () => {
           primaryLabel={
             isSubmitted
               ? 'Back to home'
-              : feeError
-                ? feeError.changeAmount
-                  ? 'Change amount'
-                  : 'Check again'
-                : 'Send'
+              : status === 'sending'
+                ? sendingLabel
+                : feeError
+                  ? feeError.changeAmount
+                    ? 'Change amount'
+                    : 'Check again'
+                  : 'Send'
           }
-          primaryDisabled={!isSubmitted && feeEstimate === 'loading'}
+          primaryDisabled={status === 'sending' || (!isSubmitted && feeEstimate === 'loading')}
           onPrimary={
             isSubmitted
               ? () => router.dismissTo('/(tabs)')
@@ -823,12 +851,12 @@ const SendToken = () => {
                     feeError.changeAmount ? setReviewVisible(false) : setFeeAttempt((n) => n + 1)
                 : handleSend
           }
-          onClose={isSubmitted ? undefined : () => setReviewVisible(false)}
+          onClose={isSubmitted || status === 'sending' ? undefined : () => setReviewVisible(false)}
           secondaryLabel={
             status === 'success' && !alreadySaved ? 'Save to address book' : undefined
           }
           onSecondary={() => setSaveAddressVisible(true)}
-          illustration={status === 'success' ? ICONS.success : undefined}
+          progress={sendProgress}
         />
       )}
 
@@ -845,11 +873,6 @@ const SendToken = () => {
         prefillAddress={selectedWallet?.address}
       />
 
-      <LoadingBlur
-        visible={status === 'sending'}
-        text="Sending…"
-        subText={`${groupAmount(amount)} ${selectedToken?.code ?? ''} to ${recipientName}`}
-      />
     </Box>
   );
 };

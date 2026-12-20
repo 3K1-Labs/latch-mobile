@@ -10,10 +10,13 @@ import { Image } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import { Animated, Keyboard, StyleSheet, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import SendProgressRing, { SendProgress } from './SendProgressRing';
 import { SendToken } from './types';
 
 const CLOSE = require('@/src/assets/images/swap/close.svg');
 const OPEN = require('@/src/assets/images/transaction/open.svg');
+
+const SECONDARY_HEIGHT = 40;
 
 export interface SummaryRow {
   label: string;
@@ -39,14 +42,14 @@ interface Props {
   onClose?: () => void;
   secondaryLabel?: string;
   onSecondary?: () => void;
-  /** Shown in place of the token icon (the receipt's success mascot). */
-  illustration?: number;
+  /** Drives the ring around the token, from approval to sent. */
+  progress: SendProgress;
 }
 
 /**
- * Bottom sheet over the amount screen: the transfer review before signing, and
- * the receipt after. Rendered in-screen (not a native Modal) so the auth prompt
- * and the "Sending…" overlay, which are Modals, always stack above it.
+ * Bottom sheet over the amount screen: the transfer review, the wait while it
+ * sends, and the receipt. One sheet throughout, so nothing jumps between steps.
+ * Rendered in-screen (not a native Modal) so the auth prompt always stacks above.
  */
 const SendSummarySheet = ({
   visible,
@@ -62,7 +65,7 @@ const SendSummarySheet = ({
   onClose,
   secondaryLabel,
   onSecondary,
-  illustration,
+  progress: sendProgress,
 }: Props) => {
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
@@ -78,6 +81,11 @@ const SendSummarySheet = ({
     }).start();
   }, [visible, progress]);
 
+  // The extra link sits in the bottom space, so the sheet doesn't grow when it appears.
+  const paddingBottom = secondaryLabel
+    ? Math.max(insets.bottom + 40 - SECONDARY_HEIGHT, 16)
+    : insets.bottom + 40;
+
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [700, 0] });
 
   return (
@@ -91,7 +99,7 @@ const SendSummarySheet = ({
       </TouchableWithoutFeedback>
 
       <Animated.View
-        style={[styles.sheet, { backgroundColor: theme.colors.surfaceBase }, { paddingBottom: insets.bottom + 40, transform: [{ translateY }] }]}
+        style={[styles.sheet, { backgroundColor: theme.colors.surfaceBase }, { paddingBottom, transform: [{ translateY }] }]}
       >
         <Box alignItems="center" style={styles.grabberWrap}>
           <Box width={126} height={8} borderRadius={69} backgroundColor="inputOutline" />
@@ -126,14 +134,12 @@ const SendSummarySheet = ({
           )}
         </Box>
 
-        <Box alignItems="center" gap="m" style={styles.hero}>
-          {illustration ? (
-            <Image source={illustration} contentFit="contain" style={styles.illustration} />
-          ) : (
-            <Box width={64} height={64} borderRadius={32} overflow="hidden" style={[styles.tokenBg, { backgroundColor: theme.colors.badgeBg }]}>
+        <Box alignItems="center" style={styles.hero}>
+          <SendProgressRing progress={sendProgress}>
+            <Box width={64} height={64} borderRadius={32} overflow="hidden" backgroundColor="badgeBg">
               <TokenIcon iconUrl={iconUrl} size={64} />
             </Box>
-          )}
+          </SendProgressRing>
           <Box alignItems="center">
             <Box flexDirection="row" alignItems="flex-end">
               <Text
@@ -273,14 +279,8 @@ const styles = StyleSheet.create({
     height: 20,
   },
   hero: {
-    marginTop: 37,
-  },
-  illustration: {
-    width: 160,
-    height: 160,
-  },
-  tokenBg: {
-
+    marginTop: 27,
+    gap: 6,
   },
   amount: {
     maxWidth: 260,
@@ -317,6 +317,7 @@ const styles = StyleSheet.create({
   },
   secondary: {
     alignItems: 'center',
+    height: SECONDARY_HEIGHT,
     paddingTop: 16,
   },
 });

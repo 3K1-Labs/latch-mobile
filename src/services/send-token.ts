@@ -662,6 +662,8 @@ export interface SendTokenPasskeyParams {
   amount: string;
   /** The maximum fee shown on the review screen; signing above it is refused. */
   approvedFee?: NetworkFee;
+  /** Called once the passkey has signed, just before submitting. For display only. */
+  onApproved?: () => void;
 }
 
 /**
@@ -673,7 +675,15 @@ export interface SendTokenPasskeyParams {
 export async function sendTokenFromPasskeyAccount(
   params: SendTokenPasskeyParams,
 ): Promise<SendTokenResult> {
-  const { smartAccountAddress, listIndex, sacContractId, destinationAddress, amount, approvedFee } = params;
+  const {
+    smartAccountAddress,
+    listIndex,
+    sacContractId,
+    destinationAddress,
+    amount,
+    approvedFee,
+    onApproved,
+  } = params;
 
   // Breadcrumbs for the Sentry capture below: a passkey transfer that fails
   // only on a physical build reaches us as one flattened message, and these
@@ -721,6 +731,8 @@ export async function sendTokenFromPasskeyAccount(
 
     const authEntries = [...built.authEntries];
     authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
+
+    onApproved?.();
 
     stage = 'submit';
     const { hash, status } = await trackSubmit(() =>
