@@ -638,11 +638,6 @@ const SendToken = () => {
   };
 
   const networkLabel = getNetworkId() === 'testnet' ? 'Stellar Testnet' : 'Stellar Mainnet';
-  const recipientRow = selectedWallet
-    ? selectedWallet.label
-      ? `${selectedWallet.label} (${shortenAddress(selectedWallet.address)})`
-      : shortenAddress(selectedWallet.address)
-    : '';
   const alreadySaved = !!selectedWallet && !!findAddressBookEntry(selectedWallet.address);
 
   const isGoingOut = status === 'pending' || (status === 'sending' && isApproved);
@@ -812,7 +807,9 @@ const SendToken = () => {
           amount={groupAmount(amount)}
           fiatLabel={price ? formatToken(amount, price).text : undefined}
           rows={[
-            { label: 'Recipient', value: recipientRow },
+            // Longer than the usual 4 and 4, so a lookalike is far harder to pass off.
+            // A saved recipient's name is in the title.
+            { label: 'Recipient', value: shortenAddress(selectedWallet.address, 8), bold: true },
             { label: 'Network fee', value: feeLabel },
             // Swapped rather than added, so the sheet stays the same height.
             isSubmitted && txHash

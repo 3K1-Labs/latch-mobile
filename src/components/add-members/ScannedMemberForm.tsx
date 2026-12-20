@@ -8,7 +8,6 @@ import React from 'react';
 import { View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import * as Yup from 'yup';
-import { shortenAddress } from '@/src/utils';
 
 const schema = Yup.object().shape({
   name: Yup.string().trim().required('Member name is required'),
@@ -64,8 +63,9 @@ const ScannedMemberForm: React.FC<ScannedMemberFormProps> = ({ address, onAdd, o
               mb="l"
               style={{ borderWidth: 1, borderColor: '#2E2E2E' }}
             >
+              {/* This person will be able to approve payments, so show all of it. */}
               <Text variant="p7" color="primary" fontWeight="600">
-                {shortenAddress(address)}
+                {address}
               </Text>
             </Box>
 

@@ -220,7 +220,8 @@ export default function AccountSigners() {
                 {device.isLocal && !device.isBackupSigner ? `${device.label} (This Device)` : device.label}
               </Text>
               <Text fontSize={12} lineHeight={14} letterSpacing={0.12} color="textSubheading">
-                {status ?? shortenAddress(device.signerKey)}
+                {/* Keys are stored as "webauthn:04ab…"; the type would be the same for every device. */}
+                {status ?? shortenAddress(device.signerKey.split(':').pop() ?? null)}
               </Text>
             </Box>
           </Box>

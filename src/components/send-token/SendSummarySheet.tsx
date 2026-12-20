@@ -21,6 +21,7 @@ const SECONDARY_HEIGHT = 40;
 export interface SummaryRow {
   label: string;
   value: string;
+  bold?: boolean;
   /** Makes the value tappable, with an open icon after it (e.g. view on explorer). */
   onPress?: () => void;
   accessibilityLabel?: string;
@@ -199,7 +200,7 @@ const SendSummarySheet = ({
                   fontSize={16}
                   lineHeight={24}
                   letterSpacing={0.32}
-                  {...font('medium')}
+                  {...font(row.bold ? 'semibold' : 'medium')}
                   color="textPrimary"
                   textAlign="right"
                   numberOfLines={1}
