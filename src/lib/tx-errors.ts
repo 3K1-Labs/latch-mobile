@@ -95,7 +95,7 @@ export function friendlyTxError(err: unknown): string {
 
   // Passkey credential drift — caller may special-case this, but map it too.
   if (msg.startsWith('PASSKEY_KEY_MISMATCH') || lower.includes('passkey_key_mismatch')) {
-    return 'Your account credential has changed. Re-initialize the account to continue.';
+    return 'This phone’s key doesn’t match this account anymore. Check the account’s signers to see which devices are approved.';
   }
 
   // Platform passkey (Google Password Manager / iCloud Keychain) has no

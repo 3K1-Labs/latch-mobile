@@ -31,11 +31,14 @@ import { fetchChargedFee } from '@/src/lib/network-fee';
 import { rememberRecipient } from '@/src/lib/recent-recipients';
 import { isPasskeyCancelled } from '@/src/lib/passkey-failure';
 import {
-  describeFeeError,
-  followTransaction,
-  notSentMessage,
-  SendUnconfirmedError,
-} from '@/src/lib/send-outcome';
+  clearPendingSend,
+  getPendingSend,
+  type Approval,
+  type PendingSend,
+  savePendingSend,
+  settleSend,
+} from '@/src/lib/pending-send';
+import { describeFeeError, notSentMessage, SendUnconfirmedError } from '@/src/lib/send-outcome';
 import { friendlyTxError, isWrongNetworkError, retryOnStaleFeeQuote } from '@/src/lib/tx-errors';
 import {
   estimateSendFee,
@@ -64,7 +67,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 const ICONS = {
   qr: require('@/src/assets/images/send/qr-scan.svg'),
   failed: require('@/src/assets/images/result/tx-failed.svg'),
-  unsure: require('@/src/assets/images/home/empty-mascot.svg'),
 };
 
 /** Small enough to always leave room for the fee when all we want is the fee. */
@@ -134,8 +136,9 @@ const SendToken = () => {
   const [authPromptMessage, setAuthPromptMessage] = useState('');
   const authResolveRef = useRef<((confirmed: boolean) => void) | null>(null);
   // What to offer after a failed send, when trying again can't help.
-  const [errorAction, setErrorAction] = useState<'retry' | 'reinitialize' | 'signers'>('retry');
-  const [isRedeploying, setIsRedeploying] = useState(false);
+  const [errorAction, setErrorAction] = useState<'retry' | 'signers'>('retry');
+  // The payment being checked while there's no clear answer about it.
+  const [unsettled, setUnsettled] = useState<PendingSend<SendTokenType> | null>(null);
 
   const tokens = portfolio ?? [];
 
@@ -252,7 +255,7 @@ const SendToken = () => {
   }, [status, txHash, networkFee, smartAccountAddress]);
   const charged = chargedFee?.hash === txHash ? chargedFee : undefined;
 
-  const isSubmitted = status === 'success' || status === 'pending';
+  const isSubmitted = status === 'success' || status === 'checking';
   const shownFee = isSubmitted && networkFee ? networkFee : feeEstimate;
   const feeError =
     !isSubmitted && typeof feeEstimate === 'object' && 'error' in feeEstimate
@@ -326,7 +329,7 @@ const SendToken = () => {
     : '';
 
   const headerTitle = () => {
-    if (status === 'error' || status === 'unconfirmed') return '';
+    if (status === 'error') return '';
     if (!selectedToken) return 'Select token';
     if (!selectedWallet) return 'Recipient';
     return `Send to ${recipientName}`;
@@ -416,6 +419,24 @@ const SendToken = () => {
     const approvedFee =
       typeof feeEstimate === 'object' && !('error' in feeEstimate) ? feeEstimate : undefined;
 
+    let submitted: PendingSend<SendTokenType> | null = null;
+    // Saved before it's submitted, so closing the app can't lose track of it.
+    const onApproved = async (approval: Approval) => {
+      submitted = {
+        ...approval,
+        account: smartAccountAddress,
+        network: getNetworkId(),
+        token: selectedToken,
+        recipient: selectedWallet,
+        amount,
+      };
+      setIsApproved(true);
+      await savePendingSend(submitted).catch(() => {});
+    };
+    const forgetSubmitted = () => {
+      if (submitted) void clearPendingSend(submitted.account, submitted.network).catch(() => {});
+    };
+
     const attemptSend = async () => {
       setIsApproved(!isPasskeyAccount);
       if (isPasskeyAccount) {
@@ -426,7 +447,7 @@ const SendToken = () => {
           destinationAddress: selectedWallet.address,
           amount,
           approvedFee,
-          onApproved: () => setIsApproved(true),
+          onApproved,
         });
       }
       const { deriveWalletAtIndex } = await import('@/src/lib/seed-wallet');
@@ -438,6 +459,7 @@ const SendToken = () => {
         destinationAddress: selectedWallet.address,
         amount,
         approvedFee,
+        onApproved,
       });
     };
 
@@ -447,19 +469,28 @@ const SendToken = () => {
       const result = await retryOnStaleFeeQuote(attemptSend);
       setTxHash(result.hash);
       setNetworkFee(result.networkFee);
-      setStatus(result.confirmed ? 'success' : 'pending');
+      if (result.confirmed) {
+        forgetSubmitted();
+        setStatus('success');
+      } else {
+        setUnsettled(submitted);
+        setStatus('checking');
+      }
       refreshBalances();
       void rememberRecipient(smartAccountAddress, selectedWallet.address).catch(() => {});
     } catch (err) {
+      // It may have gone through, so find out before saying anything or offering
+      // Try again: that could pay twice.
+      if (err instanceof SendUnconfirmedError) {
+        setNetworkFee(approvedFee);
+        setUnsettled(submitted);
+        setStatus('checking');
+        return;
+      }
+      forgetSubmitted();
       // Backing out of the passkey sheet isn't a failure: return to the review.
       if (isPasskeyCancelled(err)) {
         setStatus('initial');
-        return;
-      }
-      // It may have gone through, so never offer Try again: that could pay twice.
-      if (err instanceof SendUnconfirmedError) {
-        refreshBalances();
-        setStatus('unconfirmed');
         return;
       }
       const msg = err instanceof Error ? err.message : 'Transaction failed';
@@ -551,16 +582,10 @@ const SendToken = () => {
         });
 
         if (diag.kind === 'key-drift') {
-          // The account expects a key this device no longer has — same remedy
-          // as a passkey mismatch, so surface the "Re-initialize" CTA.
-          // Only a key stored on this phone can be re-initialized. A synced
-          // passkey's private key is never readable, so that always fails.
-          const canReinitialize = isPasskeyAccount && passkeyKind !== 'platform';
-          setErrorAction(canReinitialize ? 'reinitialize' : 'signers');
+          // The account expects a key this device no longer has.
+          setErrorAction('signers');
           setErrorMessage(
-            canReinitialize
-              ? "This device's key isn't registered on this account anymore. Re-initialize the account to restore signing."
-              : 'This phone isn’t approved to send from this account anymore. Nothing was sent. Check the account’s signers to see which devices are.',
+            'This phone isn’t approved to send from this account anymore. Check the account’s signers to see which devices are.',
           );
           setStatus('error');
           return;
@@ -596,51 +621,63 @@ const SendToken = () => {
         }
       }
 
-      // Keep the key-mismatch branch so the "Re-initialize" CTA still shows.
-      if (msg.startsWith('PASSKEY_KEY_MISMATCH')) setErrorAction('reinitialize');
+      if (msg.startsWith('PASSKEY_KEY_MISMATCH')) setErrorAction('signers');
       setErrorMessage(notSentMessage(err));
       setStatus('error');
     }
   };
 
-  // The server can answer before the network has settled the transfer. Follow it
-  // until there's a real answer, and never call it sent before then.
+  // A payment from earlier that never got an answer: finish checking it before
+  // anything else can be sent from this account.
   useEffect(() => {
-    if (status !== 'pending' || !txHash) return;
+    if (!smartAccountAddress) return;
     let cancelled = false;
-    followTransaction(STELLAR_RPC_URL, txHash, { isCancelled: () => cancelled }).then((outcome) => {
-      if (cancelled || outcome === 'pending') return;
-      refreshBalances();
-      if (outcome === 'failed') {
-        setErrorMessage('The network turned this transfer down, so it wasn’t sent.');
-      }
-      setStatus(outcome === 'failed' ? 'error' : 'success');
+    getPendingSend<SendTokenType>(smartAccountAddress, getNetworkId()).then((earlier) => {
+      if (cancelled || !earlier) return;
+      setSelectedToken(earlier.token);
+      setSelectedWallet(earlier.recipient);
+      setAmount(earlier.amount);
+      setNetworkFee(earlier.networkFee);
+      setUnsettled(earlier);
+      setStatus('checking');
     });
     return () => {
       cancelled = true;
     };
-  }, [status, txHash, refreshBalances]);
+  }, [smartAccountAddress]);
 
-  const handleRedeploy = async () => {
-    setIsRedeploying(true);
-    try {
-      const { redeployWithCurrentKey } = await import('@/src/lib/passkey-webauthn');
-      const newAddress = await redeployWithCurrentKey(activeAccountIndex);
-      const { useWalletStore: ws } = await import('@/src/store/wallet');
-      ws.getState().setSmartAccountAddress(newAddress);
-      setErrorAction('retry');
-      setStatus('initial');
-    } catch (err) {
-      setErrorMessage(friendlyTxError(err));
-    } finally {
-      setIsRedeploying(false);
-    }
-  };
+  // Ends in Sent or Not sent, never a guess. See pending-send.ts.
+  useEffect(() => {
+    if (status !== 'checking' || !unsettled) return;
+    let cancelled = false;
+    settleSend(STELLAR_RPC_URL, unsettled, { isCancelled: () => cancelled }).then((result) => {
+      if (cancelled || !result) return;
+      void clearPendingSend(unsettled.account, unsettled.network).catch(() => {});
+      refreshBalances();
+      if (result.outcome === 'sent') {
+        if (result.hash) setTxHash(result.hash);
+        void rememberRecipient(unsettled.account, unsettled.recipient.address).catch(() => {});
+        setStatus('success');
+      } else if (result.outcome === 'not-sent') {
+        setErrorAction('retry');
+        setErrorMessage('Nothing left your account. It’s safe to try again.');
+        setStatus('error');
+      } else {
+        setSelectedToken(null);
+        setSelectedWallet(null);
+        setAmount('0');
+        setStatus('initial');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [status, unsettled, refreshBalances]);
 
   const networkLabel = getNetworkId() === 'testnet' ? 'Stellar Testnet' : 'Stellar Mainnet';
   const alreadySaved = !!selectedWallet && !!findAddressBookEntry(selectedWallet.address);
 
-  const isGoingOut = status === 'pending' || (status === 'sending' && isApproved);
+  const isGoingOut = status === 'checking' || (status === 'sending' && isApproved);
   const sendProgress =
     status === 'success'
       ? 'done'
@@ -678,13 +715,12 @@ const SendToken = () => {
   };
 
   const renderContent = () => {
-    if (status === 'error' || status === 'unconfirmed') {
-      const unconfirmed = status === 'unconfirmed';
+    if (status === 'error') {
       return (
         <Box flex={1} paddingHorizontal="l" justifyContent="space-between" pb="xl">
           <Box flex={1} justifyContent="center" alignItems="center" px="m">
             <SvgImage
-              source={unconfirmed ? ICONS.unsure : ICONS.failed}
+              source={ICONS.failed}
               contentFit="contain"
               style={styles.resultIllustration}
             />
@@ -697,32 +733,24 @@ const SendToken = () => {
               mt="l"
               mb="s"
             >
-              {unconfirmed ? 'We’re not sure this was sent' : 'Transfer failed'}
+              Not sent
             </Text>
             <Text fontSize={14} lineHeight={22} color="textSubheading" textAlign="center">
-              {unconfirmed
-                ? 'It may still go through. Wait a few minutes and check your activity before sending again.'
-                : errorMessage}
+              {errorMessage}
             </Text>
           </Box>
-          {unconfirmed ? (
-            <SetupButton
-              label="Check activity"
-              onPress={() => router.dismissTo('/(tabs)/history')}
-            />
-          ) : errorAction === 'reinitialize' ? (
-            <SetupButton
-              label={isRedeploying ? 'Re-initializing…' : 'Re-initialize account'}
-              busy={isRedeploying}
-              onPress={handleRedeploy}
-            />
-          ) : errorAction === 'signers' ? (
+          {errorAction === 'signers' ? (
             <SetupButton label="View signers" onPress={() => router.replace('/account-signers')} />
           ) : (
             <SetupButton
               label="Try again"
               onPress={() => {
                 setReviewVisible(false);
+                // The balance may have moved since this token was picked.
+                setSelectedToken(
+                  (picked) =>
+                    tokens.find((t) => t.sacContractId === picked?.sacContractId) ?? picked,
+                );
                 setStatus('initial');
               }}
             />
@@ -824,8 +852,10 @@ const SendToken = () => {
           notice={
             feeError
               ? { text: feeError.error, isError: true }
-              : status === 'pending'
-                ? { text: 'Waiting for the network to confirm. You can leave this page.' }
+              : status === 'checking'
+                ? {
+                    text: 'Checking your payment. This can take up to 5 minutes, and you can leave this page.',
+                  }
                 : undefined
           }
           primaryLabel={

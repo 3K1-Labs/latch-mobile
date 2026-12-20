@@ -5,11 +5,10 @@ export type Recipient = { address: string; label?: string };
 export type SendStatus = 
   | 'initial'
   | 'sending'
-  /** Submitted, and the network is still settling it. */
-  | 'pending'
+  /** Submitted with no clear answer yet. Ends as 'success' or 'error', never in between. */
+  | 'checking'
   | 'success'
-  /** Submitted, but we never heard back, so it may or may not have gone through. */
-  | 'unconfirmed'
+  /** Certain that nothing was sent. */
   | 'error';
 
 export const NUMERIC_KEYS = [

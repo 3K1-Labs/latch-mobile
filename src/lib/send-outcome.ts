@@ -4,9 +4,8 @@
  *
  * The distinction that matters is "definitely not sent" against "can't tell".
  * Offering Try again for the second can pay someone twice, because every
- * attempt builds and signs a new transaction.
+ * attempt builds and signs a new transaction. pending-send.ts then finds out.
  */
-import { sorobanCall } from '@/src/api/soroban-rpc';
 import { TransactionRelayError } from '@/src/api/transaction-relay';
 import { isPasskeyCancelled } from '@/src/lib/passkey-failure';
 import { friendlyTxError } from '@/src/lib/tx-errors';
@@ -74,28 +73,4 @@ export function describeFeeError(
     };
   }
   return { error: friendlyTxError(err), changeAmount: false };
-}
-
-/**
- * Follows a submitted transaction until the network decides, or gives up with
- * 'pending'. A failed lookup says nothing about the transfer, so it retries.
- */
-export async function followTransaction(
-  rpcUrl: string,
-  hash: string,
-  {
-    attempts = 30,
-    intervalMs = 3000,
-    isCancelled = () => false,
-  }: { attempts?: number; intervalMs?: number; isCancelled?: () => boolean } = {},
-): Promise<'success' | 'failed' | 'pending'> {
-  for (let i = 0; i < attempts && !isCancelled(); i++) {
-    const status = await sorobanCall(rpcUrl, 'getTransaction', { hash })
-      .then((tx) => tx?.status)
-      .catch(() => undefined);
-    if (status === 'SUCCESS') return 'success';
-    if (status === 'FAILED') return 'failed';
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
-  }
-  return 'pending';
 }

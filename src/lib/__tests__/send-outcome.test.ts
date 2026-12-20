@@ -1,14 +1,11 @@
-import { sorobanCall } from '@/src/api/soroban-rpc';
 import { TransactionRelayError } from '@/src/api/transaction-relay';
 import {
   describeFeeError,
-  followTransaction,
   notSentMessage,
   SendUnconfirmedError,
   trackSubmit,
 } from '../send-outcome';
 
-jest.mock('@/src/api/soroban-rpc', () => ({ sorobanCall: jest.fn() }));
 jest.mock('@/src/api/transaction-relay', () => ({
   TransactionRelayError: class extends Error {
     status: number;
@@ -20,7 +17,6 @@ jest.mock('@/src/api/transaction-relay', () => ({
 }));
 jest.mock('@/src/lib/tx-errors', () => ({ friendlyTxError: () => 'friendly' }));
 
-const rpcCall = sorobanCall as jest.Mock;
 const submitFailing = (err: unknown) => trackSubmit(() => Promise.reject(err));
 
 describe('trackSubmit', () => {
@@ -71,28 +67,5 @@ describe('messages', () => {
       error: 'friendly',
       changeAmount: false,
     });
-  });
-});
-
-describe('followTransaction', () => {
-  const follow = (attempts = 5) => followTransaction('rpc', 'hash', { attempts, intervalMs: 0 });
-  beforeEach(() => rpcCall.mockReset());
-
-  it('waits through "not found" and failed lookups', async () => {
-    rpcCall
-      .mockResolvedValueOnce({ status: 'NOT_FOUND' })
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce({ status: 'SUCCESS' });
-    await expect(follow()).resolves.toBe('success');
-  });
-
-  it('reports a transfer the network turned down', async () => {
-    rpcCall.mockResolvedValue({ status: 'FAILED' });
-    await expect(follow()).resolves.toBe('failed');
-  });
-
-  it('stays pending, not failed, when it runs out of attempts', async () => {
-    rpcCall.mockResolvedValue({ status: 'NOT_FOUND' });
-    await expect(follow(2)).resolves.toBe('pending');
   });
 });

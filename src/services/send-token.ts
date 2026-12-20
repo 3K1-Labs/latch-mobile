@@ -29,6 +29,7 @@ import {
 import * as Sentry from '@sentry/react-native';
 
 import { createLogger } from '@/src/lib/logger';
+import { readApproval, type Approval } from '@/src/lib/pending-send';
 import { trackSubmit } from '@/src/lib/send-outcome';
 import {
   approvedTransfer,
@@ -306,6 +307,8 @@ export interface SendTokenParams {
   amount: string;
   /** The maximum fee shown on the review screen; signing above it is refused. */
   approvedFee?: NetworkFee;
+  /** Called once signed, just before submitting. Changes nothing that gets sent. */
+  onApproved?: (approval: Approval) => Promise<void>;
 }
 
 export interface SendTokenResult {
@@ -364,7 +367,8 @@ export async function estimateSendFee(params: {
  *  3. POST /v1/transaction/submit with the signed entry swapped in.
  */
 export async function sendTokenFromSmartAccount(params: SendTokenParams): Promise<SendTokenResult> {
-  const { smartAccountAddress, keypair, sacContractId, destinationAddress, amount, approvedFee } = params;
+  const { smartAccountAddress, keypair, sacContractId, destinationAddress, amount, approvedFee, onApproved } =
+    params;
 
   const keyDataHex = Buffer.from(StrKey.decodeEd25519PublicKey(keypair.publicKey())).toString('hex');
 
@@ -400,6 +404,8 @@ export async function sendTokenFromSmartAccount(params: SendTokenParams): Promis
 
   const authEntries = [...built.authEntries];
   authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
+
+  await onApproved?.(readApproval(entry, networkFee));
 
   const { hash, status } = await trackSubmit(() =>
     submitBuiltTransaction(built.txXdr, authEntries),
@@ -662,8 +668,8 @@ export interface SendTokenPasskeyParams {
   amount: string;
   /** The maximum fee shown on the review screen; signing above it is refused. */
   approvedFee?: NetworkFee;
-  /** Called once the passkey has signed, just before submitting. For display only. */
-  onApproved?: () => void;
+  /** Called once signed, just before submitting. Changes nothing that gets sent. */
+  onApproved?: (approval: Approval) => Promise<void>;
 }
 
 /**
@@ -732,7 +738,7 @@ export async function sendTokenFromPasskeyAccount(
     const authEntries = [...built.authEntries];
     authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
-    onApproved?.();
+    await onApproved?.(readApproval(entry, networkFee));
 
     stage = 'submit';
     const { hash, status } = await trackSubmit(() =>
