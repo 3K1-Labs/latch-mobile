@@ -8,14 +8,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * fee contract, and the two look alike. Offering that contract as a recent
  * recipient would invite someone to send it real money.
  */
-const STORAGE_KEY = 'latch.recent-recipients.v1';
+const SAVED_UNDER = 'latch.recent-recipients.v1';
 const KEEP = 10;
 
 type Saved = Record<string, string[]>;
 
 async function read(): Promise<Saved> {
   try {
-    const saved = JSON.parse((await AsyncStorage.getItem(STORAGE_KEY)) ?? '{}');
+    const saved = JSON.parse((await AsyncStorage.getItem(SAVED_UNDER)) ?? '{}');
     return saved && typeof saved === 'object' ? saved : {};
   } catch {
     return {};
@@ -31,10 +31,10 @@ export async function rememberRecipient(account: string, recipient: string): Pro
   const saved = await read();
   const others = (saved[account] ?? []).filter((a) => a !== recipient);
   saved[account] = [recipient, ...others].slice(0, KEEP);
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  await AsyncStorage.setItem(SAVED_UNDER, JSON.stringify(saved));
 }
 
-export const forgetRecentRecipients = () => AsyncStorage.removeItem(STORAGE_KEY);
+export const forgetRecentRecipients = () => AsyncStorage.removeItem(SAVED_UNDER);
 
 interface Transfer {
   transactionHash: string;
