@@ -7,6 +7,9 @@ export interface TokenListItem {
   contract?: string;
   icon: string;
   name?: string;
+  decimals?: number;
+  /** On a hand-checked list, so its issuer is the real one for this code. */
+  curated?: boolean;
 }
 
 // Keyed by symbol (e.g. "USDC") for fast O(1) lookup.
@@ -20,6 +23,8 @@ const SHARED_LIST_URLS = [
   'https://raw.githubusercontent.com/soroswap/token-list/main/tokenList.json',
 ];
 
+const keyOf = (t: TokenListItem) => `${t.code?.toUpperCase()}:${t.issuer ?? ''}`;
+
 export async function fetchTokenList(): Promise<TokenMap> {
   const urls = [`${getExplorerApiUrl()}/asset-list/top50`, ...SHARED_LIST_URLS];
 
@@ -31,18 +36,21 @@ export async function fetchTokenList(): Promise<TokenMap> {
     ),
   );
 
+  // The top-50 list is ranked by activity and checked by nobody.
+  const curatedKeys = new Set<string>();
   const combined: TokenListItem[] = [];
-  for (const result of settled) {
-    if (result.status === 'fulfilled') {
-      combined.push(...result.value);
-    }
-  }
+  settled.forEach((result, i) => {
+    if (result.status !== 'fulfilled') return;
+    combined.push(...result.value);
+    if (i > 0) for (const t of result.value) curatedKeys.add(keyOf(t));
+  });
 
   const map: TokenMap = {};
-  for (const t of combined) {
-    if (!t.code || !t.icon) continue;
-    const codeKey = t.code.toUpperCase();
-    const fullKey = `${codeKey}:${t.issuer ?? ''}`;
+  for (const item of combined) {
+    if (!item.code || !item.icon) continue;
+    const codeKey = item.code.toUpperCase();
+    const fullKey = keyOf(item);
+    const t = { ...item, curated: curatedKeys.has(fullKey) };
     if (!map[fullKey]) map[fullKey] = t;
     if (!map[codeKey]) map[codeKey] = t; // symbol-only fallback, first occurrence wins
   }

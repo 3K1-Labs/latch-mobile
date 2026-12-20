@@ -10,7 +10,7 @@ import { swapTokenImage } from '@/src/components/swap/token-image';
 import { usePrices } from '@/src/hooks/use-prices';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { useSwapQuote } from '@/src/hooks/use-swap-quote';
-import { useTokenIcon } from '@/src/hooks/use-token-list';
+import { useIsVerifiedToken, useTokenIcon } from '@/src/hooks/use-token-list';
 import { friendlyTxError, retryOnStaleFeeQuote } from '@/src/lib/tx-errors';
 import type { NetworkFee } from '@/src/api/transaction-build';
 import {
@@ -57,10 +57,22 @@ const ConfirmSwap = () => {
   const provider = getActiveSwapProvider(params.providerId);
 
   // Real token logos from the Soroswap token list (fallback to local assets).
+  const fromVerified = useIsVerifiedToken({
+    code: params.fromCode,
+    issuer: params.fromIssuer || undefined,
+    sacContractId: params.fromCode === 'XLM' ? undefined : params.fromSacId,
+  });
+  const toVerified = useIsVerifiedToken({
+    code: params.toCode,
+    issuer: params.toIssuer || undefined,
+    sacContractId: params.toCode === 'XLM' ? undefined : params.toSacId,
+  });
+  const fromPrice = fromVerified ? prices?.[params.fromCode]?.price : undefined;
+  const toPrice = toVerified ? prices?.[params.toCode]?.price : undefined;
   const fromIconUrl = useTokenIcon(params.fromCode, params.fromIssuer || undefined);
   const toIconUrl = useTokenIcon(params.toCode, params.toIssuer || undefined);
-  const fromIcon = fromIconUrl ? { uri: fromIconUrl } : swapTokenImage(params.fromCode);
-  const toIcon = toIconUrl ? { uri: toIconUrl } : swapTokenImage(params.toCode);
+  const fromIcon = fromIconUrl ? { uri: fromIconUrl } : swapTokenImage(fromVerified ? params.fromCode : undefined);
+  const toIcon = toIconUrl ? { uri: toIconUrl } : swapTokenImage(toVerified ? params.toCode : undefined);
 
   const slippageBps = parseInt(params.slippageBps ?? '50', 10);
   const { data: quote } = useSwapQuote({
@@ -69,8 +81,8 @@ const ConfirmSwap = () => {
     amountIn: params.amountIn,
     slippageBps,
     providerId: params.providerId,
-    fromCode: params.fromCode,
-    toCode: params.toCode,
+    fromCode: fromVerified ? params.fromCode : undefined,
+    toCode: toVerified ? params.toCode : undefined,
   });
 
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -131,8 +143,8 @@ const ConfirmSwap = () => {
         ? 'Calculated when signing'
         : `${feeEstimate.maxAmount} ${feeEstimate.symbol} (max)`;
 
-  const spendFiat = formatToken(params.amountIn, prices?.[params.fromCode]?.price).text;
-  const receiveFiat = formatToken(quote?.amountOut ?? '0', prices?.[params.toCode]?.price).text;
+  const spendFiat = formatToken(params.amountIn, fromPrice).text;
+  const receiveFiat = formatToken(quote?.amountOut ?? '0', toPrice).text;
   const accountLabel = smartAccountAddress ? shortenAddress(smartAccountAddress) : '—';
 
   const handleConfirm = async () => {

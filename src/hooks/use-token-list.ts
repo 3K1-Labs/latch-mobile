@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchTokenList } from '../api/token-list';
 import { getWellKnownTokens } from '../constants/known-tokens';
+import { isVerifiedToken } from '../lib/token-trust';
 
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 
@@ -13,11 +14,25 @@ export function useTokenList() {
   });
 }
 
+/** Whether this is the real token behind the code, so its price and logo apply. */
+export function useIsVerifiedToken(token: {
+  code: string;
+  issuer?: string;
+  sacContractId?: string;
+}): boolean {
+  const { data } = useTokenList();
+  return isVerifiedToken(token, data);
+}
+
 export function useTokenIcon(code?: string, issuer?: string): string | null {
   const { data } = useTokenList();
   if (!code) return null;
 
   const codeKey = code.toUpperCase();
+
+  // A lookalike must not wear the real token's logo. Pass TokenIcon the code and
+  // it shows the first letter instead.
+  if (issuer && !isVerifiedToken({ code, issuer }, data)) return null;
 
   // XLM uses the bundled stellar.png — returning null lets TokenIcon use its local fallback.
   if (codeKey === 'XLM') return null;

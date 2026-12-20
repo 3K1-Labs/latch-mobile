@@ -3,6 +3,7 @@ import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import TokenBalanceRow from '@/src/components/shared/TokenBalanceRow';
 import { usePrices } from '@/src/hooks/use-prices';
+import { priceOf } from '@/src/lib/token-trust';
 import type { SwapToken } from '@/src/services/swap/types';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
@@ -151,7 +152,7 @@ const SwapTokenPickerSheet = ({ visible, title, tokens, excludeSacId, onClose, o
                 <TokenBalanceRow
                   key={token.sacContractId}
                   token={token}
-                  price={prices?.[token.code]}
+                  price={priceOf(prices, token)}
                   disabled={token.sacContractId === excludeSacId}
                   onPress={() => select(token)}
                 />

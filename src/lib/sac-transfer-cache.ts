@@ -28,6 +28,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { ACTIVE_NETWORK } from '@/src/constants/config';
 import type { StellarPayment } from '@/src/hooks/use-stellar-transactions';
+import { clearReceivedTokens } from './received-tokens';
 
 const SAC_TRANSFER_CACHE_KEY = 'latch.sacTransfers.v1';
 
@@ -88,7 +89,15 @@ export async function rememberSacTransfers(
   // Fresh first so a re-observed transfer keeps the live copy — a stored row
   // could have been written by an older mapping of the same event.
   const seen = new Set<string>();
-  const merged = [...fresh, ...stored]
+  // Rows saved before unknown tokens were identified called every one of them
+  // XLM. Drop one when the same payment has since been read correctly.
+  const payment = (tx: StellarPayment) => `${tx.transactionHash}|${tx.from}|${tx.to}|${tx.amount}`;
+  const relabelled = new Set(fresh.filter((tx) => tx.assetCode).map(payment));
+  const reallyXlm = new Set(fresh.filter((tx) => !tx.assetCode).map(payment));
+  const valid = stored.filter(
+    (tx) => tx.assetCode || !relabelled.has(payment(tx)) || reallyXlm.has(payment(tx)),
+  );
+  const merged = [...fresh, ...valid]
     .filter((tx) => {
       const key = sacPaymentKey(tx);
       if (seen.has(key)) return false;
@@ -113,6 +122,7 @@ export async function rememberSacTransfers(
 
 /** Full wipe — used on logout / account removal alongside the SecureStore keys. */
 export async function clearSacTransferCache(): Promise<void> {
+  await clearReceivedTokens();
   try {
     await AsyncStorage.removeItem(SAC_TRANSFER_CACHE_KEY);
   } catch {

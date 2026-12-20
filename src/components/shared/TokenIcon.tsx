@@ -1,17 +1,37 @@
 import { Image } from 'expo-image';
 import React, { useState } from 'react';
 import Box from './Box';
+import Text from './Text';
 
 const STELLAR_FALLBACK = require('@/src/assets/token/stellar.png');
 
 interface TokenIconProps {
   iconUrl?: string | null;
   size?: number;
+  /** Shows this token's first letter when it has no logo, instead of the XLM one. */
+  code?: string;
 }
 
-const TokenIcon = ({ iconUrl, size = 48 }: TokenIconProps) => {
+const TokenIcon = ({ iconUrl, size = 48, code }: TokenIconProps) => {
   const [errored, setErrored] = useState(false);
   const radius = size / 2;
+
+  if ((errored || !iconUrl) && code && code !== 'XLM') {
+    return (
+      <Box
+        width={size}
+        height={size}
+        borderRadius={radius}
+        justifyContent="center"
+        alignItems="center"
+        backgroundColor="inputOutline"
+      >
+        <Text fontSize={size * 0.42} lineHeight={size * 0.56} color="textPrimary">
+          {code.charAt(0).toUpperCase()}
+        </Text>
+      </Box>
+    );
+  }
 
   return (
     <Box

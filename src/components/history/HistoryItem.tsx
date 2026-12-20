@@ -26,7 +26,7 @@ const HistoryItem = ({
   /** Covers the amount while the dashboard's balances are hidden. */
   hideAmount?: boolean;
 }) => {
-  const iconUrl = useTokenIcon(item.assetCode);
+  const iconUrl = useTokenIcon(item.assetCode, item.assetIssuer);
   const now = useNow(60_000);
 
   const isSent = item.txType === 'send' || (item.txType === 'unknown' && item.from === smartAccountAddress);
@@ -63,7 +63,7 @@ const HistoryItem = ({
     <TouchableOpacity activeOpacity={0.7} onPress={() => handleRowPress(item)}>
       <Box flexDirection="row" alignItems="center" gap="sm" borderRadius={16} style={styles.row}>
         <Box width={32} height={32} borderRadius={16} overflow="hidden">
-          <TokenIcon iconUrl={iconUrl} size={32} />
+          <TokenIcon iconUrl={iconUrl} code={item.assetCode} size={32} />
         </Box>
         <Box flex={1} gap="xs">
           <Box flexDirection="row" alignItems="center" gap="s">

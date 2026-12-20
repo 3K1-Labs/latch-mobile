@@ -17,6 +17,7 @@ import { useTabBarScroll } from '@/src/context/tab-bar-scroll';
 import { useCreateDepositIntent } from '@/src/hooks/use-deposit';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { usePortfolio, type TokenBalance } from '@/src/hooks/use-portfolio';
+import { priceOf } from '@/src/lib/token-trust';
 import { usePrices } from '@/src/hooks/use-prices';
 import { StellarPayment, useStellarTransactions } from '@/src/hooks/use-stellar-transactions';
 import { useTokenIcon, useTokenName } from '@/src/hooks/use-token-list';
@@ -103,7 +104,8 @@ function TokenRow({
   fiatLabel: string;
 }) {
   const iconUrl = useTokenIcon(token.code, token.issuer);
-  const name = useTokenName(token.code, token.issuer);
+  const knownName = useTokenName(token.code, token.issuer);
+  const name = token.unverified ? 'Unverified token' : knownName;
 
   return (
     <Box
@@ -117,7 +119,7 @@ function TokenRow({
       style={styles.tokenRow}
     >
       <Box borderRadius={16} overflow="hidden">
-        <TokenIcon iconUrl={iconUrl} size={32} />
+        <TokenIcon iconUrl={iconUrl} code={token.code} size={32} />
       </Box>
       <Box flex={1} gap="xs">
         <Text variant="p6" {...font('medium')} lineHeight={24} letterSpacing={0} color="textPrimary">
@@ -371,6 +373,7 @@ const Home = () => {
         amount: tx.amount,
         assetType: tx.assetType,
         assetCode: tx.assetCode ?? 'XLM',
+        assetIssuer: tx.assetIssuer,
         createdAt: tx.createdAt,
         direction,
         gAddress: tx.from,
@@ -611,13 +614,13 @@ const Home = () => {
             <SectionHeader title="My assets" />
             <Box gap="s">
               {(portfolio ?? []).map((token) => {
-                const usd = parseFloat(token.amount) * (livePrices[token.code]?.price || 0);
+                const usd = parseFloat(token.amount) * (priceOf(livePrices, token)?.price || 0);
                 return (
                   <TokenRow
-                    key={token.code + (token.issuer ?? '')}
+                    key={token.sacContractId}
                     token={{ ...token, usdValue: isNaN(usd) ? 0 : usd }}
                     fiatLabel={
-                      formatToken(token.amount, livePrices[token.code]?.price, { approx: false })
+                      formatToken(token.amount, priceOf(livePrices, token)?.price, { approx: false })
                         .text
                     }
                     showBalance={showBalance}

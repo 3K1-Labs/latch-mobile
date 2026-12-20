@@ -138,7 +138,7 @@ const SendSummarySheet = ({
         <Box alignItems="center" style={styles.hero}>
           <SendProgressRing progress={sendProgress}>
             <Box width={64} height={64} borderRadius={32} overflow="hidden" backgroundColor="badgeBg">
-              <TokenIcon iconUrl={iconUrl} size={64} />
+              <TokenIcon iconUrl={iconUrl} code={token.code} size={64} />
             </Box>
           </SendProgressRing>
           <Box alignItems="center">

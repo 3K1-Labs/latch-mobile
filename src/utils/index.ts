@@ -1,3 +1,4 @@
+import { priceOf } from '@/src/lib/token-trust';
 import tokens from '../constants/tokens';
 import { TokenBalance } from '../hooks/use-portfolio';
 
@@ -45,7 +46,7 @@ export function calculatePortfolio24hChange(data: CryptoData): { usd: number; pe
   let pastTotalValue = 0;
 
   portfolio.forEach((item) => {
-    const priceInfo = livePrices[item.code];
+    const priceInfo = priceOf(livePrices, item);
     if (!priceInfo) return;
 
     const currentPrice = parseFloat(priceInfo.price || '0');
@@ -74,7 +75,7 @@ export function getTotalUSDBalance({
   livePrices: Record<string, any>;
 }) {
   return ((portfolio as TokenBalance[]) ?? []).reduce((sum, item) => {
-    const priceString = livePrices[item.code]?.price;
+    const priceString = priceOf(livePrices, item)?.price;
 
     const price = parseFloat(priceString || 0);
     const amount = parseFloat(item.amount || '0');

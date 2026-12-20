@@ -19,6 +19,7 @@ import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { usePortfolio } from '@/src/hooks/use-portfolio';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
+import { priceOf } from '@/src/lib/token-trust';
 import { usePrices } from '@/src/hooks/use-prices';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { useTrackedTokens } from '@/src/hooks/use-tracked-tokens';
@@ -311,7 +312,7 @@ const SendToken = () => {
     changeAmount(maxSendable(selectedToken.amount, reserved) ?? everything);
   };
 
-  const price = selectedToken ? prices?.[selectedToken.code]?.price : undefined;
+  const price = priceOf(prices, selectedToken)?.price;
 
   const handlePresetUSD = (usdAmount: number) => {
     const usdPrice = parseFloat(price ?? '0');

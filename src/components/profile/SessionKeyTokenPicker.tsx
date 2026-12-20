@@ -65,7 +65,7 @@ function TokenRow({ token, onPress }: { token: TokenBalance; onPress: () => void
           mr="m"
           overflow="hidden"
         >
-          <TokenIcon iconUrl={iconUrl} size={40} />
+          <TokenIcon iconUrl={iconUrl} code={token.code} size={40} />
         </Box>
         <Box flex={1}>
           <Text variant="h10" color="textPrimary" fontWeight="700">

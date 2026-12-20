@@ -20,13 +20,14 @@ import { useEffect } from 'react';
 import {
   HORIZON_URL,
   STELLAR_NETWORK_PASSPHRASE,
-  STELLAR_RPC_URL,
 } from '../constants/config';
 import { fetchAccountHistory, GraphQLError } from '../api/wallet-backend';
 import { getWellKnownTokens } from '../constants/known-tokens';
 import { assetInfoFromSacMap, mapHistoryToPayments } from '../lib/history-mapping';
 import { FEE_EVENT, foldNetworkFees, parseFeeEvent } from '../lib/network-fee';
 import { writeSnapshot } from '../lib/dashboard-snapshot';
+import { sorobanRpc } from '../lib/soroban-rpc';
+import { identifyTokens } from '../lib/token-identity';
 import { rememberSacTransfers, sacPaymentKey } from '../lib/sac-transfer-cache';
 import { ensureWalletSession, reSignInWallet } from '../lib/wallet-auth';
 import { useWalletStore, type WalletAccount } from '../store/wallet';
@@ -56,6 +57,8 @@ export interface StellarPayment {
   amount: string;
   assetType: string;
   assetCode?: string;
+  /** Absent for XLM, custom tokens, and rows saved before this was recorded. */
+  assetIssuer?: string;
   createdAt: string;
   /** This row is the wallet paying its network fee, not a payment to someone. */
   isNetworkFee?: boolean;
@@ -95,39 +98,6 @@ function horizonGet(url: string): Promise<any> {
     xhr.onerror = () => reject(new Error('Horizon request failed'));
     xhr.ontimeout = () => reject(new Error('Horizon request timed out'));
     xhr.send();
-  });
-}
-
-// Rejects on any transport-level failure. A JSON-RPC error carried in a 200 body
-// still resolves, so the reach-shrinking loop in fetchTransferEvents keeps
-// working — that loop is for "the query was too expensive", not "the query never
-// landed".
-//
-// Previously every failure resolved `{}`, which has no `.error` key, so callers
-// read `resp?.result?.events ?? []` and treated a dropped request as an empty
-// result set — the reach-shrinking branch could never even fire for the failure
-// mode mobile networks actually produce.
-function sorobanRpc(method: string, params: object): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', STELLAR_RPC_URL, true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
-    xhr.setRequestHeader('Accept', 'application/json');
-    xhr.timeout = 15000;
-    xhr.onload = () => {
-      if (xhr.status < 200 || xhr.status >= 300) {
-        reject(new Error(`Soroban RPC ${method}: HTTP ${xhr.status}`));
-        return;
-      }
-      try {
-        resolve(JSON.parse(xhr.responseText));
-      } catch {
-        reject(new Error(`Soroban RPC ${method}: unparseable response`));
-      }
-    };
-    xhr.onerror = () => reject(new Error(`Soroban RPC ${method}: request failed`));
-    xhr.ontimeout = () => reject(new Error(`Soroban RPC ${method}: request timed out`));
-    xhr.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }));
   });
 }
 
@@ -197,6 +167,7 @@ async function fetchGAddressOps(gAddress: string, cAddress: string): Promise<Ste
       amount: op.amount ?? '0',
       assetType: op.asset_type ?? 'native',
       assetCode: op.asset_code,
+      assetIssuer: op.asset_issuer,
       createdAt: op.created_at ?? '',
     });
   }
@@ -237,6 +208,7 @@ async function fetchGAddressOps(gAddress: string, cAddress: string): Promise<Ste
           amount: change.amount ?? '0',
           assetType: change.asset_type === 'native' ? 'native' : 'credit_alphanum4',
           assetCode: change.asset_code,
+          assetIssuer: change.asset_issuer,
           createdAt: op.created_at ?? '',
         });
       });
@@ -287,6 +259,7 @@ async function fetchGAddressOps(gAddress: string, cAddress: string): Promise<Ste
         amount: effect.amount ?? '0',
         assetType: effect.asset_type === 'native' ? 'native' : 'credit_alphanum4',
         assetCode: effect.asset_code,
+        assetIssuer: effect.asset_issuer,
         createdAt: op.created_at ?? '',
       });
     }
@@ -342,6 +315,7 @@ async function fetchBundlerOps(cAddress: string): Promise<StellarPayment[]> {
         amount: change.amount ?? '0',
         assetType: change.asset_type === 'native' ? 'native' : 'credit_alphanum4',
         assetCode: change.asset_code,
+        assetIssuer: change.asset_issuer,
         createdAt: op.created_at ?? '',
       });
     });
@@ -517,6 +491,15 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
     console.log('[SAC events] incoming:', incoming.length, '| outgoing:', outgoing.length);
   }
 
+  const raw = [...incoming, ...outgoing];
+  const identities = await identifyTokens(raw.map((event) => event.contractId));
+  // Transactions this account really paid in, which takes its own approval.
+  const approvedTxs = new Set(
+    outgoing
+      .filter((e) => identities.has(e.contractId) && !identities.get(e.contractId)?.custom)
+      .map((e) => e.txHash),
+  );
+
   const mapEvent = (event: any): StellarPayment | null => {
     try {
       // stellar-rpc names this `topic` (singular). `topicXdr`/`topics` are
@@ -537,13 +520,16 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
 
       const rawAmountXdr: string | undefined = event.value ?? event.valueXdr;
       if (!rawAmountXdr) return null;
-      const amountRaw = scValToNative(xdr.ScVal.fromXDR(rawAmountXdr, 'base64'));
+      const value = scValToNative(xdr.ScVal.fromXDR(rawAmountXdr, 'base64'));
+      // A payment to a muxed address carries its id beside the amount.
+      const amountRaw = value?.amount ?? value;
       const rawValue = typeof amountRaw === 'bigint' ? amountRaw : BigInt(amountRaw ?? 0);
 
-      const assetInfo = getSacContractInfo().get(event.contractId) ?? {
-        code: 'XLM',
-        assetType: 'native',
-      };
+      const token = identities.get(event.contractId);
+      if (!token) return null;
+      // A custom contract can announce transfers that never happened. Only show
+      // one in a transaction this account really paid in, such as a swap.
+      if (token.custom && !approvedTxs.has(event.txHash)) return null;
 
       return {
         id: event.id ?? event.txHash,
@@ -553,8 +539,9 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
         from,
         to,
         amount: (Number(rawValue) / 10_000_000).toFixed(7),
-        assetType: assetInfo.assetType,
-        assetCode: assetInfo.code === 'XLM' ? undefined : assetInfo.code,
+        assetType: token.issuer || token.custom ? 'credit_alphanum4' : 'native',
+        assetCode: token.issuer || token.custom ? token.code : undefined,
+        assetIssuer: token.issuer,
         // No timestamp: leave empty (shown under "Unknown") rather than claim it happened now.
         createdAt: event.ledgerClosedAt ?? '',
         isNetworkFee: from === cAddress && fees.has(`${event.txHash}|${to}`),
@@ -565,7 +552,6 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
     }
   };
 
-  const raw = [...incoming, ...outgoing];
   const mapped = raw.map(mapEvent);
 
   if (__DEV__ && raw.length > 0 && mapped.every((tx) => tx === null)) {

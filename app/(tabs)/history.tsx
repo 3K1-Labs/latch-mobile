@@ -118,6 +118,7 @@ const History = () => {
         amount: tx.amount,
         assetType: tx.assetType,
         assetCode: tx.assetCode ?? 'XLM',
+        assetIssuer: tx.assetIssuer,
         createdAt: tx.createdAt,
         direction,
         gAddress: tx.from,

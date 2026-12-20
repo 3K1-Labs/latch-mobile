@@ -2,6 +2,7 @@ import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import TokenBalanceRow from '@/src/components/shared/TokenBalanceRow';
+import { priceOf } from '@/src/lib/token-trust';
 import { usePrices } from '@/src/hooks/use-prices';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
@@ -71,7 +72,7 @@ const TokenSelectionStep = ({ tokens, onSelectToken }: Props) => {
             <TokenBalanceRow
               key={token.sacContractId}
               token={token}
-              price={prices?.[token.code]}
+              price={priceOf(prices, token)}
               onPress={() => onSelectToken(token)}
             />
           ))}

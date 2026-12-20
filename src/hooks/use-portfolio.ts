@@ -26,11 +26,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { HORIZON_URL, STELLAR_NETWORK_PASSPHRASE, STELLAR_RPC_URL } from '../constants/config';
 import { getWellKnownTokens, type TokenConfig } from '../constants/known-tokens';
+import type { TokenMap } from '../api/token-list';
 import { fetchAccountBalances, GraphQLError } from '../api/wallet-backend';
 import { writeSnapshot } from '../lib/dashboard-snapshot';
+import { findReceivedTokens, readReceivedTokens } from '../lib/received-tokens';
+import { LEDGER_KEYS_PER_CALL } from '../lib/token-identity';
+import { isVerifiedToken } from '../lib/token-trust';
 import { ensureWalletSession, reSignInWallet } from '../lib/wallet-auth';
 import { useWalletStore } from '../store/wallet';
 import { useSnapshotSeed } from './use-snapshot-seed';
+import { useTokenList } from './use-token-list';
 
 const USE_WB_BALANCES = process.env.EXPO_PUBLIC_USE_WALLET_BACKEND_BALANCES === 'true';
 
@@ -40,6 +45,8 @@ export interface TokenBalance {
   sacContractId: string;
   amount: string; // human-readable, 7 decimal places
   usdValue: number;
+  /** We can't vouch for this token, so it gets no price or logo. See token-trust.ts. */
+  unverified?: boolean;
 }
 
 function buildLedgerKeyB64(cAddress: string, sacContractId: string): string {
@@ -59,8 +66,9 @@ function buildLedgerKeyB64(cAddress: string, sacContractId: string): string {
 function parseBalanceFromXdr(entryXdr: string): string {
   try {
     const entryData = xdr.LedgerEntryData.fromXDR(entryXdr, 'base64');
-    const parsed = scValToNative(entryData.contractData().val()) as { amount: bigint };
-    const n = Number(parsed.amount);
+    // A Stellar asset stores { amount, … }; most custom tokens store the bare number.
+    const parsed = scValToNative(entryData.contractData().val()) as { amount: bigint } | bigint;
+    const n = Number(typeof parsed === 'bigint' ? parsed : parsed.amount);
     if (!isFinite(n)) return '0';
     return (n / 10_000_000).toFixed(7);
   } catch {
@@ -179,9 +187,74 @@ async function fetchAllSacBalancesViaWalletBackend(
   return result;
 }
 
+/** The RPC takes a limited number of keys a call, so a long list is split. */
+async function fetchAllSacBalancesInBatches(
+  cAddress: string,
+  sacIds: string[],
+): Promise<Record<string, string>> {
+  const batches: string[][] = [];
+  for (let i = 0; i < sacIds.length; i += LEDGER_KEYS_PER_CALL) {
+    batches.push(sacIds.slice(i, i + LEDGER_KEYS_PER_CALL));
+  }
+  return Object.assign({}, ...(await Promise.all(batches.map((b) => fetchAllSacBalances(cAddress, b)))));
+}
+
 const chooseSacBalanceFetcher = USE_WB_BALANCES
   ? fetchAllSacBalancesViaWalletBackend
-  : fetchAllSacBalances;
+  : fetchAllSacBalancesInBatches;
+
+// Working out a contract id hashes the asset, and the token lists hold over a
+// hundred. The passphrase keeps networks apart.
+const sacIds = new Map<string, string>();
+
+function sacIdOf(t: TokenConfig): string | null {
+  if (t.sacContractId) return t.sacContractId;
+  if (!t.issuer) return null;
+  const key = `${STELLAR_NETWORK_PASSPHRASE}|${t.code}:${t.issuer}`;
+  let id = sacIds.get(key);
+  if (!id) {
+    try {
+      id = new Asset(t.code, t.issuer).contractId(STELLAR_NETWORK_PASSPHRASE);
+    } catch {
+      return null;
+    }
+    sacIds.set(key, id);
+  }
+  return id;
+}
+
+/** Every token on the token lists whose balance we can read. */
+function listedTokens(list: TokenMap | undefined): TokenConfig[] {
+  return [...new Set(Object.values(list ?? {}))].flatMap((t): TokenConfig[] => {
+    if (t.issuer) return [{ code: t.code, issuer: t.issuer, name: t.code }];
+    // Amounts are shown and sent with 7 decimals, so anything else would be wrong.
+    return t.curated && t.decimals === 7 && t.contract?.startsWith('C')
+      ? [{ code: t.code, sacContractId: t.contract, name: t.code }]
+      : [];
+  });
+}
+
+/**
+ * Tokens this account has been sent: what earlier scans found straight away,
+ * then the result of a fresh scan. Never blocks the balances.
+ */
+function useReceivedTokens(cAddress: string | null) {
+  const stored = useQuery({
+    queryKey: ['received-tokens', 'stored', cAddress],
+    queryFn: () => readReceivedTokens(cAddress!),
+    enabled: !!cAddress,
+    staleTime: Infinity,
+  });
+  const scan = useQuery({
+    queryKey: ['received-tokens', 'scan', cAddress],
+    queryFn: () => findReceivedTokens(cAddress!),
+    enabled: !!cAddress,
+    staleTime: 30_000,
+  });
+  return { tokens: scan.data ?? stored.data ?? NO_TOKENS, rescan: scan.refetch };
+}
+
+const NO_TOKENS: TokenConfig[] = [];
 
 /**
  * Assets held by the classic G-address, as extra tokens to price.
@@ -262,6 +335,8 @@ export function useTrustlineTokens(gAddress?: string | null) {
  *  3. Tracked tokens — the user's persisted list (managed via useTrackedTokens).
  *  4. G-address trustlines — discovered by useTrustlineTokens and passed in;
  *     absent on the first load, which is the point (see fetchTrustlineTokens).
+ *  5. Received tokens — anything this account has been sent (received-tokens.ts).
+ *  6. The token lists — catches a listed token received before we started looking.
  *
  * All SAC balance fetches run in parallel. Tokens with zero balance are hidden
  * (except XLM which is always shown).
@@ -270,36 +345,25 @@ async function fetchPortfolio(
   cAddress: string,
   trackedTokens: TokenConfig[],
   trustlineTokens: TokenConfig[],
+  receivedTokens: TokenConfig[],
+  tokenList: TokenMap | undefined,
 ): Promise<TokenBalance[]> {
   const nativeSacId = Asset.native().contractId(STELLAR_NETWORK_PASSPHRASE);
 
-  // Build deduplicated list of non-native tokens to check (well-known + tracked + G-address trustlines)
-  // Key is sacContractId when available (C-address tokens), otherwise code:issuer.
+  // One entry per contract, first occurrence wins: our own list and identities
+  // read from the chain come before anything typed in or taken from a list.
   const tokenMap = new Map<string, TokenConfig>();
-
-  // 1. Well-known tokens — auto-detected; zero-balance ones are filtered out below
-  for (const t of getWellKnownTokens()) {
-    const key = t.sacContractId ?? `${t.code}:${t.issuer}`;
-    tokenMap.set(key, t);
+  for (const t of [
+    ...getWellKnownTokens(),
+    ...receivedTokens,
+    ...trackedTokens,
+    ...trustlineTokens,
+    ...listedTokens(tokenList),
+  ]) {
+    const sacId = sacIdOf(t);
+    if (sacId && sacId !== nativeSacId && !tokenMap.has(sacId)) tokenMap.set(sacId, t);
   }
-
-  // 2. Tracked tokens (user-managed list)
-  for (const t of trackedTokens) {
-    const key = t.sacContractId ?? `${t.code}:${t.issuer}`;
-    tokenMap.set(key, t);
-  }
-
-  // 3. G-address trustlines — first occurrence wins, so a well-known or tracked
-  //    entry keeps its richer config.
-  for (const t of trustlineTokens) {
-    const key = t.sacContractId ?? `${t.code}:${t.issuer}`;
-    if (!tokenMap.has(key)) tokenMap.set(key, t);
-  }
-
-  const nonNativeTokens = Array.from(tokenMap.values()).map((t) => ({
-    config: t,
-    sacId: t.sacContractId ?? new Asset(t.code, t.issuer!).contractId(STELLAR_NETWORK_PASSPHRASE),
-  }));
+  const nonNativeTokens = Array.from(tokenMap, ([sacId, config]) => ({ config, sacId }));
 
   // Single batched call for all tokens (XLM + non-native). The fetcher is
   // selected once at module load via the EXPO_PUBLIC_USE_WALLET_BACKEND_BALANCES
@@ -327,10 +391,12 @@ async function fetchPortfolio(
       sacContractId: sacId,
       amount,
       usdValue: 0,
+      ...(!isVerifiedToken({ ...t, sacContractId: sacId }, tokenList) && { unverified: true }),
     });
   }
 
-  return results;
+  // Tokens we can't vouch for go last.
+  return results.sort((a, b) => Number(!!a.unverified) - Number(!!b.unverified));
 }
 
 export function usePortfolio(
@@ -339,16 +405,21 @@ export function usePortfolio(
   trackedTokens: TokenConfig[] = [],
 ) {
   const { data: trustlineTokens } = useTrustlineTokens(gAddress);
+  const { tokens: receivedTokens, rescan } = useReceivedTokens(cAddress);
+  const { data: tokenList } = useTokenList();
   const snapshot = useSnapshotSeed<TokenBalance[]>('portfolio', cAddress);
 
   const tokenKey = trackedTokens.map((t) => t.sacContractId ?? `${t.code}:${t.issuer}`).join(',');
   const trustlineKey = (trustlineTokens ?? [])
     .map((t) => t.sacContractId ?? `${t.code}:${t.issuer}`)
     .join(',');
+  const receivedKey = receivedTokens.map((t) => t.sacContractId).join(',');
+  const listSize = Object.keys(tokenList ?? {}).length;
 
   const query = useQuery({
-    queryKey: ['portfolio', cAddress, tokenKey, trustlineKey],
-    queryFn: () => fetchPortfolio(cAddress!, trackedTokens, trustlineTokens ?? []),
+    queryKey: ['portfolio', cAddress, tokenKey, trustlineKey, receivedKey, listSize],
+    queryFn: () =>
+      fetchPortfolio(cAddress!, trackedTokens, trustlineTokens ?? [], receivedTokens, tokenList),
     // Previous data first (a token-set change must not blank the screen), then
     // the persisted snapshot on a cold start. Either way the query reports
     // success + isPlaceholderData rather than isLoading, so nothing blocks.
@@ -357,7 +428,14 @@ export function usePortfolio(
     staleTime: 30_000,
   });
 
-  const { data, isPlaceholderData } = query;
+  const { data, isPlaceholderData, refetch: refetchBalances } = query;
+
+  // A refresh also looks for newly received tokens. A new one changes the query
+  // key, which loads its balance by itself.
+  const refetch = () => {
+    void rescan();
+    return refetchBalances();
+  };
 
   useEffect(() => {
     if (!cAddress || isPlaceholderData || !data) return;
@@ -366,6 +444,7 @@ export function usePortfolio(
 
   return {
     ...query,
+    refetch,
     /** When showing the persisted snapshot, when it was captured — else null. */
     snapshotAt: isPlaceholderData ? (snapshot?.updatedAt ?? null) : null,
   };

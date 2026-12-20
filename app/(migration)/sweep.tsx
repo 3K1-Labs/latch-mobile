@@ -65,7 +65,7 @@ function AssetRow({
       }
     >
       <Box backgroundColor={isDark ? 'black' : 'text400'} borderRadius={22} mr="m">
-        <TokenIcon iconUrl={iconUrl} size={44} />
+        <TokenIcon iconUrl={iconUrl} code={asset.code} size={44} />
       </Box>
 
       <Box flex={1}>
