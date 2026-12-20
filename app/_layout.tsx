@@ -101,6 +101,7 @@ function RootLayoutContent() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="send-token" />
         <Stack.Screen name="receive-token" />
+        <Stack.Screen name="hidden-tokens" />
         <Stack.Screen name="address-book" options={{ presentation: 'modal' }} />
         <Stack.Screen name="network-settings" options={{ presentation: 'modal' }} />
         <Stack.Screen name="notification" options={{ presentation: 'modal' }} />

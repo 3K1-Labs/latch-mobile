@@ -11,7 +11,7 @@ const setItem = jest.mocked(AsyncStorage.setItem);
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useDashboardPrefsStore.setState({ balanceHidden: false, closedBanners: {}, hasSwapped: false });
+  useDashboardPrefsStore.setState({ balanceHidden: false, closedBanners: {}, hasSwapped: false, tokenVisibility: {} });
 });
 
 it('shows the balance on a new install', async () => {
@@ -23,7 +23,7 @@ it('shows the balance on a new install', async () => {
 /** Closes the app and opens it again with whatever was last saved. */
 async function restart() {
   getItem.mockResolvedValue(setItem.mock.lastCall![1]);
-  useDashboardPrefsStore.setState({ balanceHidden: false, closedBanners: {}, hasSwapped: false });
+  useDashboardPrefsStore.setState({ balanceHidden: false, closedBanners: {}, hasSwapped: false, tokenVisibility: {} });
   await hydrateDashboardPrefs();
   return useDashboardPrefsStore.getState();
 }
@@ -62,4 +62,9 @@ it('hides the balance when the saved choice cannot be read', async () => {
   getItem.mockRejectedValue(new Error('storage unavailable'));
   await hydrateDashboardPrefs();
   expect(useDashboardPrefsStore.getState().balanceHidden).toBe(true);
+});
+
+it('remembers which unverified tokens to show', async () => {
+  useDashboardPrefsStore.getState().setTokenVisible('CTOKEN', true);
+  expect((await restart()).tokenVisibility).toEqual({ CTOKEN: true });
 });

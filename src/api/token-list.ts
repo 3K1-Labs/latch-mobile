@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { getExplorerApiUrl } from '../constants/config';
 
@@ -25,28 +26,47 @@ const SHARED_LIST_URLS = [
 
 const keyOf = (t: TokenListItem) => `${t.code?.toUpperCase()}:${t.issuer ?? ''}`;
 
+// Each list's last good copy. Without it, a list being down would make real
+// tokens look unverified and hide them.
+const savedKey = (url: string) => `latch.tokenList.v1:${url}`;
+
+async function readSaved(url: string): Promise<TokenListItem[]> {
+  try {
+    const saved = JSON.parse((await AsyncStorage.getItem(savedKey(url))) ?? '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+async function fetchList(url: string): Promise<TokenListItem[]> {
+  try {
+    const { data } = await axios.get<{ assets: TokenListItem[] }>(url, { timeout: 10_000 });
+    if (!Array.isArray(data?.assets) || data.assets.length === 0) return readSaved(url);
+    AsyncStorage.setItem(savedKey(url), JSON.stringify(data.assets)).catch(() => {});
+    return data.assets;
+  } catch {
+    return readSaved(url);
+  }
+}
+
+const listUrls = () => [`${getExplorerApiUrl()}/asset-list/top50`, ...SHARED_LIST_URLS];
+
 export async function fetchTokenList(): Promise<TokenMap> {
-  const urls = [`${getExplorerApiUrl()}/asset-list/top50`, ...SHARED_LIST_URLS];
+  return mergeLists(await Promise.all(listUrls().map(fetchList)));
+}
 
-  const settled = await Promise.allSettled(
-    urls.map((url) =>
-      axios
-        .get<{ assets: TokenListItem[] }>(url, { timeout: 10_000 })
-        .then((res) => (Array.isArray(res.data?.assets) ? res.data.assets : [])),
-    ),
-  );
+/** The lists as last saved on this phone, or null if there are none yet. */
+export async function readSavedTokenList(): Promise<TokenMap | null> {
+  const lists = await Promise.all(listUrls().map(readSaved));
+  return lists.slice(1).some((list) => list.length > 0) ? mergeLists(lists) : null;
+}
 
-  // The top-50 list is ranked by activity and checked by nobody.
-  const curatedKeys = new Set<string>();
-  const combined: TokenListItem[] = [];
-  settled.forEach((result, i) => {
-    if (result.status !== 'fulfilled') return;
-    combined.push(...result.value);
-    if (i > 0) for (const t of result.value) curatedKeys.add(keyOf(t));
-  });
-
+/** `lists` in the order of `listUrls`: the first is ranked by activity and checked by nobody. */
+export function mergeLists(lists: TokenListItem[][]): TokenMap {
+  const curatedKeys = new Set(lists.slice(1).flat().map(keyOf));
   const map: TokenMap = {};
-  for (const item of combined) {
+  for (const item of lists.flat()) {
     if (!item.code || !item.icon) continue;
     const codeKey = item.code.toUpperCase();
     const fullKey = keyOf(item);

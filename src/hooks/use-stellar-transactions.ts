@@ -16,7 +16,7 @@
 import { Address, Asset, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { bundlerAddress } from '../api/transaction-relay';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   HORIZON_URL,
   STELLAR_NETWORK_PASSPHRASE,
@@ -25,13 +25,17 @@ import { fetchAccountHistory, GraphQLError } from '../api/wallet-backend';
 import { getWellKnownTokens } from '../constants/known-tokens';
 import { assetInfoFromSacMap, mapHistoryToPayments } from '../lib/history-mapping';
 import { FEE_EVENT, foldNetworkFees, parseFeeEvent } from '../lib/network-fee';
+import { withoutHiddenPayments } from '../lib/hidden-tokens';
 import { writeSnapshot } from '../lib/dashboard-snapshot';
 import { sorobanRpc } from '../lib/soroban-rpc';
 import { identifyTokens } from '../lib/token-identity';
 import { rememberSacTransfers, sacPaymentKey } from '../lib/sac-transfer-cache';
 import { ensureWalletSession, reSignInWallet } from '../lib/wallet-auth';
+import { useDashboardPrefsStore } from '../store/dashboard-prefs';
 import { useWalletStore, type WalletAccount } from '../store/wallet';
 import { useSnapshotSeed } from './use-snapshot-seed';
+import { useTokenList } from './use-token-list';
+import { useTrackedTokens } from './use-tracked-tokens';
 
 // Resolved per call (not module load) so it follows switchActiveNetwork() —
 // the bundler G-address differs between testnet and mainnet. Fetched from
@@ -784,8 +788,17 @@ export function useStellarTransactions(cAddress: string | null) {
     void writeSnapshot('history', cAddress, data.slice(0, SNAPSHOT_ENTRIES));
   }, [cAddress, data, isPlaceholderData]);
 
+  const { data: tokenList } = useTokenList();
+  const { tokens: trackedTokens } = useTrackedTokens();
+  const visibility = useDashboardPrefsStore((s) => s.tokenVisibility);
+  const shown = useMemo(
+    () => data && withoutHiddenPayments(data, tokenList, visibility, trackedTokens),
+    [data, tokenList, visibility, trackedTokens],
+  );
+
   return {
     ...query,
+    data: shown,
     /** When showing the persisted snapshot, when it was captured — else null. */
     snapshotAt: isPlaceholderData ? (snapshot?.updatedAt ?? null) : null,
   };

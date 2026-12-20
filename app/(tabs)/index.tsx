@@ -281,6 +281,7 @@ const Home = () => {
     isError: portfolioError,
     refetch: refetchPortfolio,
     snapshotAt: portfolioSnapshotAt,
+    hiddenTokens,
   } = usePortfolio(smartAccountAddress, activeAccount?.gAddress, trackedTokens);
 
   const {
@@ -628,6 +629,21 @@ const Home = () => {
                 );
               })}
             </Box>
+            {(hiddenTokens.length > 0 || portfolio?.some((t) => t.unverified)) && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={() => router.push('/hidden-tokens')}
+                style={[styles.sectionAction, styles.hiddenTokens]}
+              >
+                <Text variant="p7" lineHeight={20} letterSpacing={0.14} color="textSubheading">
+                  {hiddenTokens.length === 0
+                    ? 'Hidden tokens'
+                    : `${hiddenTokens.length} hidden ${hiddenTokens.length === 1 ? 'token' : 'tokens'}`}
+                </Text>
+                <Image source={ICONS.chevron} contentFit="contain" style={styles.chevron} />
+              </TouchableOpacity>
+            )}
           </Box>
         )}
 
@@ -844,6 +860,10 @@ const styles = StyleSheet.create({
   },
   section: {
     marginTop: 34,
+  },
+  hiddenTokens: {
+    alignSelf: 'center',
+    marginTop: 16,
   },
   sectionAction: {
     flexDirection: 'row',

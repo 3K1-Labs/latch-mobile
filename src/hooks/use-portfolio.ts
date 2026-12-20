@@ -23,16 +23,18 @@
 
 import { Address, Asset, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { HORIZON_URL, STELLAR_NETWORK_PASSPHRASE, STELLAR_RPC_URL } from '../constants/config';
 import { getWellKnownTokens, type TokenConfig } from '../constants/known-tokens';
 import type { TokenMap } from '../api/token-list';
 import { fetchAccountBalances, GraphQLError } from '../api/wallet-backend';
 import { writeSnapshot } from '../lib/dashboard-snapshot';
+import { splitHiddenTokens, tokenContractId } from '../lib/hidden-tokens';
 import { findReceivedTokens, readReceivedTokens } from '../lib/received-tokens';
 import { LEDGER_KEYS_PER_CALL } from '../lib/token-identity';
 import { isVerifiedToken } from '../lib/token-trust';
 import { ensureWalletSession, reSignInWallet } from '../lib/wallet-auth';
+import { useDashboardPrefsStore } from '../store/dashboard-prefs';
 import { useWalletStore } from '../store/wallet';
 import { useSnapshotSeed } from './use-snapshot-seed';
 import { useTokenList } from './use-token-list';
@@ -203,26 +205,6 @@ const chooseSacBalanceFetcher = USE_WB_BALANCES
   ? fetchAllSacBalancesViaWalletBackend
   : fetchAllSacBalancesInBatches;
 
-// Working out a contract id hashes the asset, and the token lists hold over a
-// hundred. The passphrase keeps networks apart.
-const sacIds = new Map<string, string>();
-
-function sacIdOf(t: TokenConfig): string | null {
-  if (t.sacContractId) return t.sacContractId;
-  if (!t.issuer) return null;
-  const key = `${STELLAR_NETWORK_PASSPHRASE}|${t.code}:${t.issuer}`;
-  let id = sacIds.get(key);
-  if (!id) {
-    try {
-      id = new Asset(t.code, t.issuer).contractId(STELLAR_NETWORK_PASSPHRASE);
-    } catch {
-      return null;
-    }
-    sacIds.set(key, id);
-  }
-  return id;
-}
-
 /** Every token on the token lists whose balance we can read. */
 function listedTokens(list: TokenMap | undefined): TokenConfig[] {
   return [...new Set(Object.values(list ?? {}))].flatMap((t): TokenConfig[] => {
@@ -255,6 +237,7 @@ function useReceivedTokens(cAddress: string | null) {
 }
 
 const NO_TOKENS: TokenConfig[] = [];
+const NO_BALANCES: TokenBalance[] = [];
 
 /**
  * Assets held by the classic G-address, as extra tokens to price.
@@ -360,7 +343,7 @@ async function fetchPortfolio(
     ...trustlineTokens,
     ...listedTokens(tokenList),
   ]) {
-    const sacId = sacIdOf(t);
+    const sacId = tokenContractId(t);
     if (sacId && sacId !== nativeSacId && !tokenMap.has(sacId)) tokenMap.set(sacId, t);
   }
   const nonNativeTokens = Array.from(tokenMap, ([sacId, config]) => ({ config, sacId }));
@@ -402,7 +385,7 @@ async function fetchPortfolio(
 export function usePortfolio(
   cAddress: string | null,
   gAddress?: string | null,
-  trackedTokens: TokenConfig[] = [],
+  trackedTokens: TokenConfig[] = NO_TOKENS,
 ) {
   const { data: trustlineTokens } = useTrustlineTokens(gAddress);
   const { tokens: receivedTokens, rescan } = useReceivedTokens(cAddress);
@@ -442,9 +425,19 @@ export function usePortfolio(
     void writeSnapshot('portfolio', cAddress, data);
   }, [cAddress, data, isPlaceholderData]);
 
+  const visibility = useDashboardPrefsStore((s) => s.tokenVisibility);
+  const { visible, hidden } = useMemo(
+    () => splitHiddenTokens(data ?? [], visibility, trackedTokens),
+    [data, visibility, trackedTokens],
+  );
+
   return {
     ...query,
     refetch,
+    /** Every screen gets this list, so a hidden token can't turn up in one of them. */
+    data: data && visible,
+    /** Empty until a token list has loaded, or real tokens would be counted too. */
+    hiddenTokens: tokenList ? hidden : NO_BALANCES,
     /** When showing the persisted snapshot, when it was captured — else null. */
     snapshotAt: isPlaceholderData ? (snapshot?.updatedAt ?? null) : null,
   };

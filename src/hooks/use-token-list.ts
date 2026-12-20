@@ -1,17 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchTokenList } from '../api/token-list';
+import { fetchTokenList, readSavedTokenList } from '../api/token-list';
 import { getWellKnownTokens } from '../constants/known-tokens';
 import { isVerifiedToken } from '../lib/token-trust';
 
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 
 export function useTokenList() {
-  return useQuery({
+  const saved = useQuery({
+    queryKey: ['token-list', 'saved'],
+    queryFn: readSavedTokenList,
+    staleTime: Infinity,
+  });
+  const query = useQuery({
     queryKey: ['token-list'],
     queryFn: fetchTokenList,
     staleTime: TWENTY_FOUR_HOURS,
     gcTime: TWENTY_FOUR_HOURS * 2,
   });
+  // The saved copy fills in until the download lands.
+  return { ...query, data: query.data ?? saved.data ?? undefined };
 }
 
 /** Whether this is the real token behind the code, so its price and logo apply. */

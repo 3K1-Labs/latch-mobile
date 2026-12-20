@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
+import type { TokenVisibility } from '@/src/lib/hidden-tokens';
+
 /**
- * Dashboard choices kept on this phone: whether balances are hidden, and which
- * banners have been closed. Not per account, like the display currency.
+ * Dashboard choices kept on this phone: whether balances are hidden, which
+ * banners have been closed, and which unverified tokens to show. Not per account, like the display currency.
  */
 const STORAGE_KEY = 'latch.dashboard-prefs.v1';
 
@@ -15,6 +17,7 @@ interface SavedPrefs {
   closedBanners: Record<string, number | null>;
   /** Set once a swap has been seen, so the swap banner never comes back. */
   hasSwapped: boolean;
+  tokenVisibility: TokenVisibility;
 }
 
 interface DashboardPrefsState extends SavedPrefs {
@@ -22,6 +25,7 @@ interface DashboardPrefsState extends SavedPrefs {
   toggleBalance: () => void;
   closeBanner: (id: string, options?: { forGood?: boolean }) => void;
   markSwapped: () => void;
+  setTokenVisible: (contractId: string, visible: boolean) => void;
 }
 
 /** Banners whose wait is over are dropped here, so they return on the next start. */
@@ -39,10 +43,10 @@ function stillClosed(saved: unknown): Record<string, number | null> {
 export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => {
   const save = (next: Partial<SavedPrefs>) => {
     set(next);
-    const { balanceHidden, closedBanners, hasSwapped } = get();
+    const { balanceHidden, closedBanners, hasSwapped, tokenVisibility } = get();
     AsyncStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ balanceHidden, closedBanners, hasSwapped }),
+      JSON.stringify({ balanceHidden, closedBanners, hasSwapped, tokenVisibility }),
     ).catch(() => {});
   };
 
@@ -50,6 +54,7 @@ export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => 
     balanceHidden: false,
     closedBanners: {},
     hasSwapped: false,
+    tokenVisibility: {},
 
     rehydrate: async () => {
       try {
@@ -60,6 +65,7 @@ export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => 
           balanceHidden: saved.balanceHidden === true,
           closedBanners: stillClosed(saved.closedBanners),
           hasSwapped: saved.hasSwapped === true,
+          tokenVisibility: saved.tokenVisibility ?? {},
         });
       } catch {
         // We can't tell what they chose, so don't show a balance they may have
@@ -81,6 +87,9 @@ export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => 
     markSwapped: () => {
       if (!get().hasSwapped) save({ hasSwapped: true });
     },
+
+    setTokenVisible: (contractId, visible) =>
+      save({ tokenVisibility: { ...get().tokenVisibility, [contractId]: visible } }),
   };
 });
 
