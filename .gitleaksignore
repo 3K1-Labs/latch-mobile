@@ -2,4 +2,4 @@
 74df22f79379685892ba19c2a817f4c57fec5272:src/lib/cosign-transport.ts:generic-api-key:147
 2b0b6edbb1a7bd87611c5065577c1eec160fba50:src/store/notification-prefs.ts:generic-api-key:9
 # False positive: the name unfinished payments are saved under, since renamed.
-4ce084416444d14fe6447ad1c55aa6f169a7090b
+4ce084416444d14fe6447ad1c55aa6f169a7090b:src/lib/pending-send.ts:generic-api-key:177
