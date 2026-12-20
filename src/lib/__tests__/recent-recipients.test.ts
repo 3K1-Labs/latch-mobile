@@ -24,6 +24,11 @@ it('never offers the fee contract', () => {
   expect(pickRecentRecipients('ME', ['BEN', 'ANA'], history)).toEqual(['BEN', 'ANA']);
 });
 
+it('never offers a fee that was the only payment', () => {
+  const fee = { ...send('t1', 'FEE'), isNetworkFee: true };
+  expect(pickRecentRecipients('ME', [], [fee])).toEqual([]);
+});
+
 it('still uses history where only one payment left the account', () => {
   expect(pickRecentRecipients('ME', ['ANA'], [send('t1', 'BEN'), send('t2', 'ANA')])).toEqual([
     'ANA',

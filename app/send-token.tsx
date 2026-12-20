@@ -28,6 +28,7 @@ import { signingRaisesBiometricPrompt } from '@/src/lib/cosign-packet-flow';
 import { createTransfer } from '@/src/lib/cosign-transport';
 import { diagnoseAuthFailure, isAuthFailure } from '@/src/lib/tx-diagnostics';
 import type { NetworkFee } from '@/src/api/transaction-build';
+import { fetchChargedFee } from '@/src/lib/network-fee';
 import { rememberRecipient } from '@/src/lib/recent-recipients';
 import { isPasskeyCancelled } from '@/src/lib/passkey-failure';
 import {
@@ -229,6 +230,21 @@ const SendToken = () => {
     feeAttempt,
   ]);
 
+  // Once it's sent, show what it cost rather than the most it could have cost.
+  // If that can't be read it falls back to the limit, still labelled (max).
+  const [chargedFee, setChargedFee] = useState<{ hash: string; amount: string | null }>();
+  useEffect(() => {
+    if (status !== 'success' || !txHash || !networkFee || !smartAccountAddress) return;
+    let cancelled = false;
+    fetchChargedFee(STELLAR_RPC_URL, txHash, smartAccountAddress, networkFee).then(
+      (amount) => !cancelled && setChargedFee({ hash: txHash, amount }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [status, txHash, networkFee, smartAccountAddress]);
+  const charged = chargedFee?.hash === txHash ? chargedFee : undefined;
+
   const isSubmitted = status === 'success' || status === 'pending';
   const shownFee = isSubmitted && networkFee ? networkFee : feeEstimate;
   const feeError =
@@ -236,7 +252,11 @@ const SendToken = () => {
       ? feeEstimate
       : undefined;
   const feeLabel =
-    shownFee === 'loading'
+    status === 'success' && networkFee && charged?.amount !== null
+      ? charged
+        ? `${charged.amount} ${networkFee.symbol}`
+        : 'Checking…'
+      : shownFee === 'loading'
       ? 'Estimating…'
       : shownFee === 'at-signing'
         ? 'Calculated when signing'

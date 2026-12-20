@@ -371,6 +371,8 @@ const Home = () => {
         createdAt: tx.createdAt,
         direction,
         gAddress: tx.from,
+        feeAmount: tx.networkFee?.amount,
+        feeCode: tx.networkFee?.code,
       },
     });
   };

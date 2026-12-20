@@ -25,6 +25,7 @@ import {
 import { fetchAccountHistory, GraphQLError } from '../api/wallet-backend';
 import { getWellKnownTokens } from '../constants/known-tokens';
 import { assetInfoFromSacMap, mapHistoryToPayments } from '../lib/history-mapping';
+import { FEE_EVENT, foldNetworkFees, parseFeeEvent } from '../lib/network-fee';
 import { writeSnapshot } from '../lib/dashboard-snapshot';
 import { rememberSacTransfers, sacPaymentKey } from '../lib/sac-transfer-cache';
 import { ensureWalletSession, reSignInWallet } from '../lib/wallet-auth';
@@ -56,6 +57,10 @@ export interface StellarPayment {
   assetType: string;
   assetCode?: string;
   createdAt: string;
+  /** This row is the wallet paying its network fee, not a payment to someone. */
+  isNetworkFee?: boolean;
+  /** What the wallet paid in network fees for this transaction. */
+  networkFee?: { amount: string; code: string };
 }
 
 // ─── Shared XHR helpers ──────────────────────────────────────────────────────
@@ -472,22 +477,41 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
     console.log('[SAC events] cAddress:', cAddress, '| latestLedger:', latestLedger);
   }
 
+  const feeSym = scValB64(xdr.ScVal.scvSymbol(FEE_EVENT));
+
   // No contractIds filter — catches transfers from any SAC, including unknown tokens
-  const buildParams = (sender: string, recipient: string) => (start: number) => ({
+  const buildParams = (topics: string[][], limit: number) => (start: number) => ({
     startLedger: start,
-    filters: [
-      {
-        type: 'contract',
-        topics: [[transferSym, sender, recipient, wildcard]],
-      },
-    ],
-    pagination: { limit: 200 },
+    filters: [{ type: 'contract', topics }],
+    pagination: { limit },
   });
 
-  const [incoming, outgoing] = await Promise.all([
-    fetchTransferEvents(buildParams(wildcard, cAddressVal), latestLedger), // incoming
-    fetchTransferEvents(buildParams(cAddressVal, wildcard), latestLedger), // outgoing
+  // Fee charges are read with the outgoing transfers they explain, in the same
+  // call: an extra one would cost the RPC another full ledger scan.
+  const [incoming, outgoingAndFees] = await Promise.all([
+    fetchTransferEvents(
+      buildParams([[transferSym, wildcard, cAddressVal, wildcard]], 200),
+      latestLedger,
+    ),
+    fetchTransferEvents(
+      buildParams(
+        [
+          [transferSym, cAddressVal, wildcard, wildcard],
+          [feeSym, cAddressVal, wildcard],
+        ],
+        300,
+      ),
+      latestLedger,
+    ),
   ]);
+
+  const topicsOf = (event: any): string[] => event.topic ?? event.topicXdr ?? event.topics ?? [];
+  const fees = new Set<string>();
+  const outgoing = outgoingAndFees.filter((event) => {
+    const fee = parseFeeEvent(topicsOf(event), event.value ?? event.valueXdr ?? '');
+    if (fee) fees.add(`${event.txHash}|${event.contractId}`);
+    return !fee;
+  });
 
   if (__DEV__) {
     console.log('[SAC events] incoming:', incoming.length, '| outgoing:', outgoing.length);
@@ -499,7 +523,7 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
       // accepted too so a provider using either spelling still decodes —
       // reading the wrong key silently drops every event (see the mapped-count
       // warning below, which exists to make that failure loud).
-      const topics: string[] = event.topic ?? event.topicXdr ?? event.topics ?? [];
+      const topics = topicsOf(event);
       if (topics.length < 3) return null;
 
       const fnNameScVal = xdr.ScVal.fromXDR(topics[0], 'base64');
@@ -533,6 +557,7 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
         assetCode: assetInfo.code === 'XLM' ? undefined : assetInfo.code,
         // No timestamp: leave empty (shown under "Unknown") rather than claim it happened now.
         createdAt: event.ledgerClosedAt ?? '',
+        isNetworkFee: from === cAddress && fees.has(`${event.txHash}|${to}`),
       };
     } catch (err) {
       if (__DEV__) console.error('[SAC events] parse error:', err);
@@ -682,7 +707,11 @@ export async function fetchStellarPayments(
     (a, b) => timeOf(b) - timeOf(a),
   );
 
-  return classifyTxTypes(sorted, cAddress);
+  // The other sources and older saved rows don't say which payments are fees, so
+  // learn the fee contract from the rows that do.
+  const feeContracts = new Set(durableSacTxs.filter((tx) => tx.isNetworkFee).map((tx) => tx.to));
+
+  return classifyTxTypes(foldNetworkFees(sorted, cAddress, feeContracts), cAddress);
 }
 
 const USE_WB_HISTORY = process.env.EXPO_PUBLIC_USE_WALLET_BACKEND_HISTORY === 'true';

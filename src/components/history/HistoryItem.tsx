@@ -38,7 +38,9 @@ const HistoryItem = ({
   const code = item.assetCode ?? 'XLM';
   const formattedAmount = formatTokenAmount(item.amount);
 
-  const label = isSwap
+  const label = item.isNetworkFee
+    ? 'Network fee'
+    : isSwap
     ? 'Swap'
     : isBridge
       ? 'Bridge'
@@ -47,7 +49,9 @@ const HistoryItem = ({
         : isReceived
           ? 'Received'
           : 'Contract Call';
-  const counterparty = isSent
+  const counterparty = item.isNetworkFee
+    ? 'Paid to the network'
+    : isSent
     ? `To: ${shortenAddress(item.to, 4)}`
     : isReceived
       ? `From: ${shortenAddress(item.from, 4)}`

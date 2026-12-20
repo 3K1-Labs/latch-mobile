@@ -41,6 +41,7 @@ interface Transfer {
   txType: string;
   from: string;
   to: string;
+  isNetworkFee?: boolean;
 }
 
 /**
@@ -60,7 +61,7 @@ export function pickRecentRecipients(
     }
   }
   const certain = history
-    .filter((t) => t.txType === 'send' && t.from === account && t.transactionHash)
+    .filter((t) => t.txType === 'send' && !t.isNetworkFee && t.from === account && t.transactionHash)
     .filter((t) => outgoing.get(t.transactionHash) === 1)
     .map((t) => t.to);
   return [...new Set([...remembered, ...certain])].filter((a) => a !== account);

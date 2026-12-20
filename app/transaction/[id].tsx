@@ -95,7 +95,7 @@ const TransactionDetailScreen = () => {
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
   const { isDark } = useAppTheme();
-  const { hash, from, to, amount, createdAt, assetCode } = useLocalSearchParams<{
+  const { hash, from, to, amount, createdAt, assetCode, feeAmount, feeCode } = useLocalSearchParams<{
     id: string;
     hash: string;
     from: string;
@@ -103,6 +103,8 @@ const TransactionDetailScreen = () => {
     amount: string;
     assetCode: string;
     createdAt: string;
+    feeAmount?: string;
+    feeCode?: string;
   }>();
   const code = assetCode || 'XLM';
   const iconUrl = useTokenIcon(code);
@@ -119,10 +121,15 @@ const TransactionDetailScreen = () => {
   const date = createdAt ? new Date(createdAt) : null;
   const stepStamp = date ? { day: format(date, 'dd/MM'), time: format(date, 'HH:mm') } : null;
 
-  // The fee is charged in XLM ("0.00001 XLM"); add its fiat value when we have a price.
-  const feeXlm = txDetails?.fee && txDetails.fee !== '—' ? txDetails.fee : null;
-  const feeFiat = feeXlm
-    ? formatToken(feeXlm.replace(' XLM', ''), prices?.XLM?.price, { approx: false }).text
+  // What this wallet paid, when we know it. Otherwise the transaction's own fee,
+  // always in XLM, which someone else may have covered.
+  const [fee, feeSymbol = 'XLM'] = feeAmount
+    ? [String(parseFloat(feeAmount)), feeCode]
+    : txDetails?.fee && txDetails.fee !== '—'
+      ? txDetails.fee.split(' ')
+      : [];
+  const feeFiat = fee
+    ? formatToken(fee, prices?.[feeSymbol]?.price, { approx: false }).text
     : null;
 
   const fiat = prices?.[code]?.price ? formatToken(amount || '0', prices[code].price).text : null;
@@ -312,7 +319,7 @@ const TransactionDetailScreen = () => {
               <Value>{to ? shortenAddress(to) : '—'}</Value>
             </DetailRow>
             <DetailRow label="Network Fee">
-              <Value>{feeXlm ? (feeFiat ? `${feeFiat} (${feeXlm})` : feeXlm) : '—'}</Value>
+              <Value>{fee ? (feeFiat ? `${feeFiat} (${fee} ${feeSymbol})` : `${fee} ${feeSymbol}`) : '—'}</Value>
             </DetailRow>
             <DetailRow label="Block Number">
               <Value>{txDetails?.ledger ?? '—'}</Value>
