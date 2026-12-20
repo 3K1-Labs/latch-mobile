@@ -174,12 +174,12 @@ export async function settleSend(
 
 // ─── Remembering it ──────────────────────────────────────────────────────────
 
-const STORAGE_KEY = 'latch.pending-sends.v1';
+const SAVED_UNDER = 'latch.pending-sends.v1';
 const keyFor = (account: string, network: string) => `${network}:${account}`;
 
 async function readAll(): Promise<Record<string, PendingSend>> {
   try {
-    const saved = JSON.parse((await AsyncStorage.getItem(STORAGE_KEY)) ?? '{}');
+    const saved = JSON.parse((await AsyncStorage.getItem(SAVED_UNDER)) ?? '{}');
     return saved && typeof saved === 'object' ? saved : {};
   } catch {
     return {};
@@ -196,13 +196,13 @@ export async function getPendingSend<Token extends { sacContractId: string }>(
 export async function savePendingSend(send: PendingSend): Promise<void> {
   const saved = await readAll();
   saved[keyFor(send.account, send.network)] = send;
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  await AsyncStorage.setItem(SAVED_UNDER, JSON.stringify(saved));
 }
 
 export async function clearPendingSend(account: string, network: string): Promise<void> {
   const saved = await readAll();
   delete saved[keyFor(account, network)];
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  await AsyncStorage.setItem(SAVED_UNDER, JSON.stringify(saved));
 }
 
-export const forgetPendingSends = () => AsyncStorage.removeItem(STORAGE_KEY);
+export const forgetPendingSends = () => AsyncStorage.removeItem(SAVED_UNDER);
