@@ -196,7 +196,8 @@ const MemoTab = ({ address, onDone }: { address: string; onDone: () => void }) =
   const { intent, isLoading, isGetting, getAddress } = useExchangeAddress(address);
   const [statusVisible, setStatusVisible] = useState(false);
   const { data: deposit } = useDepositIntentStatus(intent?.memo_id ?? null, statusVisible);
-  const [noticeSeen, setNoticeSeen] = useState(false);
+  // Per memo: a new one from Retry gets the notice again.
+  const [noticeSeenFor, setNoticeSeenFor] = useState<string | null>(null);
   // Behind the unlock screen this page stays mounted; the notice waits until it's really in view.
   const locked = useAppLockStore((s) => s.locked);
   const focused = useIsFocused();
@@ -328,9 +329,9 @@ const MemoTab = ({ address, onDone }: { address: string; onDone: () => void }) =
       />
 
       <MemoNotice
-        visible={!noticeSeen && !locked && focused}
+        visible={noticeSeenFor !== intent.memo_id && !locked && focused}
         memo={intent.memo_id}
-        onClose={() => setNoticeSeen(true)}
+        onClose={() => setNoticeSeenFor(intent.memo_id)}
       />
     </>
   );

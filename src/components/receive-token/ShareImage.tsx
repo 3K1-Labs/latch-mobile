@@ -1,8 +1,9 @@
+import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import type { QrColor } from '@/src/lib/qr-colors';
 import { font } from '@/src/theme/fonts';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, type View } from 'react-native';
 import LatchQr, { QR_INK } from './LatchQr';
 
 interface Props {
@@ -14,13 +15,13 @@ interface Props {
 
 /** The picture that gets shared. Kept off screen, and always light so it reads anywhere. */
 const ShareImage = ({ address, color, assetsLabel, ref }: Props) => (
-  <View
+  <Box
     pointerEvents="none"
     accessibilityElementsHidden
     importantForAccessibility="no-hide-descendants"
     style={styles.offScreen}
   >
-    <View ref={ref} collapsable={false} style={styles.image}>
+    <Box ref={ref} collapsable={false} style={styles.image}>
       <Text allowFontScaling={false} fontSize={20} lineHeight={28} {...font('semibold')} style={styles.ink}>
         My Latch address
       </Text>
@@ -31,8 +32,8 @@ const ShareImage = ({ address, color, assetsLabel, ref }: Props) => (
       <Text allowFontScaling={false} fontSize={14} lineHeight={22} {...font('medium')} style={styles.ink}>
         {assetsLabel}
       </Text>
-    </View>
-  </View>
+    </Box>
+  </Box>
 );
 
 const styles = StyleSheet.create({

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { LayoutChangeEvent, StyleSheet } from 'react-native';
+import Box from '@/src/components/shared/Box';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -76,8 +77,8 @@ const RunningLight = ({ state, from, to, children }: Props) => {
   };
 
   return (
-    <View>
-      <View onLayout={onLayout}>{children}</View>
+    <Box>
+      <Box onLayout={onLayout}>{children}</Box>
       {state !== 'off' && size.width > 0 && (
         <Svg
           pointerEvents="none"
@@ -100,7 +101,7 @@ const RunningLight = ({ state, from, to, children }: Props) => {
           )}
         </Svg>
       )}
-    </View>
+    </Box>
   );
 };
 

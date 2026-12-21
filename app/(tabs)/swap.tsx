@@ -18,7 +18,7 @@ import { usePrices } from '@/src/hooks/use-prices';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { ImplausibleQuoteError, QUOTE_REFRESH_MS, useSwapQuote } from '@/src/hooks/use-swap-quote';
 import type { NetworkFee } from '@/src/api/transaction-build';
-import { signingRaisesBiometricPrompt } from '@/src/lib/cosign-packet-flow';
+import { activeSigningRaisesBiometricPrompt } from '@/src/lib/cosign-packet-flow';
 import { createSwap } from '@/src/lib/cosign-transport';
 import { isPasskeyCancelled } from '@/src/lib/passkey-failure';
 import { friendlyTxError, retryOnStaleFeeQuote } from '@/src/lib/tx-errors';
@@ -333,33 +333,20 @@ const Swap = () => {
   const amountNum = parseFloat(formik.values.amount || '0');
   const insufficient = amountNum > fromBalance;
   const busy = stage !== 'idle';
-  const canSwap =
-    !busy && !!fromToken && !!toToken && amountNum > 0 && !insufficient && !!quote && !quotePending;
-
-  // Where signing raises the phone's own Face ID or passkey prompt, that is the
-  // check, and the Confirm transaction sheet would only add a second step.
-  // PIN-only passkeys and recovery-phrase accounts still get the sheet, because
-  // for them it is the only check (see signingRaisesBiometricPrompt).
-  const [signingPromptsForBiometrics, setSigningPromptsForBiometrics] = useState(false);
-  useEffect(() => {
-    signingRaisesBiometricPrompt(
-      activeAccount?.isMultisig ? activeAccount.smartAccountAddress : undefined,
-    )
-      .then(setSigningPromptsForBiometrics)
-      .catch(() => setSigningPromptsForBiometrics(false));
-  }, [activeAccountIndex, activeAccount?.isMultisig, activeAccount?.smartAccountAddress]);
-
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authPromptMessage, setAuthPromptMessage] = useState('');
   const authResolveRef = useRef<((confirmed: boolean) => void) | null>(null);
-  const requestAuth = (message: string): Promise<boolean> =>
-    signingPromptsForBiometrics
-      ? Promise.resolve(true)
-      : new Promise((resolve) => {
-          authResolveRef.current = resolve;
-          setAuthPromptMessage(message);
-          setShowAuthModal(true);
-        });
+  // Where signing raises the phone's own Face ID or passkey prompt, that is the
+  // check, and the Confirm transaction sheet would only add a second step.
+  // PIN-only passkeys and recovery-phrase accounts still get the sheet, because
+  // for them it is the only check. Decided at the tap, for the account active then.
+  const requestAuth = async (message: string): Promise<boolean> =>
+    (await activeSigningRaisesBiometricPrompt()) ||
+    new Promise((resolve) => {
+      authResolveRef.current = resolve;
+      setAuthPromptMessage(message);
+      setShowAuthModal(true);
+    });
   const handleAuthResult = (confirmed: boolean) => {
     setShowAuthModal(false);
     authResolveRef.current?.(confirmed);
@@ -368,13 +355,31 @@ const Swap = () => {
 
   // The fee for this exact swap. build-swap only simulates: nothing is signed or
   // sent. It is also the most the swap may cost — signing above it is refused.
-  const [feeEstimate, setFeeEstimate] = useState<NetworkFee | 'loading' | 'failed'>('loading');
+  // Kept with the quote it was worked out for. Swap stays off until the fee for
+  // the current quote is in, so nothing is signed against a fee nobody saw; the
+  // row keeps the last fee meanwhile instead of flickering on each refresh.
+  const [feeFor, setFeeFor] = useState<{
+    quote: unknown;
+    fee: NetworkFee | 'failed';
+  } | null>(null);
   const quoteReady = !!quote && !quotePending && amountNum > 0;
+  const feeEstimate: NetworkFee | 'loading' | 'failed' =
+    quoteReady && feeFor?.quote === quote ? feeFor.fee : 'loading';
+  const shownFee = feeFor?.fee ?? 'loading';
+  const canSwap =
+    !busy &&
+    !!fromToken &&
+    !!toToken &&
+    amountNum > 0 &&
+    !insufficient &&
+    !!quote &&
+    !quotePending &&
+    feeEstimate !== 'loading';
   useEffect(() => {
     if (!quoteReady || !quote || !smartAccountAddress) return;
     // Shared wallets go through cosign, not build-swap.
     if (activeAccount?.isMultisig) {
-      setFeeEstimate('failed');
+      setFeeFor({ quote, fee: 'failed' });
       return;
     }
     let cancelled = false;
@@ -390,8 +395,8 @@ const Swap = () => {
         : { listIndex: activeAccountIndex };
       return estimateSwapFee({ ...op, smartAccountAddress, signer });
     })()
-      .then((fee) => !cancelled && setFeeEstimate(fee))
-      .catch(() => !cancelled && setFeeEstimate('failed'));
+      .then((fee) => !cancelled && setFeeFor({ quote, fee }))
+      .catch(() => !cancelled && setFeeFor({ quote, fee: 'failed' }));
     return () => {
       cancelled = true;
     };
@@ -404,20 +409,16 @@ const Swap = () => {
     mnemonic,
     provider,
   ]);
-  useEffect(() => {
-    // A price refresh mid-swap isn't a new swap: keep showing what was approved.
-    if (!quoteReady && !busy) setFeeEstimate('loading');
-  }, [quoteReady, busy]);
 
   const xlmPrice = prices?.XLM?.price;
   const feeLabel =
-    feeEstimate === 'loading'
+    shownFee === 'loading'
       ? 'Estimating…'
-      : feeEstimate === 'failed'
+      : shownFee === 'failed'
         ? 'Calculated when signing'
-        : `${feeEstimate.maxAmount} ${feeEstimate.symbol}` +
-          (feeEstimate.symbol === 'XLM' && xlmPrice
-            ? ` (${formatToken(feeEstimate.maxAmount, xlmPrice).text.replace(/^≈/, '')})`
+        : `${shownFee.maxAmount} ${shownFee.symbol}` +
+          (shownFee.symbol === 'XLM' && xlmPrice
+            ? ` (${formatToken(shownFee.maxAmount, xlmPrice).text.replace(/^≈/, '')})`
             : '');
 
   const handleSwap = async () => {
@@ -491,7 +492,7 @@ const Swap = () => {
       setResult({
         ok: true,
         from: { code: fromToken.code, amount: fmt(amountIn), icon: fromIcon },
-        to: { code: toToken.code, amount: fmtShort(effectiveQuote.amountOut), icon: toIcon },
+        to: { code: toToken.code, amount: `~${fmtShort(effectiveQuote.amountOut)}`, icon: toIcon },
       });
     } catch (err) {
       if (__DEV__) {
@@ -793,7 +794,6 @@ const Swap = () => {
         visible={showAuthModal}
         promptMessage={authPromptMessage}
         onResult={handleAuthResult}
-        signingPromptsForBiometrics={signingPromptsForBiometrics}
       />
 
       <SwapResultSheet
