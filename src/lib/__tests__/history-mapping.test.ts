@@ -149,17 +149,17 @@ describe('mapHistoryToPayments', () => {
 describe('assetInfoFromIdentities', () => {
   const ids = new Map([
     ['CXLM', { code: 'XLM' }],
-    ['CHELLO', { code: 'HELLO', issuer: 'GISSUER' }],
+    ['CTOKEN', { code: 'HELLO', issuer: 'GISSUER' }],
     ['CFAKE', { code: 'USDC', custom: true }],
   ]);
   const info = assetInfoFromIdentities(ids, sac);
 
   it('keeps the issuer and contract read from the chain', () => {
-    expect(info('CHELLO')).toEqual({
+    expect(info('CTOKEN')).toEqual({
       code: 'HELLO',
       issuer: 'GISSUER',
       assetType: 'credit_alphanum4',
-      contract: 'CHELLO',
+      contract: 'CTOKEN',
     });
     expect(info('CXLM')).toEqual({ assetType: 'native', contract: 'CXLM' });
   });
