@@ -1,8 +1,10 @@
 import { font } from '@/src/theme/fonts';
 import HistoryItem from '@/src/components/history/HistoryItem';
+import { openTransaction } from '@/src/lib/open-transaction';
 import { RoundBackButton } from '@/src/components/onboarding/SetupChrome';
 import PendingCosignList from '@/src/components/history/PendingCosignList';
 import HistoryEmptyState from '@/src/components/history/HistoryEmptyState';
+import HistoryFilterSheet from '@/src/components/history/HistoryFilterSheet';
 import SearchHeader from '@/src/components/history/SearchHeader';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
@@ -38,6 +40,7 @@ const History = () => {
   const [search, setSearch] = useState('');
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const range = useHistoryFilterStore((s) => s.range);
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const { smartAccountAddress } = useWalletStore();
 
@@ -93,6 +96,7 @@ const History = () => {
       result = result.filter(
         (tx) =>
           (tx.assetCode ?? 'XLM').toLowerCase().includes(q) ||
+          !!tx.swap?.from.code.toLowerCase().includes(q) ||
           tx.from.toLowerCase().includes(q) ||
           tx.to.toLowerCase().includes(q),
       );
@@ -103,37 +107,12 @@ const History = () => {
 
   const sections = useMemo(() => groupByDate(filtered, (tx) => tx.createdAt), [filtered]);
 
-  const handleRowPress = (tx: StellarPayment) => {
-    const isSent = tx.from === smartAccountAddress;
-    const direction = isSent ? 'sent' : 'received';
-
-    router.push({
-      pathname: '/transaction/[id]',
-      params: {
-        id: tx.id,
-        hash: tx.transactionHash,
-        type: tx.type,
-        from: tx.from,
-        to: tx.to,
-        amount: tx.amount,
-        assetType: tx.assetType,
-        assetCode: tx.assetCode ?? 'XLM',
-        assetIssuer: tx.assetIssuer,
-        createdAt: tx.createdAt,
-        direction,
-        gAddress: tx.from,
-        feeAmount: tx.networkFee?.amount,
-        feeCode: tx.networkFee?.code,
-      },
-    });
-  };
-
   const renderItem = ({ item }: { item: StellarPayment }) => {
     return (
       <HistoryItem
         item={item}
         smartAccountAddress={smartAccountAddress}
-        handleRowPress={handleRowPress}
+        handleRowPress={openTransaction}
         showDirection
       />
     );
@@ -154,7 +133,7 @@ const History = () => {
       <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} style={styles.backButton} />
         <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
-          Transaction History
+          Activity
         </Text>
       </Box>
 
@@ -165,6 +144,8 @@ const History = () => {
         setActiveFilter={setActiveFilter}
         theme={theme}
         pendingCount={pendingCount}
+        filtered={!!range}
+        onOpenFilter={() => setFilterOpen(true)}
       />
 
       {isError && !isLoading && (
@@ -215,11 +196,11 @@ const History = () => {
             renderItem={renderItem}
             ListEmptyComponent={
               <HistoryEmptyState
-                title={search || range || activeFilter !== 'All' ? 'No Matching Activity' : 'No Activity Yet'}
+                title={search || range || activeFilter !== 'All' ? 'No matching activity' : 'No activity yet'}
                 subtitle={
                   search || range || activeFilter !== 'All'
                     ? 'Try a different search or filter.'
-                    : 'Fund your wallet & get started!'
+                    : 'Your payments and swaps will show up here.'
                 }
               />
             }
@@ -254,6 +235,8 @@ const History = () => {
           />
         </Box>
       )}
+
+      <HistoryFilterSheet visible={filterOpen} onClose={() => setFilterOpen(false)} />
     </Box>
   );
 };

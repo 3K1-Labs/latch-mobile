@@ -2,7 +2,6 @@ import { font } from '@/src/theme/fonts';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
@@ -22,6 +21,7 @@ import { fetchTxDetails } from '@/src/api/tx-details';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import TokenIcon from '@/src/components/shared/TokenIcon';
+import TokenPair from '@/src/components/shared/TokenPair';
 import { ACTIVE_NETWORK, getTransactionExplorerUrl } from '@/src/constants/config';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { usePrices } from '@/src/hooks/use-prices';
@@ -38,10 +38,9 @@ const ICONS = {
   copy: require('@/src/assets/images/transaction/copy.svg'),
   stellar: require('@/src/assets/token/stellar.png'),
 };
-const STEPS = ['Initiated', 'Submitted', 'Confirmed'];
-const GREEN = '#8BB101';
 
-const Dot = () => <Box width={4} height={4} borderRadius={2} backgroundColor="dotInactive" />;
+const showAmount = (amount?: string) =>
+  parseFloat(amount || '0').toLocaleString('en-US', { maximumFractionDigits: 7 });
 
 const DetailRow = ({
   label,
@@ -95,7 +94,20 @@ const TransactionDetailScreen = () => {
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
   const { isDark } = useAppTheme();
-  const { hash, from, to, amount, createdAt, assetCode, assetIssuer, feeAmount, feeCode } = useLocalSearchParams<{
+  const {
+    hash,
+    from,
+    to,
+    amount,
+    createdAt,
+    assetCode,
+    assetIssuer,
+    feeAmount,
+    feeCode,
+    soldAmount,
+    soldCode,
+    soldIssuer,
+  } = useLocalSearchParams<{
     id: string;
     hash: string;
     from: string;
@@ -106,7 +118,13 @@ const TransactionDetailScreen = () => {
     createdAt: string;
     feeAmount?: string;
     feeCode?: string;
+    soldAmount?: string;
+    soldCode?: string;
+    soldIssuer?: string;
   }>();
+  // Set for a swap: what was given for the amount above.
+  const sold =
+    soldAmount && soldCode ? { amount: soldAmount, code: soldCode, issuer: soldIssuer } : null;
   const code = assetCode || 'XLM';
   const iconUrl = useTokenIcon(code, assetIssuer);
   const verified = useIsVerifiedToken({ code, issuer: assetIssuer });
@@ -121,7 +139,6 @@ const TransactionDetailScreen = () => {
   });
 
   const date = createdAt ? new Date(createdAt) : null;
-  const stepStamp = date ? { day: format(date, 'dd/MM'), time: format(date, 'HH:mm') } : null;
 
   // What this wallet paid, when we know it. Otherwise the transaction's own fee,
   // always in XLM, which someone else may have covered.
@@ -130,9 +147,7 @@ const TransactionDetailScreen = () => {
     : txDetails?.fee && txDetails.fee !== '—'
       ? txDetails.fee.split(' ')
       : [];
-  const feeFiat = fee
-    ? formatToken(fee, prices?.[feeSymbol]?.price, { approx: false }).text
-    : null;
+  const feeFiat = fee ? formatToken(fee, prices?.[feeSymbol]?.price, { approx: false }).text : null;
 
   const priced = (!assetIssuer || verified) && !!prices?.[code]?.price;
   const fiat = priced ? formatToken(amount || '0', prices[code].price).text : null;
@@ -173,7 +188,7 @@ const TransactionDetailScreen = () => {
 
         <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
           <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
-            Transaction Details
+            {sold ? 'Swap details' : 'Transaction details'}
           </Text>
           <TouchableOpacity
             accessibilityRole="button"
@@ -195,79 +210,83 @@ const TransactionDetailScreen = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
         >
-          <Box alignItems="center" gap="m">
-            <Box width={64} height={64} borderRadius={32} overflow="hidden">
-              <TokenIcon iconUrl={iconUrl} code={code} size={64} />
-            </Box>
-            <Box alignItems="center">
-              <Box flexDirection="row" alignItems="flex-end">
+          {sold ? (
+            <Box alignItems="center" gap="m">
+              <TokenPair from={sold} to={{ code, issuer: assetIssuer }} size={56} />
+              <Box alignItems="center">
                 <Text
                   {...font('semibold')}
-                  fontSize={56}
-                  lineHeight={72}
-                  letterSpacing={-1.4}
+                  fontSize={26}
+                  lineHeight={36}
+                  letterSpacing={-0.4}
                   color="textPrimary"
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  style={styles.amount}
                 >
-                  {parseFloat(amount || '0').toLocaleString('en-US', { maximumFractionDigits: 7 })}
-                </Text>
-                <Text
-                  {...font('semibold')}
-                  fontSize={16}
-                  lineHeight={24}
-                  color="textPrimary"
-                  style={styles.code}
-                >
-                  {code}
-                </Text>
-              </Box>
-              {fiat && (
-                <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textSubheading">
-                  {fiat}
-                </Text>
-              )}
-            </Box>
-          </Box>
-
-          {/* Only confirmed transactions reach history, so every step is complete; the
-            chain records one timestamp, shown under each. */}
-          <Box flexDirection="row" justifyContent="space-between" style={styles.timeline}>
-            {STEPS.slice(1).map((step, i) => (
-              <LinearGradient
-                key={step}
-                colors={[GREEN, 'rgba(139,177,1,0)']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={[styles.connector, { left: `${(i * 100) / 3 + 100 / 6 + 6}%` }]}
-              />
-            ))}
-            {STEPS.map((step) => (
-              <Box key={step} flex={1} alignItems="center" style={styles.step}>
-                <Box style={styles.tickRing}>
-                  <Box style={styles.tickDot}>
-                    <Image source={ICONS.tick} contentFit="contain" style={styles.tickIcon} />
-                  </Box>
-                </Box>
-                <Box alignItems="center" style={styles.stepText}>
-                  <Text fontSize={14} lineHeight={22} {...font('medium')} color="textPrimary">
-                    {step}
+                  <Text {...font('regular')} fontSize={26} lineHeight={36} color="textSubheading">
+                    {showAmount(sold.amount)} {sold.code} →{' '}
                   </Text>
-                  {stepStamp && (
-                    <Box flexDirection="row" alignItems="center" gap="xs">
-                      <Text fontSize={10} lineHeight={18} color="textSubheading">
-                        {stepStamp.day}
-                      </Text>
-                      <Dot />
-                      <Text fontSize={10} lineHeight={18} color="textSubheading">
-                        {stepStamp.time}
-                      </Text>
-                    </Box>
-                  )}
-                </Box>
+                  {showAmount(amount)} {code}
+                </Text>
+                {fiat && (
+                  <Text fontSize={16} lineHeight={24} color="textSubheading">
+                    {fiat}
+                  </Text>
+                )}
               </Box>
-            ))}
+            </Box>
+          ) : (
+            <Box alignItems="center" gap="m">
+              <Box width={64} height={64} borderRadius={32} overflow="hidden">
+                <TokenIcon iconUrl={iconUrl} code={code} size={64} />
+              </Box>
+              <Box alignItems="center">
+                <Box flexDirection="row" alignItems="flex-end">
+                  <Text
+                    {...font('semibold')}
+                    fontSize={56}
+                    lineHeight={72}
+                    letterSpacing={-1.4}
+                    color="textPrimary"
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={styles.amount}
+                  >
+                    {showAmount(amount)}
+                  </Text>
+                  <Text
+                    {...font('semibold')}
+                    fontSize={16}
+                    lineHeight={24}
+                    color="textPrimary"
+                    style={styles.code}
+                  >
+                    {code}
+                  </Text>
+                </Box>
+                {fiat && (
+                  <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textSubheading">
+                    {fiat}
+                  </Text>
+                )}
+              </Box>
+            </Box>
+          )}
+
+          {/* Only confirmed transactions reach history. */}
+          <Box
+            flexDirection="row"
+            alignItems="center"
+            justifyContent="center"
+            gap="s"
+            style={styles.confirmed}
+          >
+            <Box style={styles.tickDot}>
+              <Image source={ICONS.tick} contentFit="contain" style={styles.tickIcon} />
+            </Box>
+            <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
+              Confirmed
+            </Text>
           </Box>
 
           <Box
@@ -278,7 +297,7 @@ const TransactionDetailScreen = () => {
             style={styles.card}
           >
             <DetailRow
-              label="Transaction Hash"
+              label="Transaction hash"
               icon={ICONS.open}
               iconLabel="View on Stellar Expert"
               onIconPress={() => hash && Linking.openURL(getTransactionExplorerUrl(hash))}
@@ -305,27 +324,30 @@ const TransactionDetailScreen = () => {
                 <Value>—</Value>
               )}
             </DetailRow>
-            <DetailRow
-              label="From"
-              icon={from ? ICONS.copy : undefined}
-              iconLabel="Copy sender address"
-              onIconPress={() => copyToClipboard(from)}
-            >
-              <Value>{from ? shortenAddress(from) : '—'}</Value>
-            </DetailRow>
-            <DetailRow
-              label="To"
-              icon={to ? ICONS.copy : undefined}
-              iconLabel="Copy recipient address"
-              onIconPress={() => copyToClipboard(to)}
-            >
-              <Value>{to ? shortenAddress(to) : '—'}</Value>
-            </DetailRow>
-            <DetailRow label="Network Fee">
-              <Value>{fee ? (feeFiat ? `${feeFiat} (${fee} ${feeSymbol})` : `${fee} ${feeSymbol}`) : '—'}</Value>
-            </DetailRow>
-            <DetailRow label="Block Number">
-              <Value>{txDetails?.ledger ?? '—'}</Value>
+            {!sold && (
+              <>
+                <DetailRow
+                  label="From"
+                  icon={from ? ICONS.copy : undefined}
+                  iconLabel="Copy sender address"
+                  onIconPress={() => copyToClipboard(from)}
+                >
+                  <Value>{from ? shortenAddress(from) : '—'}</Value>
+                </DetailRow>
+                <DetailRow
+                  label="To"
+                  icon={to ? ICONS.copy : undefined}
+                  iconLabel="Copy recipient address"
+                  onIconPress={() => copyToClipboard(to)}
+                >
+                  <Value>{to ? shortenAddress(to) : '—'}</Value>
+                </DetailRow>
+              </>
+            )}
+            <DetailRow label="Network fee">
+              <Value>
+                {fee ? (feeFiat ? `${feeFiat} (${fee} ${feeSymbol})` : `${fee} ${feeSymbol}`) : '—'}
+              </Value>
             </DetailRow>
             <Box
               flexDirection="row"
@@ -333,15 +355,15 @@ const TransactionDetailScreen = () => {
               justifyContent="space-between"
               style={styles.row}
             >
-              <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textSubheading">
+              <Text fontSize={14} lineHeight={24} letterSpacing={0.28} color="textSubheading">
                 Network
               </Text>
               <Box flexDirection="row" alignItems="center" gap="s">
                 <Image source={ICONS.stellar} contentFit="contain" style={styles.networkLogo} />
                 <Text
-                  fontSize={16}
+                  fontSize={14}
                   lineHeight={24}
-                  letterSpacing={0.32}
+                  letterSpacing={0.28}
                   {...font('medium')}
                   color="textPrimary"
                 >
@@ -399,27 +421,8 @@ const styles = StyleSheet.create({
     marginLeft: 4,
     marginBottom: 12,
   },
-  timeline: {
-    marginTop: 32,
-  },
-  connector: {
-    position: 'absolute',
-    top: 14,
-    width: '22%',
-    height: 4,
-    borderRadius: 18,
-  },
-  step: {
-    gap: 14,
-  },
-  // A 24pt green dot inside a 4pt translucent-green ring, as in the design.
-  tickRing: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(118,177,1,0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  confirmed: {
+    marginTop: 20,
   },
   tickDot: {
     width: 24,
@@ -433,11 +436,8 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
   },
-  stepText: {
-    gap: 2,
-  },
   card: {
-    marginTop: 44,
+    marginTop: 32,
     padding: 20,
     gap: 8,
   },
