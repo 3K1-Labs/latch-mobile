@@ -102,11 +102,13 @@ const TransactionDetailScreen = () => {
     createdAt,
     assetCode,
     assetIssuer,
+    assetContract,
     feeAmount,
     feeCode,
     soldAmount,
     soldCode,
     soldIssuer,
+    soldContract,
   } = useLocalSearchParams<{
     id: string;
     hash: string;
@@ -115,19 +117,27 @@ const TransactionDetailScreen = () => {
     amount: string;
     assetCode: string;
     assetIssuer?: string;
+    assetContract?: string;
     createdAt: string;
     feeAmount?: string;
     feeCode?: string;
     soldAmount?: string;
     soldCode?: string;
     soldIssuer?: string;
+    soldContract?: string;
   }>();
   // Set for a swap: what was given for the amount above.
   const sold =
-    soldAmount && soldCode ? { amount: soldAmount, code: soldCode, issuer: soldIssuer } : null;
+    soldAmount && soldCode
+      ? { amount: soldAmount, code: soldCode, issuer: soldIssuer, contract: soldContract }
+      : null;
   const code = assetCode || 'XLM';
-  const iconUrl = useTokenIcon(code, assetIssuer);
-  const verified = useIsVerifiedToken({ code, issuer: assetIssuer });
+  const iconUrl = useTokenIcon(code, assetIssuer || undefined, assetContract || undefined);
+  const verified = useIsVerifiedToken({
+    code,
+    issuer: assetIssuer || undefined,
+    sacContractId: assetContract || undefined,
+  });
   const { data: prices } = usePrices();
   const { formatToken } = useDisplayFiat();
 
@@ -149,7 +159,7 @@ const TransactionDetailScreen = () => {
       : [];
   const feeFiat = fee ? formatToken(fee, prices?.[feeSymbol]?.price, { approx: false }).text : null;
 
-  const priced = (!assetIssuer || verified) && !!prices?.[code]?.price;
+  const priced = verified && !!prices?.[code]?.price;
   const fiat = priced ? formatToken(amount || '0', prices[code].price).text : null;
 
   const [slide] = useState(() => new Animated.Value(1));
@@ -212,7 +222,11 @@ const TransactionDetailScreen = () => {
         >
           {sold ? (
             <Box alignItems="center" gap="m">
-              <TokenPair from={sold} to={{ code, issuer: assetIssuer }} size={56} />
+              <TokenPair
+                from={sold}
+                to={{ code, issuer: assetIssuer, contract: assetContract }}
+                size={56}
+              />
               <Box alignItems="center">
                 <Text
                   {...font('semibold')}
@@ -238,7 +252,7 @@ const TransactionDetailScreen = () => {
           ) : (
             <Box alignItems="center" gap="m">
               <Box width={64} height={64} borderRadius={32} overflow="hidden">
-                <TokenIcon iconUrl={iconUrl} code={code} size={64} />
+                <TokenIcon iconUrl={iconUrl} code={code} unverified={!verified} size={64} />
               </Box>
               <Box alignItems="center">
                 <Box flexDirection="row" alignItems="flex-end">

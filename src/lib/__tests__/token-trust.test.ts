@@ -1,8 +1,12 @@
+import { Asset, Networks, StrKey } from '@stellar/stellar-sdk';
 import type { TokenMap } from '../../api/token-list';
 import { getWellKnownTokens } from '../../constants/known-tokens';
 import { isVerifiedToken, priceOf } from '../token-trust';
 
-jest.mock('../../constants/config', () => ({ ACTIVE_NETWORK: { network: 'PUBLIC' } }));
+jest.mock('../../constants/config', () => ({
+  ACTIVE_NETWORK: { network: 'PUBLIC' },
+  STELLAR_NETWORK_PASSPHRASE: 'Public Global Stellar Network ; September 2015',
+}));
 
 const item = (code: string, issuer: string, curated: boolean) => ({ code, issuer, icon: 'x', curated });
 const list: TokenMap = {
@@ -28,4 +32,30 @@ it('gives a token we do not trust no price', () => {
   const prices = { USDC: { price: '1' } };
   expect(priceOf(prices, { code: 'USDC' })).toEqual({ price: '1' });
   expect(priceOf(prices, { code: 'USDC', unverified: true })).toBeUndefined();
+});
+
+describe('a token known only by its contract', () => {
+  const contract = (n: number) => StrKey.encodeContract(Buffer.alloc(32, n));
+  const XLM_ID = Asset.native().contractId(Networks.PUBLIC);
+  const usdc = getWellKnownTokens().find((t) => t.code === 'USDC')!;
+  const USDC_ID = new Asset(usdc.code, usdc.issuer!).contractId(Networks.PUBLIC);
+  const LISTED = contract(7);
+  const withContract: TokenMap = {
+    ...list,
+    'BLND:': { code: 'BLND', issuer: '', contract: LISTED, icon: 'x', curated: true },
+  };
+
+  it('is trusted when it is the real XLM, our own USDC or on a hand-checked list', () => {
+    expect(isVerifiedToken({ code: 'XLM', sacContractId: XLM_ID }, undefined)).toBe(true);
+    expect(isVerifiedToken({ code: 'USDC', sacContractId: USDC_ID }, undefined)).toBe(true);
+    expect(isVerifiedToken({ code: 'BLND', sacContractId: LISTED }, withContract)).toBe(true);
+  });
+
+  it('is not trusted just for calling itself USDC or XLM', () => {
+    expect(isVerifiedToken({ code: 'USDC', sacContractId: contract(9) }, withContract)).toBe(false);
+    expect(isVerifiedToken({ code: 'XLM', sacContractId: contract(9) }, withContract)).toBe(false);
+    expect(isVerifiedToken({ code: 'USDC' }, withContract)).toBe(false);
+    // The real contract, but claiming another token's code.
+    expect(isVerifiedToken({ code: 'USDC', sacContractId: LISTED }, withContract)).toBe(false);
+  });
 });

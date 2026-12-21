@@ -3,6 +3,7 @@ import type { StellarPayment } from '@/src/hooks/use-stellar-transactions';
 const legOf = (p: StellarPayment) => ({
   code: p.assetCode ?? 'XLM',
   issuer: p.assetIssuer,
+  contract: p.assetContract,
   amount: p.amount,
 });
 

@@ -77,6 +77,11 @@ export async function identifyTokens(contractIds: string[]): Promise<Map<string,
       if (id && identity) known.set(id, identity);
     }
   }
+  return knownTokens(contractIds);
+}
+
+/** Identities already read for these contracts, without asking the network. */
+export function knownTokens(contractIds: string[]): Map<string, TokenIdentity> {
   const found = new Map<string, TokenIdentity>();
   for (const id of contractIds) {
     const identity = known.get(id);

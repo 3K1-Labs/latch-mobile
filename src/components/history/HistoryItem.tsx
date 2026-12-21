@@ -1,6 +1,6 @@
 import { font } from '@/src/theme/fonts';
 import { StellarPayment } from '@/src/hooks/use-stellar-transactions';
-import { useTokenIcon } from '@/src/hooks/use-token-list';
+import { useIsVerifiedToken, useTokenIcon } from '@/src/hooks/use-token-list';
 import { useNow } from '@/src/hooks/use-now';
 import { formatRelativeTime, shortenAddress } from '@/src/utils';
 import { formatTokenAmount } from '@/src/utils/format-amount';
@@ -29,7 +29,12 @@ const HistoryItem = ({
   /** Covers the amount while the dashboard's balances are hidden. */
   hideAmount?: boolean;
 }) => {
-  const iconUrl = useTokenIcon(item.assetCode, item.assetIssuer);
+  const iconUrl = useTokenIcon(item.assetCode ?? 'XLM', item.assetIssuer, item.assetContract);
+  const verified = useIsVerifiedToken({
+    code: item.assetCode ?? 'XLM',
+    issuer: item.assetIssuer,
+    sacContractId: item.assetContract,
+  });
   const now = useNow(60_000);
   const theme = useTheme<Theme>();
 
@@ -72,7 +77,7 @@ const HistoryItem = ({
           {item.swap ? (
             <TokenPair from={item.swap.from} to={item.swap.to} size={20} />
           ) : (
-            <TokenIcon iconUrl={iconUrl} code={item.assetCode} size={32} />
+            <TokenIcon iconUrl={iconUrl} code={item.assetCode} unverified={!verified} size={32} />
           )}
         </Box>
         <Box flex={1} gap="xs">

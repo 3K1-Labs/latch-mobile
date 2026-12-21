@@ -65,11 +65,23 @@ beforeEach(() => {
     if (method === 'getHealth') return { result: { latestLedger: 20_000, oldestLedger: 1_000 } };
     if (method === 'getEvents') {
       if (failScans-- > 0) return { error: { message: 'processing limit' } };
+      const limit = params.pagination.limit;
+      // Like the real RPC: a cursor carries on from where the last page stopped,
+      // and can't be sent with a ledger range.
+      if (params.pagination.cursor) {
+        if (params.startLedger || params.endLedger) {
+          return { error: { message: 'ledger ranges and cursor cannot both be set' } };
+        }
+        const from = Number(params.pagination.cursor);
+        const page = events.slice(from, from + limit);
+        return { result: { events: page, cursor: String(from + page.length) } };
+      }
       scans.push(params);
-      const found = events.filter(
-        (e) => e.ledger >= params.startLedger && e.ledger < params.endLedger,
-      );
-      return { result: { events: found } };
+      const at = events.findIndex((e) => e.ledger >= params.startLedger);
+      const page = events
+        .filter((e) => e.ledger >= params.startLedger && e.ledger < params.endLedger)
+        .slice(0, limit);
+      return { result: { events: page, cursor: String(at + page.length) } };
     }
     return {
       result: {
@@ -117,4 +129,15 @@ it('reports a failed scan instead of claiming nothing was received', async () =>
   await expect(findReceivedTokens(ACCOUNT)).rejects.toThrow('processing limit');
   // Nothing saved, so the next scan covers the same ledgers again.
   expect(mockStore.size).toBe(0);
+});
+
+it('reads every page of a busy ledger instead of skipping past it', async () => {
+  // A thousand spam events in one ledger, then a real token in the same one.
+  events = [
+    ...Array.from({ length: 1_000 }, () => ({ contractId: FAKE, ledger: 15_000 })),
+    { contractId: TOKEN_ID, ledger: 15_000 },
+  ];
+  expect(await findReceivedTokens(ACCOUNT)).toEqual([
+    { code: 'HELLO', issuer, sacContractId: TOKEN_ID, name: 'HELLO' },
+  ]);
 });
