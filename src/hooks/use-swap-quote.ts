@@ -39,6 +39,9 @@ export interface UseSwapQuoteArgs {
 const MAX_RATE_DEVIATION = 1.5;
 const MIN_RATE_DEVIATION = 0.5;
 
+/** How often a shown quote is priced again. */
+export const QUOTE_REFRESH_MS = 20_000;
+
 export class ImplausibleQuoteError extends Error {
   constructor(message: string) {
     super(message);
@@ -137,7 +140,7 @@ export function useSwapQuote({
     // screen sits mounted (RN has no window-focus refetch, and tab screens
     // never unmount), so without an interval a displayed quote — and the
     // `Approve` armed with it — can be arbitrarily old.
-    refetchInterval: 20_000,
+    refetchInterval: QUOTE_REFRESH_MS,
     refetchIntervalInBackground: false,
     retry: 1,
   });

@@ -4,7 +4,10 @@ import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import SwapCard from '@/src/components/swap/SwapCard';
 import SwapRoutePickerSheet from '@/src/components/swap/SwapRoutePickerSheet';
-import { SummaryCard, SummaryRow, SummaryValue } from '@/src/components/swap/SwapSummary';
+import SwapResultSheet, { type SwapResult } from '@/src/components/swap/SwapResultSheet';
+import RunningLight from '@/src/components/shared/RunningLight';
+import { FALLBACK_FROM, FALLBACK_TO, tokenColor } from '@/src/components/swap/token-color';
+import TxAuthModal from '@/src/components/shared/TxAuthModal';
 import SwapTokenPickerSheet from '@/src/components/swap/SwapTokenPickerSheet';
 import { swapTokenImage } from '@/src/components/swap/token-image';
 import { STELLAR_NETWORK_PASSPHRASE } from '@/src/constants/config';
@@ -13,7 +16,17 @@ import { usePortfolio } from '@/src/hooks/use-portfolio';
 import { priceOf } from '@/src/lib/token-trust';
 import { usePrices } from '@/src/hooks/use-prices';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
-import { ImplausibleQuoteError, useSwapQuote } from '@/src/hooks/use-swap-quote';
+import { ImplausibleQuoteError, QUOTE_REFRESH_MS, useSwapQuote } from '@/src/hooks/use-swap-quote';
+import type { NetworkFee } from '@/src/api/transaction-build';
+import { signingRaisesBiometricPrompt } from '@/src/lib/cosign-packet-flow';
+import { createSwap } from '@/src/lib/cosign-transport';
+import { isPasskeyCancelled } from '@/src/lib/passkey-failure';
+import { friendlyTxError, retryOnStaleFeeQuote } from '@/src/lib/tx-errors';
+import {
+  estimateSwapFee,
+  executeSwapFromPasskeyAccount,
+  executeSwapFromSmartAccount,
+} from '@/src/services/swap/execute-swap';
 import { useTokenIcon, useTokenList } from '@/src/hooks/use-token-list';
 import { useTrackedTokens } from '@/src/hooks/use-tracked-tokens';
 import { useTabBarScroll } from '@/src/context/tab-bar-scroll';
@@ -22,7 +35,7 @@ import type { SwapToken } from '@/src/services/swap/types';
 import { useWalletStore } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
 import { useAppTheme } from '@/src/theme/ThemeContext';
-import { shortenAddress } from '@/src/utils';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import { Asset } from '@stellar/stellar-sdk';
 import { useQueryClient } from '@tanstack/react-query';
@@ -32,6 +45,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useFormik } from 'formik';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  KeyboardAvoidingView,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -44,14 +59,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Yup from 'yup';
 
 const DEFAULT_SLIPPAGE_BPS = 50; // 0.5%
-const QUICK_USD_AMOUNTS = [100, 500];
 
 const ICONS = {
-  flip: require('@/src/assets/images/swap/flip.svg'),
-  chevronDown: require('@/src/assets/images/swap/chevron-down.svg'),
   chevronRight: require('@/src/assets/images/home/chevron.svg'),
-  rate: require('@/src/assets/images/swap/flip-small.svg'),
 };
+
+// Enough to read at a glance; the exact figure is in the activity.
+const fmtShort = (value: string) =>
+  parseFloat(value).toLocaleString('en-US', { maximumFractionDigits: 4 });
+
+const fmt = (value: string | number) =>
+  (typeof value === 'number' ? value : parseFloat(value)).toLocaleString('en-US', {
+    maximumFractionDigits: 7,
+  });
 
 // Round down so a quick-fill amount never exceeds what was asked for, and keep
 // it within Stellar's 7-decimal precision without exponent notation.
@@ -64,7 +84,7 @@ const Swap = () => {
   const insets = useSafeAreaInsets();
   const tabBarScroll = useTabBarScroll();
   const queryClient = useQueryClient();
-  const { smartAccountAddress, accounts, activeAccountIndex } = useWalletStore();
+  const { smartAccountAddress, accounts, activeAccountIndex, mnemonic } = useWalletStore();
   const activeAccount = accounts[activeAccountIndex];
   const { tokens: trackedTokens } = useTrackedTokens();
   const { data: prices, refetch: refetchPrices } = usePrices();
@@ -91,11 +111,7 @@ const Swap = () => {
       // the user is reading, under their finger, is a different action from
       // refreshing what they hold — useFocusEffect already handles staleness on
       // re-entry.
-      const results = await Promise.all([
-        refetchPrices(),
-        refetchPortfolio(),
-        refetchTokenList(),
-      ]);
+      const results = await Promise.all([refetchPrices(), refetchPortfolio(), refetchTokenList()]);
       // refetch() resolves with the failure rather than rejecting, so a failed
       // pull is silent unless the results are inspected. React Query keeps the
       // last successful data on the query, so the screen still shows it.
@@ -127,10 +143,7 @@ const Swap = () => {
   // happens before usePortfolio resolves, when every candidate still carries the
   // `amount: '0'` placeholder from swappableTokens. Balances are therefore looked
   // up live by SAC id instead of read from the selection.
-  const heldBySac = useMemo(
-    () => new Map(tokens.map((t) => [t.sacContractId, t])),
-    [tokens],
-  );
+  const heldBySac = useMemo(() => new Map(tokens.map((t) => [t.sacContractId, t])), [tokens]);
   const balanceOf = useCallback(
     (token: SwapToken | null) =>
       token ? (heldBySac.get(token.sacContractId)?.amount ?? '0') : '0',
@@ -185,7 +198,8 @@ const Swap = () => {
   const [showSlippageOptions, setShowSlippageOptions] = useState(false);
   const [customSlippage, setCustomSlippage] = useState('');
   const [showUsdRate, setShowUsdRate] = useState(false);
-  const [amountFocused, setAmountFocused] = useState(false);
+  const [stage, setStage] = useState<'idle' | 'swapping' | 'approved' | 'done'>('idle');
+  const [result, setResult] = useState<SwapResult | null>(null);
 
   const applyCustomSlippage = (pct: string) => {
     setCustomSlippage(pct);
@@ -197,6 +211,12 @@ const Swap = () => {
   // so a selected token keeps its real logo instead of the local-asset fallback.
   const fromIconUrl = useTokenIcon(fromToken?.code, fromToken?.issuer);
   const toIconUrl = useTokenIcon(toToken?.code, toToken?.issuer);
+  const fromIcon = fromIconUrl
+    ? { uri: fromIconUrl }
+    : swapTokenImage(fromToken?.unverified ? undefined : fromToken?.code);
+  const toIcon = toIconUrl
+    ? { uri: toIconUrl }
+    : swapTokenImage(toToken?.unverified ? undefined : toToken?.code);
 
   // Seed From from a held token when there is one, otherwise fall back to the
   // swappable universe. Quoting is a read-only price lookup, so an empty
@@ -237,12 +257,12 @@ const Swap = () => {
     }
   }, [tokens, swappableTokens, fromToken, toToken]);
 
-  const rotation = useSharedValue(-90);
+  const rotation = useSharedValue(0);
   const animatedIconStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rotation.value}deg` }],
   }));
 
-  const handleSwap = () => {
+  const handleFlip = () => {
     fromSeedProvisional.current = false;
     rotation.value = withTiming(rotation.value + 180, { duration: 300 });
     setFromToken(toToken);
@@ -280,24 +300,21 @@ const Swap = () => {
   // every keystroke and wipe the field as it is typed.
   const formikRef = useRef(formik);
   formikRef.current = formik;
-  // Pushing the confirm screen also blurs this one, but that is still the same
-  // swap in progress — backing out of confirm should return to what was typed.
-  const goingToConfirm = useRef(false);
   useFocusEffect(
-    useCallback(() => {
-      goingToConfirm.current = false;
-      return () => {
-        if (goingToConfirm.current) return;
+    useCallback(
+      () => () => {
         formikRef.current.resetForm();
         setDebouncedAmount('');
-      };
-    }, []),
+      },
+      [],
+    ),
   );
 
   const {
     data: quote,
     isFetching: quoteFetching,
     error: quoteError,
+    dataUpdatedAt: quoteUpdatedAt,
   } = useSwapQuote({
     fromSacId: fromToken?.sacContractId,
     toSacId: toToken?.sacContractId,
@@ -315,26 +332,182 @@ const Swap = () => {
   const fromBalance = parseFloat(balanceOf(fromToken));
   const amountNum = parseFloat(formik.values.amount || '0');
   const insufficient = amountNum > fromBalance;
-  const canApprove =
-    !!fromToken && !!toToken && amountNum > 0 && !insufficient && !!quote && !quotePending;
+  const busy = stage !== 'idle';
+  const canSwap =
+    !busy && !!fromToken && !!toToken && amountNum > 0 && !insufficient && !!quote && !quotePending;
 
-  const handleApprove = () => {
-    if (!canApprove || !fromToken || !toToken) return;
-    goingToConfirm.current = true;
-    router.push({
-      pathname: '/swap/confirm',
-      params: {
-        fromSacId: fromToken.sacContractId,
-        fromCode: fromToken.code,
-        fromIssuer: fromToken.issuer ?? '',
-        toSacId: toToken.sacContractId,
-        toCode: toToken.code,
-        toIssuer: toToken.issuer ?? '',
-        amountIn: formik.values.amount,
-        slippageBps: String(slippageBps),
-        providerId: provider.id,
-      },
-    });
+  // Where signing raises the phone's own Face ID or passkey prompt, that is the
+  // check, and the Confirm transaction sheet would only add a second step.
+  // PIN-only passkeys and recovery-phrase accounts still get the sheet, because
+  // for them it is the only check (see signingRaisesBiometricPrompt).
+  const [signingPromptsForBiometrics, setSigningPromptsForBiometrics] = useState(false);
+  useEffect(() => {
+    signingRaisesBiometricPrompt(
+      activeAccount?.isMultisig ? activeAccount.smartAccountAddress : undefined,
+    )
+      .then(setSigningPromptsForBiometrics)
+      .catch(() => setSigningPromptsForBiometrics(false));
+  }, [activeAccountIndex, activeAccount?.isMultisig, activeAccount?.smartAccountAddress]);
+
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authPromptMessage, setAuthPromptMessage] = useState('');
+  const authResolveRef = useRef<((confirmed: boolean) => void) | null>(null);
+  const requestAuth = (message: string): Promise<boolean> =>
+    signingPromptsForBiometrics
+      ? Promise.resolve(true)
+      : new Promise((resolve) => {
+          authResolveRef.current = resolve;
+          setAuthPromptMessage(message);
+          setShowAuthModal(true);
+        });
+  const handleAuthResult = (confirmed: boolean) => {
+    setShowAuthModal(false);
+    authResolveRef.current?.(confirmed);
+    authResolveRef.current = null;
+  };
+
+  // The fee for this exact swap. build-swap only simulates: nothing is signed or
+  // sent. It is also the most the swap may cost — signing above it is refused.
+  const [feeEstimate, setFeeEstimate] = useState<NetworkFee | 'loading' | 'failed'>('loading');
+  const quoteReady = !!quote && !quotePending && amountNum > 0;
+  useEffect(() => {
+    if (!quoteReady || !quote || !smartAccountAddress) return;
+    // Shared wallets go through cosign, not build-swap.
+    if (activeAccount?.isMultisig) {
+      setFeeEstimate('failed');
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const op = await provider.buildSwapOperation(quote, smartAccountAddress);
+      const signer = activeAccount?.gAddress
+        ? {
+            keypair: (await import('@/src/lib/seed-wallet')).deriveWalletAtIndex(
+              mnemonic!,
+              activeAccount.index,
+            ).keypair,
+          }
+        : { listIndex: activeAccountIndex };
+      return estimateSwapFee({ ...op, smartAccountAddress, signer });
+    })()
+      .then((fee) => !cancelled && setFeeEstimate(fee))
+      .catch(() => !cancelled && setFeeEstimate('failed'));
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    quoteReady,
+    quote,
+    smartAccountAddress,
+    activeAccount,
+    activeAccountIndex,
+    mnemonic,
+    provider,
+  ]);
+  useEffect(() => {
+    // A price refresh mid-swap isn't a new swap: keep showing what was approved.
+    if (!quoteReady && !busy) setFeeEstimate('loading');
+  }, [quoteReady, busy]);
+
+  const xlmPrice = prices?.XLM?.price;
+  const feeLabel =
+    feeEstimate === 'loading'
+      ? 'Estimating…'
+      : feeEstimate === 'failed'
+        ? 'Calculated when signing'
+        : `${feeEstimate.maxAmount} ${feeEstimate.symbol}` +
+          (feeEstimate.symbol === 'XLM' && xlmPrice
+            ? ` (${formatToken(feeEstimate.maxAmount, xlmPrice).text.replace(/^≈/, '')})`
+            : '');
+
+  const handleSwap = async () => {
+    if (!canSwap || !fromToken || !toToken || !quote || !smartAccountAddress) return;
+    const swapQuote = quote;
+    const amountIn = formik.values.amount;
+
+    const confirmed = await requestAuth(
+      `Swap ${fmt(amountIn)} ${fromToken.code} for about ${fmt(swapQuote.amountOut)} ${toToken.code}`,
+    );
+    if (!confirmed) return;
+
+    setStage('swapping');
+    try {
+      const {
+        operation,
+        swapChainXdr,
+        effectiveQuote,
+        tokenInContractId,
+        amountInRaw,
+        amountOutMinRaw,
+        routerContractId,
+      } = await provider.buildSwapOperation(swapQuote, smartAccountAddress);
+
+      if (activeAccount?.isMultisig) {
+        const packet = await createSwap({
+          multisigAccount: activeAccount,
+          operation,
+          swapMeta: {
+            fromCode: fromToken.code,
+            toCode: toToken.code,
+            amountIn,
+            amountOut: effectiveQuote.amountOut,
+          },
+        });
+        router.push({ pathname: '/cosign-review', params: { id: packet.id } });
+        return;
+      }
+
+      const approvedFee = typeof feeEstimate === 'object' ? feeEstimate : undefined;
+      const swapParams = {
+        smartAccountAddress,
+        operation,
+        swapChainXdr,
+        tokenInContractId,
+        amountInRaw,
+        amountOutMinRaw,
+        routerContractId,
+        approvedFee,
+        onApproved: () => setStage('approved'),
+      };
+      const attemptSwap = async () => {
+        // A retry asks for approval again.
+        setStage('swapping');
+        if (!activeAccount?.gAddress) {
+          return executeSwapFromPasskeyAccount({ ...swapParams, listIndex: activeAccountIndex });
+        }
+        const { deriveWalletAtIndex } = await import('@/src/lib/seed-wallet');
+        const wallet = deriveWalletAtIndex(mnemonic!, activeAccount.index);
+        return executeSwapFromSmartAccount({ ...swapParams, keypair: wallet.keypair });
+      };
+
+      await retryOnStaleFeeQuote(attemptSwap);
+
+      queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+      // Let the light close into a full ring before the sheet comes up.
+      setStage('done');
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      formik.resetForm();
+      setDebouncedAmount('');
+      setResult({
+        ok: true,
+        from: { code: fromToken.code, amount: fmt(amountIn), icon: fromIcon },
+        to: { code: toToken.code, amount: fmtShort(effectiveQuote.amountOut), icon: toIcon },
+      });
+    } catch (err) {
+      if (__DEV__) {
+        console.log('[swap-exec] FAILED:', err instanceof Error ? err.message : err);
+      }
+      // Closing the passkey prompt is a "no", not a failure.
+      if (isPasskeyCancelled(err)) return;
+      setResult({
+        ok: false,
+        message: friendlyTxError(err),
+        from: { code: fromToken.code, amount: fmt(amountIn), icon: fromIcon },
+        to: { code: toToken.code, amount: fmtShort(swapQuote.amountOut), icon: toIcon },
+      });
+    } finally {
+      setStage('idle');
+    }
   };
 
   const handleSelectToken = (token: SwapToken) => {
@@ -349,7 +522,10 @@ const Swap = () => {
     setPickerSide(null);
   };
 
-  const fromValue = formatToken(formik.values.amount, priceOf(prices, fromToken)?.price).text;
+  const fromValue = formatToken(
+    formik.values.amount || '0',
+    priceOf(prices, fromToken)?.price,
+  ).text;
   // A cleared amount must not keep showing the last quote's output.
   const quotedOut = amountNum > 0 ? quote?.amountOut : undefined;
   const toAmount = quotedOut ?? '';
@@ -360,37 +536,37 @@ const Swap = () => {
   // claiming it is worth $0.00.
   const usdRateLabel =
     fromToken && fromUsdPrice > 0
-      ? `1 ${fromToken.code} ≈ ${formatUsdValue(fromUsdPrice, { approx: true }).text.replace(/^≈/, '')}`
+      ? `1 ${fromToken.code} = ${formatUsdValue(fromUsdPrice, { approx: true }).text.replace(/^≈/, '')}`
       : null;
   const rateLabel =
     quote && fromToken && toToken
       ? ((showUsdRate ? usdRateLabel : null) ??
-        `1 ${fromToken.code} ≈ ${quote.rate.toLocaleString('en-US', { maximumFractionDigits: 8 })} ${toToken.code}`)
+        `1 ${fromToken.code} = ${quote.rate.toLocaleString('en-US', { maximumFractionDigits: 7 })} ${toToken.code}`)
       : '—';
 
-  // Quick-fill chips. Dollar chips need a live price for the From token; with
-  // none they stay disabled rather than guessing a conversion.
-  const fillUsd = (usd: number) => {
-    if (!(fromUsdPrice > 0)) return;
-    handleAmountChange(toAmountString(usd / fromUsdPrice));
-  };
   const fillMax = () => {
     const bal = parseFloat(balanceOf(fromToken));
     if (bal > 0) handleAmountChange(toAmountString(bal));
   };
-  const showSummary = !amountFocused && !!fromToken && !!toToken && amountNum > 0;
+  const showDetails = !!fromToken && !!toToken && amountNum > 0 && !insufficient;
+  const slippageLabel = `${(slippageBps / 100).toFixed(slippageBps % 100 === 0 ? 1 : 2)}%`;
 
-  const buttonLabel = !amountNum
-    ? 'Enter Amount'
-    : insufficient
-      ? 'Insufficient Balance'
-      : quotePending
-        ? 'Fetching Quote…'
-        : badPrice
-          ? 'Price unavailable — try again'
-          : noRoute
-            ? 'No route for this pair'
-            : 'Confirm Swap';
+  const buttonLabel =
+    stage === 'done'
+      ? 'Swapped'
+      : stage === 'swapping' || stage === 'approved'
+        ? 'Swapping…'
+        : !amountNum
+          ? 'Enter an amount'
+          : insufficient
+            ? `Not enough ${fromToken?.code ?? ''}`
+            : quotePending && !quote
+              ? 'Getting a price…'
+              : badPrice
+                ? 'Price unavailable, try again'
+                : noRoute
+                  ? 'No route for this pair'
+                  : 'Swap';
 
   return (
     <Box flex={1} backgroundColor="surfaceBase" style={{ paddingTop: insets.top }}>
@@ -398,220 +574,196 @@ const Swap = () => {
 
       <Box flexDirection="row" alignItems="center" justifyContent="center" style={styles.header}>
         <RoundBackButton onPress={() => router.back()} style={styles.backButton} />
-        <Text fontSize={18} lineHeight={26} {...font('medium')} color="textPrimary">
-          Swap Tokens
+        <Text fontSize={20} lineHeight={28} {...font('medium')} color="textPrimary">
+          Swap
         </Text>
       </Box>
 
-      <ScrollView
-        {...tabBarScroll}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        // `bounces={false}` was removed rather than tightened: iOS drives
-        // RefreshControl off the overscroll bounce, and any narrowing of it
-        // (alwaysBounceVertical) makes the pull unreachable whenever the form is
-        // shorter than the viewport.
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={theme.colors.primary700}
-          />
-        }
+      <KeyboardAvoidingView
         style={styles.fill}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Box style={styles.cards}>
-          <SwapCard
-            label="You Pay"
-            tokenCode={fromToken?.code ?? '—'}
-            tokenIcon={fromIconUrl ? { uri: fromIconUrl } : swapTokenImage(fromToken?.unverified ? undefined : fromToken?.code)}
-            amount={formik.values.amount}
-            fiatValue={fromValue}
-            balance={`${balanceOf(fromToken)} ${fromToken?.code ?? ''}`}
-            editable
-            onAmountChange={handleAmountChange}
-            onFocusChange={setAmountFocused}
-            onTokenSelect={() => setPickerSide('from')}
-          />
+        <ScrollView
+          {...tabBarScroll}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          // `bounces={false}` was removed rather than tightened: iOS drives
+          // RefreshControl off the overscroll bounce, and any narrowing of it
+          // (alwaysBounceVertical) makes the pull unreachable whenever the form is
+          // shorter than the viewport.
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={theme.colors.primary700}
+            />
+          }
+          style={styles.fill}
+        >
+          <Box style={styles.cards} pointerEvents={busy ? 'none' : 'auto'}>
+            <SwapCard
+              tokenCode={fromToken?.code ?? '—'}
+              tokenIcon={fromIcon}
+              amount={formik.values.amount}
+              fiatValue={fromValue}
+              balance={`${fmt(balanceOf(fromToken))} ${fromToken?.code ?? ''}`}
+              onMax={parseFloat(balanceOf(fromToken)) > 0 ? fillMax : undefined}
+              editable
+              onAmountChange={handleAmountChange}
+              onTokenSelect={() => setPickerSide('from')}
+            />
 
-          <SwapCard
-            label="You Receive"
-            tokenCode={toToken?.code ?? '—'}
-            tokenIcon={toIconUrl ? { uri: toIconUrl } : swapTokenImage(toToken?.unverified ? undefined : toToken?.code)}
-            amount={toAmount}
-            fiatValue={toValue}
-            balance={`${balanceOf(toToken)} ${toToken?.code ?? ''}`}
-            onTokenSelect={() => setPickerSide('to')}
-          />
+            <SwapCard
+              tokenCode={toToken?.code ?? '—'}
+              tokenIcon={toIcon}
+              amount={toAmount}
+              fiatValue={quotedOut ? toValue : undefined}
+              pending={quotePending && !!quotedOut && !busy}
+              onTokenSelect={() => setPickerSide('to')}
+            />
 
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Switch tokens"
-            onPress={handleSwap}
-            activeOpacity={0.8}
-            style={styles.flip}
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Switch tokens"
+              onPress={handleFlip}
+              activeOpacity={0.8}
+              style={[
+                styles.flip,
+                { backgroundColor: theme.colors.inputBox, borderColor: theme.colors.surfaceBase },
+              ]}
+            >
+              <Animated.View style={animatedIconStyle}>
+                <Ionicons name="arrow-down" size={24} color={theme.colors.iconPrimary} />
+              </Animated.View>
+            </TouchableOpacity>
+          </Box>
+
+          {showDetails && (
+            <Box style={styles.details}>
+              <DetailRow
+                label="Rate"
+                extra={
+                  quote && !quotePending ? <QuoteTimer updatedAt={quoteUpdatedAt} /> : undefined
+                }
+              >
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  disabled={!quote}
+                  onPress={() => setShowUsdRate((v) => !v)}
+                  style={styles.rowValue}
+                  accessibilityHint="Switches between token and dollar rate"
+                >
+                  <DetailValue>{rateLabel}</DetailValue>
+                </TouchableOpacity>
+              </DetailRow>
+
+              <DetailRow label="Network fee">
+                <DetailValue>{quote ? feeLabel : '—'}</DetailValue>
+              </DetailRow>
+
+              <DetailRow label="Slippage">
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => setShowSlippageOptions((v) => !v)}
+                  style={styles.rowValue}
+                >
+                  <DetailValue>{slippageLabel}</DetailValue>
+                  <Image
+                    source={ICONS.chevronRight}
+                    contentFit="contain"
+                    tintColor={theme.colors.iconPrimary}
+                    style={[styles.chevron, showSlippageOptions && styles.chevronDown]}
+                  />
+                </TouchableOpacity>
+              </DetailRow>
+
+              {showSlippageOptions && (
+                <Box flexDirection="row" alignItems="center" flexWrap="wrap" gap="s">
+                  {[10, 50, 100].map((bps) => {
+                    const selected = slippageBps === bps && !customSlippage;
+                    return (
+                      <TouchableOpacity
+                        key={bps}
+                        activeOpacity={0.7}
+                        onPress={() => {
+                          setCustomSlippage('');
+                          setSlippageBps(bps);
+                        }}
+                      >
+                        <Box
+                          borderRadius={40}
+                          borderWidth={1.5}
+                          borderColor={selected ? 'textPrimary' : 'inputOutline'}
+                          backgroundColor="inputBox"
+                          style={styles.slippageChip}
+                        >
+                          <Text fontSize={16} lineHeight={22} color="textPrimary">
+                            {(bps / 100).toFixed(1)}%
+                          </Text>
+                        </Box>
+                      </TouchableOpacity>
+                    );
+                  })}
+                  <Box
+                    flexDirection="row"
+                    alignItems="center"
+                    borderRadius={40}
+                    borderWidth={1.5}
+                    borderColor={customSlippage ? 'textPrimary' : 'inputOutline'}
+                    backgroundColor="inputBox"
+                    style={styles.slippageChip}
+                  >
+                    <TextInput
+                      style={[styles.slippageInput, { color: theme.colors.textPrimary }]}
+                      value={customSlippage}
+                      onChangeText={applyCustomSlippage}
+                      placeholder="Custom"
+                      placeholderTextColor={theme.colors.textPlaceholder}
+                      keyboardType="decimal-pad"
+                    />
+                    <Text fontSize={16} lineHeight={22} color="textSubheading">
+                      %
+                    </Text>
+                  </Box>
+                </Box>
+              )}
+
+              <DetailRow label="Minimum received">
+                <DetailValue>
+                  {quote ? `${fmt(quote.minReceived)} ${toToken?.code ?? ''}` : '—'}
+                </DetailValue>
+              </DetailRow>
+
+              <DetailRow label="Price impact">
+                <DetailValue>{quote ? `${quote.priceImpactPct.toFixed(2)}%` : '—'}</DetailValue>
+              </DetailRow>
+            </Box>
+          )}
+        </ScrollView>
+
+        <Box style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <RunningLight
+            state={stage === 'idle' ? 'off' : stage === 'swapping' ? 'running' : stage}
+            from={tokenColor(fromToken?.unverified ? undefined : fromToken?.code, FALLBACK_FROM)}
+            to={tokenColor(toToken?.unverified ? undefined : toToken?.code, FALLBACK_TO)}
           >
-            <Animated.View style={animatedIconStyle}>
-              <Image source={ICONS.flip} tintColor="#121212" style={styles.flipIcon} />
-            </Animated.View>
+            <SetupButton label={buttonLabel} disabled={!canSwap} busy={busy} onPress={handleSwap} />
+          </RunningLight>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            disabled={availableProviders.length < 2}
+            onPress={() => setShowRoutePicker(true)}
+            style={styles.provider}
+          >
+            <Image source={provider.icon} style={styles.providerIcon} />
+            <Text fontSize={14} lineHeight={20} color="textSubheading">
+              Swaps through {provider.name}
+            </Text>
           </TouchableOpacity>
         </Box>
-
-        <Box height={1} backgroundColor="inputOutline" style={styles.divider} />
-
-        {showSummary ? (
-          <SummaryCard>
-              <SummaryRow label="Provider">
-                {availableProviders.length < 2 ? (
-                  <Box flexDirection="row" alignItems="center" gap="s">
-                    <Image source={provider.icon} style={styles.providerIcon} />
-                    <SummaryValue>{provider.name}</SummaryValue>
-                  </Box>
-                ) : (
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => setShowRoutePicker(true)}
-                    style={styles.rowValue}
-                  >
-                    <Image source={provider.icon} style={styles.providerIcon} />
-                    <SummaryValue>{provider.name}</SummaryValue>
-                    <Image source={ICONS.chevronRight} contentFit="contain" style={styles.chevron} />
-                  </TouchableOpacity>
-                )}
-              </SummaryRow>
-
-              {quote && toToken && (
-                <>
-                  <SummaryRow label="Rate">
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => setShowUsdRate((v) => !v)}
-                      style={styles.rowValue}
-                    >
-                      <SummaryValue>{rateLabel}</SummaryValue>
-                      <Box style={styles.rateBadge}>
-                        <Image source={ICONS.rate} style={styles.rateIcon} />
-                      </Box>
-                    </TouchableOpacity>
-                  </SummaryRow>
-
-                  <SummaryRow label="Slippage">
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => setShowSlippageOptions((v) => !v)}
-                      style={styles.rowValue}
-                    >
-                      <SummaryValue>
-                        {(slippageBps / 100).toFixed(slippageBps % 100 === 0 ? 1 : 2)}%
-                      </SummaryValue>
-                      <Image
-                        source={ICONS.chevronDown}
-                        contentFit="contain"
-                        style={[styles.chevron, showSlippageOptions && styles.chevronUp]}
-                      />
-                    </TouchableOpacity>
-                  </SummaryRow>
-
-                  {showSlippageOptions && (
-                    <Box flexDirection="row" alignItems="center" flexWrap="wrap" gap="s">
-                      {[10, 50, 100].map((bps) => {
-                        const selected = slippageBps === bps && !customSlippage;
-                        return (
-                          <TouchableOpacity
-                            key={bps}
-                            activeOpacity={0.7}
-                            onPress={() => {
-                              setCustomSlippage('');
-                              setSlippageBps(bps);
-                            }}
-                          >
-                            <Box
-                              borderRadius={40}
-                              borderWidth={1}
-                              borderColor={selected ? 'accentGreen' : 'inputOutline'}
-                              backgroundColor="inputBox"
-                              style={styles.slippageChip}
-                            >
-                              <Text fontSize={14} lineHeight={20} color="textPrimary">
-                                {(bps / 100).toFixed(1)}%
-                              </Text>
-                            </Box>
-                          </TouchableOpacity>
-                        );
-                      })}
-                      <Box
-                        flexDirection="row"
-                        alignItems="center"
-                        borderRadius={40}
-                        borderWidth={1}
-                        borderColor={customSlippage ? 'accentGreen' : 'inputOutline'}
-                        backgroundColor="inputBox"
-                        style={styles.slippageChip}
-                      >
-                        <TextInput
-                          style={[styles.slippageInput, { color: theme.colors.textPrimary }]}
-                          value={customSlippage}
-                          onChangeText={applyCustomSlippage}
-                          placeholder="Custom"
-                          placeholderTextColor={theme.colors.textPlaceholder}
-                          keyboardType="decimal-pad"
-                        />
-                        <Text fontSize={14} lineHeight={20} color="textSubheading">
-                          %
-                        </Text>
-                      </Box>
-                    </Box>
-                  )}
-
-                  <SummaryRow label="Min. Received">
-                    <SummaryValue>
-                      {quote.minReceived} {toToken.code}
-                    </SummaryValue>
-                  </SummaryRow>
-
-                  <SummaryRow label="Price Impact">
-                    <SummaryValue>{quote.priceImpactPct.toFixed(2)}%</SummaryValue>
-                  </SummaryRow>
-
-                  <SummaryRow label="Network Fee">
-                    <SummaryValue>Shown on confirm</SummaryValue>
-                  </SummaryRow>
-                </>
-              )}
-
-              {smartAccountAddress && (
-                <SummaryRow label="Receive Address">
-                  <SummaryValue>{shortenAddress(smartAccountAddress)}</SummaryValue>
-                </SummaryRow>
-              )}
-          </SummaryCard>
-        ) : (
-          <Box flexDirection="row" gap="sm">
-            {QUICK_USD_AMOUNTS.map((usd) => (
-              <QuickChip
-                key={usd}
-                label={`$${usd}`}
-                disabled={!(fromUsdPrice > 0)}
-                onPress={() => fillUsd(usd)}
-              />
-            ))}
-            <QuickChip
-              label="Max"
-              disabled={!(parseFloat(balanceOf(fromToken)) > 0)}
-              onPress={fillMax}
-            />
-          </Box>
-        )}
-
-        <Box style={styles.cta}>
-          <SetupButton
-            label={buttonLabel}
-            disabled={!canApprove}
-            onPress={handleApprove}
-          />
-        </Box>
-      </ScrollView>
+      </KeyboardAvoidingView>
 
       <SwapTokenPickerSheet
         visible={pickerSide !== null}
@@ -636,41 +788,67 @@ const Swap = () => {
           setShowRoutePicker(false);
         }}
       />
+
+      <TxAuthModal
+        visible={showAuthModal}
+        promptMessage={authPromptMessage}
+        onResult={handleAuthResult}
+        signingPromptsForBiometrics={signingPromptsForBiometrics}
+      />
+
+      <SwapResultSheet
+        result={result}
+        onClose={() => setResult(null)}
+        onViewActivity={() => {
+          setResult(null);
+          router.push('/(tabs)/history');
+        }}
+        onTryAgain={() => setResult(null)}
+      />
     </Box>
   );
 };
 
-const QuickChip = ({
+const DetailRow = ({
   label,
-  disabled,
-  onPress,
+  extra,
+  children,
 }: {
   label: string;
-  disabled?: boolean;
-  onPress: () => void;
+  extra?: React.ReactNode;
+  children: React.ReactNode;
 }) => (
-  <TouchableOpacity
-    activeOpacity={0.7}
-    disabled={disabled}
-    onPress={onPress}
-    style={[styles.quickChip, disabled && styles.disabled]}
-  >
-    <Box
-      flex={1}
-      alignItems="center"
-      justifyContent="center"
-      backgroundColor="inputBox"
-      borderColor="inputOutline"
-      borderWidth={1}
-      borderRadius={40}
-      style={styles.quickChipInner}
-    >
-      <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textPrimary">
+  <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap="sm">
+    <Box flexDirection="row" alignItems="center" gap="sm">
+      <Text fontSize={17} lineHeight={24} color="textSubheading">
         {label}
       </Text>
+      {extra}
     </Box>
-  </TouchableOpacity>
+    {children}
+  </Box>
 );
+
+const DetailValue = ({ children }: { children: React.ReactNode }) => (
+  <Text fontSize={17} lineHeight={24} color="textPrimary" numberOfLines={1} flexShrink={1}>
+    {children}
+  </Text>
+);
+
+/** Seconds until the shown price is fetched again. */
+const QuoteTimer = ({ updatedAt }: { updatedAt: number }) => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const left = Math.max(0, Math.ceil((updatedAt + QUOTE_REFRESH_MS - now) / 1000));
+  return (
+    <Text fontSize={17} lineHeight={24} color="textSubheading" style={styles.timer}>
+      0:{String(left).padStart(2, '0')}
+    </Text>
+  );
+};
 
 const styles = StyleSheet.create({
   fill: {
@@ -686,85 +864,70 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 24,
-    paddingTop: 30,
+    paddingTop: 20,
+    paddingBottom: 24,
   },
   cards: {
-    gap: 11,
+    gap: 6,
   },
   flip: {
     position: 'absolute',
     alignSelf: 'center',
-    // Straddles the gap between the two 140pt-tall cards.
-    top: 125,
-    width: 39,
-    height: 39,
-    borderRadius: 20,
-    backgroundColor: '#FFC508',
+    // Straddles the gap between the two cards.
+    top: 140 + 3 - 28,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  flipIcon: {
-    width: 22,
-    height: 22,
-  },
-  divider: {
-    marginTop: 32,
-    marginBottom: 16,
+  details: {
+    marginTop: 28,
+    gap: 20,
   },
   rowValue: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     flexShrink: 1,
   },
-  providerIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
+  timer: {
+    fontVariant: ['tabular-nums'],
   },
   chevron: {
     width: 18,
     height: 18,
   },
-  chevronUp: {
-    transform: [{ rotate: '180deg' }],
-  },
-  rateBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#F8FCEB',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rateIcon: {
-    width: 12,
-    height: 12,
-    transform: [{ rotate: '-90deg' }],
+  chevronDown: {
+    transform: [{ rotate: '90deg' }],
   },
   slippageChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
   },
   slippageInput: {
-    minWidth: 52,
+    minWidth: 64,
     padding: 0,
-    fontSize: 14,
+    fontSize: 16,
     ...font('regular'),
     textAlign: 'right',
   },
-  quickChip: {
-    flex: 1,
+  footer: {
+    paddingHorizontal: 24,
+    paddingTop: 12,
   },
-  quickChipInner: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+  provider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingTop: 14,
   },
-  disabled: {
-    opacity: 0.4,
-  },
-  cta: {
-    marginTop: 40,
+  providerIcon: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
   },
 });
 
