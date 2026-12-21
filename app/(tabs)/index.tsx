@@ -1,9 +1,8 @@
 import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
-import { createMoonPayWidgetUrl, isDepositIntentExpired } from '@/src/api/latch-auth';
+import { createMoonPayWidgetUrl } from '@/src/api/latch-auth';
 import HistoryItem from '@/src/components/history/HistoryItem';
 import BuyXLMSheet from '@/src/components/home/BuyXLMSheet';
-import FundWalletSheet from '@/src/components/home/FundWalletSheet';
 import HomeBanners from '@/src/components/home/HomeBanners';
 import PendingApprovalBanner from '@/src/components/home/PendingApprovalBanner';
 import { SetupButton } from '@/src/components/onboarding/SetupChrome';
@@ -14,7 +13,6 @@ import TokenIcon from '@/src/components/shared/TokenIcon';
 import { getNetworkId } from '@/src/constants/config';
 import { useDrawer } from '@/src/context/drawer-context';
 import { useTabBarScroll } from '@/src/context/tab-bar-scroll';
-import { useCreateDepositIntent } from '@/src/hooks/use-deposit';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { usePortfolio, type TokenBalance } from '@/src/hooks/use-portfolio';
 import { priceOf } from '@/src/lib/token-trust';
@@ -159,74 +157,8 @@ const Home = () => {
   const showBalance = !useDashboardPrefsStore((s) => s.balanceHidden);
   const toggleBalance = useDashboardPrefsStore((s) => s.toggleBalance);
   const [fundVisible, setFundVisible] = useState(false);
-  const [receiveVisible, setReceiveVisible] = useState(false);
 
-  const createDepositIntent = useCreateDepositIntent();
-
-  // A minted intent is only usable on the network it was minted against, and
-  // only while it belongs to the account on screen and its TTL hasn't elapsed.
-  // Once any of those fails the memo must not be shown: the relayer sweeps
-  // deposits carrying an expired or unknown memo_id to its recovery address
-  // instead of crediting the user.
-  //
-  // A mutation result outlives a network switch — useMutation's observer holds
-  // the mutation directly, so neither queryClient.clear() nor resetQueries()
-  // drops it — so without the mintedOn check an intent stays "live" after
-  // switching away, and the sheets would hand a provider a pool address nobody
-  // is watching on the network the user is now on.
-  const depositIntent =
-    createDepositIntent.data?.mintedOn === getNetworkId() &&
-    createDepositIntent.data &&
-    createDepositIntent.variables?.smartAccountAddress === smartAccountAddress &&
-    !isDepositIntentExpired(createDepositIntent.data.expires_at)
-      ? createDepositIntent.data
-      : undefined;
-
-  // Mint only when there isn't already a live intent. Re-minting on every Fund
-  // press would orphan a memo the user may have already copied into a sending
-  // wallet — the old intent stays valid until its TTL, but the status sheet
-  // would then be polling the wrong memo_id.
-  //
-  // Whether the active network has a relayer is the backend's call, not a
-  // build-time constant here: it answers 400 "funding is only available on
-  // testnet" when RELAYER_URL_MAINNET is unset, and starts minting the moment
-  // it is — with no new app build. A rejected mint leaves depositIntent
-  // undefined, so the sheets fall back to the direct C-address path exactly as
-  // they did when this was gated client-side.
-  //
-  // Names whichever guard stopped a mint, or null when one should go ahead.
-  // Every early exit below is invisible from the outside — the sheet just opens
-  // with no memo, and one of them (reusing a still-live intent) is correct
-  // behaviour that looks identical to a bug in a network inspector. Without this,
-  // "the deposit endpoint wasn't called" can't be told apart from an unhydrated
-  // store or an in-flight mint.
-  // Carries the address rather than just a boolean so the null check narrows for
-  // the caller — mutate() takes a plain string.
-  const depositMintPlan = (): { address: string } | { skip: string } => {
-    if (!smartAccountAddress) return { skip: 'no smart account address yet' };
-    if (depositIntent) {
-      return {
-        skip: `reusing live intent memo=${depositIntent.memo_id} expires=${depositIntent.expires_at}`,
-      };
-    }
-    if (createDepositIntent.isPending) return { skip: 'a mint is already in flight' };
-    return { address: smartAccountAddress };
-  };
-
-  const ensureDepositIntent = () => {
-    const plan = depositMintPlan();
-    if ('skip' in plan) {
-      if (__DEV__) console.log('[deposit] no mint —', plan.skip);
-      return;
-    }
-    if (__DEV__) console.log('[deposit] minting intent for', plan.address);
-    createDepositIntent.mutate({ smartAccountAddress: plan.address });
-  };
-
-  const openFund = () => {
-    setFundVisible(true);
-    ensureDepositIntent();
-  };
+  const openFund = () => setFundVisible(true);
 
   // The MoonPay link comes from latch-api, which signs it with MoonPay's secret
   // key, picks the sandbox or production host to match, and mints the funding
@@ -760,24 +692,9 @@ const Home = () => {
         onClose={() => setFundVisible(false)}
         onReceive={() => {
           setFundVisible(false);
-          setReceiveVisible(true);
+          router.push('/receive-token?tab=memo');
         }}
         getMoonPayWidgetUrl={getMoonPayWidgetUrl}
-      />
-      <FundWalletSheet
-        visible={receiveVisible}
-        onClose={() => setReceiveVisible(false)}
-        cAddress={smartAccountAddress ?? ''}
-        proxyAddress={depositIntent?.pool_address}
-        memo={depositIntent?.memo_id}
-        memoExpiresAt={depositIntent?.expires_at}
-        // Bypasses depositMintPlan's reuse guard on purpose: the current memo's
-        // deposit failed, so the user needs a new one to send against.
-        onRetry={() => {
-          if (smartAccountAddress && !createDepositIntent.isPending) {
-            createDepositIntent.mutate({ smartAccountAddress });
-          }
-        }}
       />
     </Box>
   );
