@@ -1,4 +1,11 @@
-import { Account, Address, Keypair, Operation, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
+import {
+  Account,
+  Address,
+  Keypair,
+  Operation,
+  TransactionBuilder,
+  xdr,
+} from '@stellar/stellar-sdk';
 
 import { sorobanCall } from '@/src/api/soroban-rpc';
 import {
@@ -80,6 +87,13 @@ function envelope(account: string, nonce: string): string {
   return tx.toEnvelope().toXDR('base64');
 }
 
+/** A transaction the SDK can't decode, as swaps are for SDK 15. */
+function undecodable(account: string, nonce: string): string {
+  const encoded = btoa(`${atob(envelope(account, nonce))}\0\0\0\x16`);
+  expect(() => xdr.TransactionEnvelope.fromXDR(encoded, 'base64')).toThrow();
+  return encoded;
+}
+
 const rpcCall = sorobanCall as jest.Mock;
 interface Network {
   recorded?: boolean;
@@ -148,6 +162,18 @@ describe('sent', () => {
   });
 });
 
+describe('transactions the SDK cannot decode', () => {
+  it('still finds the one that used the approval', async () => {
+    network({ transactions: { swap: undecodable(ACCOUNT, '-42') } });
+    await expect(check()).resolves.toEqual({ outcome: 'sent', hash: 'swap' });
+  });
+
+  it('does not get stuck on someone’s earlier swap', async () => {
+    network({ transactions: { swap: undecodable(ACCOUNT, '7') } });
+    await expect(check()).resolves.toEqual({ outcome: 'not-sent' });
+  });
+});
+
 describe('not sent', () => {
   it('needs the approval expired and no transaction using it', async () => {
     network({ transactions: { other: envelope(ACCOUNT, '7'), theirs: envelope(TOKEN, '-42') } });
@@ -161,6 +187,11 @@ describe('not sent', () => {
     ['the transaction search is behind', { eventsLedger: EXPIRES_AT }],
   ])('is not claimed while %s', async (_, state) => {
     network(state);
+    await expect(check().catch(() => null)).resolves.toBeNull();
+  });
+
+  it('is not claimed when a transaction comes back empty', async () => {
+    network({ transactions: { other: '' } });
     await expect(check().catch(() => null)).resolves.toBeNull();
   });
 
