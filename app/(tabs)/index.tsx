@@ -101,7 +101,7 @@ function TokenRow({
   showBalance: boolean;
   fiatLabel: string;
 }) {
-  const iconUrl = useTokenIcon(token.code, token.issuer);
+  const iconUrl = useTokenIcon(token.code, token.issuer, token.sacContractId);
   const knownName = useTokenName(token.code, token.issuer);
   const name = token.unverified ? 'Unverified token' : knownName;
 
@@ -117,7 +117,7 @@ function TokenRow({
       style={styles.tokenRow}
     >
       <Box borderRadius={16} overflow="hidden">
-        <TokenIcon iconUrl={iconUrl} code={token.code} size={32} />
+        <TokenIcon iconUrl={iconUrl} code={token.code} unverified={token.unverified} size={32} />
       </Box>
       <Box flex={1} gap="xs">
         <Text variant="p6" {...font('medium')} lineHeight={24} letterSpacing={0} color="textPrimary">
@@ -307,6 +307,7 @@ const Home = () => {
         assetType: tx.assetType,
         assetCode: tx.assetCode ?? 'XLM',
         assetIssuer: tx.assetIssuer,
+        assetContract: tx.assetContract,
         createdAt: tx.createdAt,
         direction,
         gAddress: tx.from,

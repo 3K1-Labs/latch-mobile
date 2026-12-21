@@ -30,6 +30,8 @@ interface DashboardPrefsState extends SavedPrefs {
   markSwapped: () => void;
   setTokenVisible: (contractId: string, visible: boolean) => void;
   setQrColor: (color: QrColor) => void;
+  /** On logout: the next wallet on this phone starts with its own choices. */
+  forgetTokenVisibility: () => void;
 }
 
 /** Banners whose wait is over are dropped here, so they return on the next start. */
@@ -98,6 +100,8 @@ export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => 
       save({ tokenVisibility: { ...get().tokenVisibility, [contractId]: visible } }),
 
     setQrColor: (qrColor) => save({ qrColor }),
+
+    forgetTokenVisibility: () => save({ tokenVisibility: {} }),
   };
 });
 

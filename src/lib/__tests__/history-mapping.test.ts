@@ -1,5 +1,5 @@
 import type { HistoryStateChange } from '../../api/wallet-backend';
-import { assetInfoFromSacMap, mapHistoryToPayments } from '../history-mapping';
+import { assetInfoFromIdentities, assetInfoFromSacMap, mapHistoryToPayments } from '../history-mapping';
 
 const ME = 'CME';
 const OTHER = 'COTHER';
@@ -143,5 +143,33 @@ describe('mapHistoryToPayments', () => {
     );
     expect(p.id).toBe('hash1_CUSDC_CREDIT');
     expect(p.type).toBe('unknown');
+  });
+});
+
+describe('assetInfoFromIdentities', () => {
+  const ids = new Map([
+    ['CXLM', { code: 'XLM' }],
+    ['CHELLO', { code: 'HELLO', issuer: 'GISSUER' }],
+    ['CFAKE', { code: 'USDC', custom: true }],
+  ]);
+  const info = assetInfoFromIdentities(ids, sac);
+
+  it('keeps the issuer and contract read from the chain', () => {
+    expect(info('CHELLO')).toEqual({
+      code: 'HELLO',
+      issuer: 'GISSUER',
+      assetType: 'credit_alphanum4',
+      contract: 'CHELLO',
+    });
+    expect(info('CXLM')).toEqual({ assetType: 'native', contract: 'CXLM' });
+  });
+
+  it('keeps the contract of a custom token, so it cannot pass for the real one', () => {
+    expect(info('CFAKE')).toMatchObject({ code: 'USDC', contract: 'CFAKE' });
+    expect(info('CFAKE').issuer).toBeUndefined();
+  });
+
+  it('never calls a token it knows nothing about XLM', () => {
+    expect(info('CNOBODY')).toMatchObject({ code: 'Unknown', contract: 'CNOBODY' });
   });
 });

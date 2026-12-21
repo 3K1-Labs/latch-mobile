@@ -77,3 +77,9 @@ it('remembers the QR colour, and ignores one that no longer exists', async () =>
   await hydrateDashboardPrefs();
   expect(useDashboardPrefsStore.getState().qrColor).toBe('yellow');
 });
+
+it('forgets which tokens to show, for the next wallet on this phone', async () => {
+  useDashboardPrefsStore.getState().setTokenVisible('CSPAM', true);
+  useDashboardPrefsStore.getState().forgetTokenVisibility();
+  expect((await restart()).tokenVisibility).toEqual({});
+});

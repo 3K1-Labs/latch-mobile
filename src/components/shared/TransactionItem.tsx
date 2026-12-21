@@ -13,6 +13,7 @@ interface TransactionItemProps {
     amount: string;
     assetCode?: string;
     assetIssuer?: string;
+    assetContract?: string;
     createdAt?: string;
   };
   walletAddress: string | null;
@@ -43,7 +44,7 @@ function formatTokenAmount(amount: string, assetCode?: string): string {
 
 const TransactionItem = ({ tx, walletAddress }: TransactionItemProps) => {
   const { isDark } = useAppTheme();
-  const iconUrl = useTokenIcon(tx.assetCode, tx.assetIssuer);
+  const iconUrl = useTokenIcon(tx.assetCode ?? 'XLM', tx.assetIssuer, tx.assetContract);
 
   const isSoroban = tx.type === 'invoke_host_function';
   const isSent = !isSoroban && tx.from === walletAddress;

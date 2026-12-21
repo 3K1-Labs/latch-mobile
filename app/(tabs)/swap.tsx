@@ -209,8 +209,8 @@ const Swap = () => {
 
   // Remote token icons from the Soroswap token list (same source as the picker)
   // so a selected token keeps its real logo instead of the local-asset fallback.
-  const fromIconUrl = useTokenIcon(fromToken?.code, fromToken?.issuer);
-  const toIconUrl = useTokenIcon(toToken?.code, toToken?.issuer);
+  const fromIconUrl = useTokenIcon(fromToken?.code, fromToken?.issuer, fromToken?.sacContractId);
+  const toIconUrl = useTokenIcon(toToken?.code, toToken?.issuer, toToken?.sacContractId);
   const fromIcon = fromIconUrl
     ? { uri: fromIconUrl }
     : swapTokenImage(fromToken?.unverified ? undefined : fromToken?.code);

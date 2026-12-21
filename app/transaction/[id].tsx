@@ -95,7 +95,7 @@ const TransactionDetailScreen = () => {
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
   const { isDark } = useAppTheme();
-  const { hash, from, to, amount, createdAt, assetCode, assetIssuer, feeAmount, feeCode } = useLocalSearchParams<{
+  const { hash, from, to, amount, createdAt, assetCode, assetIssuer, assetContract, feeAmount, feeCode } = useLocalSearchParams<{
     id: string;
     hash: string;
     from: string;
@@ -103,13 +103,18 @@ const TransactionDetailScreen = () => {
     amount: string;
     assetCode: string;
     assetIssuer?: string;
+    assetContract?: string;
     createdAt: string;
     feeAmount?: string;
     feeCode?: string;
   }>();
   const code = assetCode || 'XLM';
-  const iconUrl = useTokenIcon(code, assetIssuer);
-  const verified = useIsVerifiedToken({ code, issuer: assetIssuer });
+  const iconUrl = useTokenIcon(code, assetIssuer || undefined, assetContract || undefined);
+  const verified = useIsVerifiedToken({
+    code,
+    issuer: assetIssuer || undefined,
+    sacContractId: assetContract || undefined,
+  });
   const { data: prices } = usePrices();
   const { formatToken } = useDisplayFiat();
 
@@ -134,7 +139,7 @@ const TransactionDetailScreen = () => {
     ? formatToken(fee, prices?.[feeSymbol]?.price, { approx: false }).text
     : null;
 
-  const priced = (!assetIssuer || verified) && !!prices?.[code]?.price;
+  const priced = verified && !!prices?.[code]?.price;
   const fiat = priced ? formatToken(amount || '0', prices[code].price).text : null;
 
   const [slide] = useState(() => new Animated.Value(1));
@@ -197,7 +202,7 @@ const TransactionDetailScreen = () => {
         >
           <Box alignItems="center" gap="m">
             <Box width={64} height={64} borderRadius={32} overflow="hidden">
-              <TokenIcon iconUrl={iconUrl} code={code} size={64} />
+              <TokenIcon iconUrl={iconUrl} code={code} unverified={!verified} size={64} />
             </Box>
             <Box alignItems="center">
               <Box flexDirection="row" alignItems="flex-end">

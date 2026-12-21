@@ -23,12 +23,12 @@ import {
 } from '../constants/config';
 import { fetchAccountHistory, GraphQLError } from '../api/wallet-backend';
 import { getWellKnownTokens } from '../constants/known-tokens';
-import { assetInfoFromSacMap, mapHistoryToPayments } from '../lib/history-mapping';
+import { assetInfoFromIdentities, mapHistoryToPayments } from '../lib/history-mapping';
 import { FEE_EVENT, foldNetworkFees, parseFeeEvent } from '../lib/network-fee';
 import { withoutHiddenPayments } from '../lib/hidden-tokens';
 import { writeSnapshot } from '../lib/dashboard-snapshot';
 import { sorobanRpc } from '../lib/soroban-rpc';
-import { identifyTokens } from '../lib/token-identity';
+import { identifyTokens, knownTokens, type TokenIdentity } from '../lib/token-identity';
 import { rememberSacTransfers, sacPaymentKey } from '../lib/sac-transfer-cache';
 import { ensureWalletSession, reSignInWallet } from '../lib/wallet-auth';
 import { useDashboardPrefsStore } from '../store/dashboard-prefs';
@@ -63,6 +63,11 @@ export interface StellarPayment {
   assetCode?: string;
   /** Absent for XLM, custom tokens, and rows saved before this was recorded. */
   assetIssuer?: string;
+  /**
+   * The token contract that moved, where it was read from the chain. The only
+   * way to tell a custom contract calling itself USDC or XLM from the real one.
+   */
+  assetContract?: string;
   createdAt: string;
   /** This row is the wallet paying its network fee, not a payment to someone. */
   isNetworkFee?: boolean;
@@ -496,7 +501,11 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
   }
 
   const raw = [...incoming, ...outgoing];
-  const identities = await identifyTokens(raw.map((event) => event.contractId));
+  const contractIds = raw.map((event) => event.contractId);
+  // One slow lookup must not fail all of Activity: go with the tokens already
+  // known. A transfer of a new one is picked up by a later fetch, since saved
+  // history only ever grows (sac-transfer-cache.ts).
+  const identities = await identifyTokens(contractIds).catch(() => knownTokens(contractIds));
   // Transactions this account really paid in, which takes its own approval.
   const approvedTxs = new Set(
     outgoing
@@ -531,9 +540,12 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
 
       const token = identities.get(event.contractId);
       if (!token) return null;
-      // A custom contract can announce transfers that never happened. Only show
-      // one in a transaction this account really paid in, such as a swap.
-      if (token.custom && !approvedTxs.has(event.txHash)) return null;
+      // A custom contract can announce transfers that never happened, so it may
+      // only show a payment out of this account in a transaction the account
+      // really paid in, such as a swap. One coming in is kept, and Activity hides
+      // it unless the token is trusted or the person chose to show it
+      // (withoutHiddenPayments).
+      if (token.custom && !approvedTxs.has(event.txHash) && to !== cAddress) return null;
 
       return {
         id: event.id ?? event.txHash,
@@ -546,6 +558,7 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
         assetType: token.issuer || token.custom ? 'credit_alphanum4' : 'native',
         assetCode: token.issuer || token.custom ? token.code : undefined,
         assetIssuer: token.issuer,
+        assetContract: event.contractId,
         // No timestamp: leave empty (shown under "Unknown") rather than claim it happened now.
         createdAt: event.ledgerClosedAt ?? '',
         isNetworkFee: from === cAddress && fees.has(`${event.txHash}|${to}`),
@@ -738,16 +751,28 @@ export async function fetchStellarPaymentsViaWalletBackend(
   account: WalletAccount,
   cAddress: string,
 ): Promise<StellarPayment[]> {
-  const assetInfo = assetInfoFromSacMap(getSacContractInfo());
-  const payments: StellarPayment[] = [];
-
+  const edges: Parameters<typeof mapHistoryToPayments>[0] = [];
   let cursor: string | undefined;
   for (let page = 0; page < WB_HISTORY_MAX_PAGES; page++) {
     const conn = await fetchWalletBackendHistoryPage(account, cAddress, cursor);
-    payments.push(...mapHistoryToPayments(conn.edges, cAddress, assetInfo));
+    edges.push(...conn.edges);
     if (!conn.pageInfo.hasNextPage || !conn.pageInfo.endCursor) break;
     cursor = conn.pageInfo.endCursor;
   }
+
+  // Read each token from the chain, as the RPC scan does, so spam can be told
+  // from the real thing and hidden here too.
+  const tokenIds = [
+    ...new Set(edges.map(({ node }) => node.tokenId).filter((id): id is string => !!id)),
+  ];
+  const identities: Map<string, TokenIdentity> = await identifyTokens(tokenIds).catch(() =>
+    knownTokens(tokenIds),
+  );
+  const payments = mapHistoryToPayments(
+    edges,
+    cAddress,
+    assetInfoFromIdentities(identities, getSacContractInfo()),
+  );
 
   const sorted = payments.sort(
     (a, b) => timeOf(b) - timeOf(a),

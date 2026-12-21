@@ -1,4 +1,4 @@
-import { Keypair } from '@stellar/stellar-sdk';
+import { Keypair, StrKey } from '@stellar/stellar-sdk';
 import { mergeLists, type TokenMap } from '../../api/token-list';
 import { splitHiddenTokens, tokenContractId, withoutHiddenPayments } from '../hidden-tokens';
 
@@ -43,4 +43,21 @@ it('counts only the hand-checked lists as curated', () => {
   const map = mergeLists([top50, [{ code: 'REAL', issuer, icon: 'c' }]]);
   expect(map[`SPAM:${issuer}`].curated).toBe(false);
   expect(map[`REAL:${issuer}`].curated).toBe(true);
+});
+
+it('hides nothing until a token list has loaded, so real tokens are never lost', () => {
+  const rows = [{ txType: 'receive', assetCode: 'AQUA', assetIssuer: issuer }];
+  expect(withoutHiddenPayments(rows, undefined, {}, [])).toEqual(rows);
+});
+
+it('hides a custom contract calling itself USDC, but not one on a hand-checked list', () => {
+  const fake = StrKey.encodeContract(Buffer.alloc(32, 9));
+  const listed = StrKey.encodeContract(Buffer.alloc(32, 7));
+  const list: TokenMap = {
+    'BLND:': { code: 'BLND', issuer: '', contract: listed, icon: 'x', curated: true },
+  };
+  const fakeUsdc = { txType: 'receive', assetCode: 'USDC', assetContract: fake };
+  const fakeXlm = { txType: 'receive', assetContract: fake };
+  const blend = { txType: 'receive', assetCode: 'BLND', assetContract: listed };
+  expect(withoutHiddenPayments([fakeUsdc, fakeXlm, blend], list, {}, [])).toEqual([blend]);
 });

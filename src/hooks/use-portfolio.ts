@@ -426,9 +426,15 @@ export function usePortfolio(
   }, [cAddress, data, isPlaceholderData]);
 
   const visibility = useDashboardPrefsStore((s) => s.tokenVisibility);
+  // Until a token list has loaded, real tokens can't be told from spam, so
+  // nothing is hidden: hiding them would leave them in neither list. They show
+  // without a price or logo meanwhile (see `unverified`).
   const { visible, hidden } = useMemo(
-    () => splitHiddenTokens(data ?? [], visibility, trackedTokens),
-    [data, visibility, trackedTokens],
+    () =>
+      tokenList
+        ? splitHiddenTokens(data ?? [], visibility, trackedTokens)
+        : { visible: data ?? [], hidden: NO_BALANCES },
+    [data, tokenList, visibility, trackedTokens],
   );
 
   return {
@@ -436,8 +442,7 @@ export function usePortfolio(
     refetch,
     /** Every screen gets this list, so a hidden token can't turn up in one of them. */
     data: data && visible,
-    /** Empty until a token list has loaded, or real tokens would be counted too. */
-    hiddenTokens: tokenList ? hidden : NO_BALANCES,
+    hiddenTokens: hidden,
     /** When showing the persisted snapshot, when it was captured — else null. */
     snapshotAt: isPlaceholderData ? (snapshot?.updatedAt ?? null) : null,
   };
