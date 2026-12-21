@@ -42,6 +42,7 @@ import {
 import { createLogger } from '@/src/lib/logger';
 import { deviceFromPairingResponse } from '@/src/lib/pairing-context';
 import { PasskeyProvisionError } from '@/src/lib/provision-passkey';
+import { handlePasskeyStop } from '@/src/store/missing-passkey';
 import { Device, useWalletStore } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
 import { summarizeError } from '@/src/utils/summarize-error';
@@ -150,6 +151,10 @@ export default function AddBackupSigner() {
       }
       if (err instanceof PasskeyProvisionError && err.kind === 'cancelled') {
         setStep({ kind: 'name' }); // the user backed out of the OS sheet — not an error worth showing
+        return;
+      }
+      if (handlePasskeyStop(err)) {
+        setStep({ kind: 'name' });
         return;
       }
       setStep({ kind: 'error', message: err instanceof Error ? err.message : String(err) });

@@ -98,6 +98,53 @@ describe('updateAccountDevicesAt', () => {
   });
 });
 
+describe('setAccountPasskey', () => {
+  const OLD = `04${'11'.repeat(64)}`;
+  const NEW = `04${'22'.repeat(64)}`;
+  const device = (keyDataHex: string, isLocal: boolean): Device => ({
+    signerKey: `webauthn:${keyDataHex}`,
+    label: isLocal ? 'This Device' : 'My tablet',
+    kind: 'webauthn',
+    keyDataHex,
+    onChainSignerId: 1,
+    isLocal,
+    isBackupSigner: isLocal ? undefined : true,
+    pairedAt: '2024-01-01T00:00:00.000Z',
+  });
+
+  it('moves this phone to the new passkey and keeps the picture and other accounts', async () => {
+    const other = baseAccount({ name: 'Other', publicKeyHex: OLD, credentialId: 'aaaa' });
+    useWalletStore.setState({
+      accounts: [
+        other,
+        baseAccount({
+          publicKeyHex: OLD,
+          credentialId: 'aaaa',
+          devices: [device(`${OLD}aaaa`, true), device(`${NEW}bbbb`, false)],
+        }),
+      ],
+      avatars: { [OLD]: 'picture' },
+    });
+
+    await useWalletStore
+      .getState()
+      .setAccountPasskey(1, { credentialId: 'bbbb', keyDataHex: `${NEW}bbbb` });
+
+    const { accounts, avatars } = useWalletStore.getState();
+    expect(accounts[0]).toEqual(other);
+    expect(accounts[1]).toMatchObject({ publicKeyHex: NEW, credentialId: 'bbbb' });
+    const [oldDevice, newDevice] = accounts[1].devices!;
+    expect(newDevice).toMatchObject({ isLocal: true, label: 'My tablet' });
+    expect(newDevice.isBackupSigner).toBeUndefined();
+    expect(oldDevice).toMatchObject({
+      isLocal: false,
+      isBackupSigner: true,
+      label: 'Previous passkey',
+    });
+    expect(avatars[NEW]).toBe('picture');
+  });
+});
+
 describe('syncSignersFromChain', () => {
   it('keeps a pending-removal device that is already gone on-chain', async () => {
     const pubHex = 'aa'.repeat(32);

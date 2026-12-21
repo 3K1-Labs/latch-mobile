@@ -24,6 +24,7 @@ import {
   signChallengePasskey,
 } from '@/src/lib/pairing-payload';
 import { restoreStellarWallet } from '@/src/lib/seed-wallet';
+import { handlePasskeyStop } from '@/src/store/missing-passkey';
 import { SECURE_KEYS, useWalletStore } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
 import { useAppTheme } from '@/src/theme/ThemeContext';
@@ -72,6 +73,10 @@ export default function PairEnterCode() {
 
       setStage({ kind: 'success' });
     } catch (err) {
+      if (handlePasskeyStop(err)) {
+        setStage({ kind: 'input' });
+        return;
+      }
       const msg =
         err instanceof ApiError
           ? `${err.code}: ${err.message}`

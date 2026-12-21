@@ -16,9 +16,11 @@ import * as crypto from 'crypto';
 import * as SecureStore from 'expo-secure-store';
 import { Passkey } from 'react-native-passkey';
 import { b64uEncode } from '../base64url';
+import { findPasskeyMissing, isPasskeyCancelled } from '../passkey-failure';
 import {
   getStoredPrivateKeyHex,
   redeployWithCurrentKey,
+  rememberPasskeyOnOtherDevice,
   signWithStoredPasskeyAtIndex,
   storePasskeyCredentialAtIndex,
   storePlatformPasskeyCredentialAtIndex,
@@ -52,6 +54,7 @@ jest.mock('react-native-passkey', () => ({
   Passkey: {
     create: jest.fn(),
     get: jest.fn(),
+    getImmediate: jest.fn(),
     isSupported: jest.fn(() => true),
   },
 }));
@@ -101,6 +104,7 @@ describe('platform passkey routing in passkey-webauthn.ts', () => {
       'latch_passkey_requires_biometric',
       'latch_passkey_kind',
       'latch_passkey_rp_id',
+      'latch_passkeys_on_other_device',
     ];
     await Promise.all(keys.map((k) => SecureStore.deleteItemAsync(k)));
   });
@@ -145,7 +149,7 @@ describe('platform passkey routing in passkey-webauthn.ts', () => {
     const payload = Buffer.from('auth digest bytes stand-in');
     const derSignature = crypto.sign('sha256', payload, privateKey);
 
-    (Passkey.get as jest.Mock).mockResolvedValue({
+    (Passkey.getImmediate as jest.Mock).mockResolvedValue({
       id: 'aabbcc',
       response: {
         authenticatorData: b64uEncode(new Uint8Array([1, 2, 3])),
@@ -164,7 +168,7 @@ describe('platform passkey routing in passkey-webauthn.ts', () => {
     expect(returnedKeyDataHex).toBe(keyDataHex);
     expect(sig.signature.length).toBe(64);
     // allowCredentials was restricted to this device's stored credential id.
-    expect((Passkey.get as jest.Mock).mock.calls[0][0].allowCredentials).toEqual([
+    expect((Passkey.getImmediate as jest.Mock).mock.calls[0][0].allowCredentials).toEqual([
       { type: 'public-key', id: b64uEncode(Buffer.from('aabbcc', 'hex')) },
     ]);
   });
@@ -186,7 +190,7 @@ describe('platform passkey routing in passkey-webauthn.ts', () => {
 
     // The doomed ceremony must not be raised at all — a passkey sheet the user
     // cannot satisfy is worse than an error that says what to do.
-    expect(Passkey.get as jest.Mock).not.toHaveBeenCalled();
+    expect(Passkey.getImmediate as jest.Mock).not.toHaveBeenCalled();
   });
 
   it('signWithStoredPasskeyAtIndex stamps the RP on a credential stored before it was recorded', async () => {
@@ -197,7 +201,7 @@ describe('platform passkey routing in passkey-webauthn.ts', () => {
 
     const { privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
     const derSignature = crypto.sign('sha256', Buffer.from('payload'), privateKey);
-    (Passkey.get as jest.Mock).mockResolvedValue({
+    (Passkey.getImmediate as jest.Mock).mockResolvedValue({
       id: 'aabbcc',
       response: {
         authenticatorData: b64uEncode(new Uint8Array([1, 2, 3])),
@@ -210,6 +214,64 @@ describe('platform passkey routing in passkey-webauthn.ts', () => {
 
     // The ceremony succeeded, which proves which RP this credential answers to.
     expect(await SecureStore.getItemAsync('latch_passkey_rp_id')).toBe('michaelesenwa.me');
+  });
+
+  describe('when the passkey is not on this phone', () => {
+    const digest = new Uint8Array(32).fill(7);
+    const credential = { credentialId: 'aabbcc', keyDataHex: '04' + '77'.repeat(64) + 'aabbcc' };
+    const signed = () => {
+      const { privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+      return {
+        id: 'aabbcc',
+        response: {
+          authenticatorData: b64uEncode(new Uint8Array([1])),
+          clientDataJSON: b64uEncode(new Uint8Array([2])),
+          signature: b64uEncode(crypto.sign('sha256', Buffer.from('x'), privateKey)),
+        },
+      };
+    };
+
+    it('says which account is missing its passkey, and is not a cancel', async () => {
+      await storePlatformPasskeyCredentialAtIndex(credential, 2, 'latch.finance');
+      (Passkey.getImmediate as jest.Mock).mockRejectedValue({ error: 'NoCredentials' });
+
+      const err = await signWithStoredPasskeyAtIndex(2, digest, 'latch.finance').catch((e) => e);
+
+      expect(findPasskeyMissing(err)?.listIndex).toBe(2);
+      expect(isPasskeyCancelled(err)).toBe(false);
+    });
+
+    it('still treats closing the prompt as a cancel', async () => {
+      await storePlatformPasskeyCredentialAtIndex(credential, 0, 'latch.finance');
+      (Passkey.getImmediate as jest.Mock).mockRejectedValue({ error: 'UserCancelled' });
+
+      const err = await signWithStoredPasskeyAtIndex(0, digest, 'latch.finance').catch((e) => e);
+
+      expect(findPasskeyMissing(err)).toBeNull();
+      expect(isPasskeyCancelled(err)).toBe(true);
+    });
+
+    it('keeps the QR option for a passkey known to be on another device', async () => {
+      await storePlatformPasskeyCredentialAtIndex(credential, 0, 'latch.finance');
+      await rememberPasskeyOnOtherDevice('aabbcc');
+      (Passkey.get as jest.Mock).mockResolvedValue(signed());
+
+      await signWithStoredPasskeyAtIndex(0, digest, 'latch.finance');
+
+      expect(Passkey.get).toHaveBeenCalledTimes(1);
+      expect(Passkey.getImmediate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the QR option while an account is being created', async () => {
+      await storePlatformPasskeyCredentialAtIndex(credential, 0, 'latch.finance');
+      (Passkey.get as jest.Mock).mockResolvedValue(signed());
+
+      await signWithStoredPasskeyAtIndex(0, digest, 'latch.finance', undefined, {
+        allowOtherDevice: true,
+      });
+
+      expect(Passkey.getImmediate).not.toHaveBeenCalled();
+    });
   });
 
   it('getStoredPrivateKeyHex throws PASSKEY_IS_PLATFORM for a platform-kind credential', async () => {

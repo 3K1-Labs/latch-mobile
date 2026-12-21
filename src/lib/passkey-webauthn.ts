@@ -29,7 +29,7 @@ import { hashSorobanAuthPayload } from './soroban-auth-payload';
 
 import { createLogger } from './logger';
 import { b64uDecode, b64uEncode } from './base64url';
-import { describePasskeyFailure } from './passkey-failure';
+import { describePasskeyFailure, PasskeyMissingError } from './passkey-failure';
 
 // Moved to ./base64url so pure consumers need not import this module (it
 // reaches SecureStore and the wallet store); re-exported so existing callers
@@ -197,6 +197,25 @@ export async function storePlatformPasskeyCredentialAtIndex(
   await SecureStore.setItemAsync(keys.rpId, rpId);
 }
 
+// Passkeys that live on another device and are used here by scanning a QR code.
+// Signing must leave the QR option open for these, or they'd always look missing.
+const ON_OTHER_DEVICE_KEY = 'latch_passkeys_on_other_device';
+
+async function passkeysOnOtherDevice(): Promise<string[]> {
+  try {
+    const saved = JSON.parse((await SecureStore.getItemAsync(ON_OTHER_DEVICE_KEY)) ?? '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function rememberPasskeyOnOtherDevice(credentialId: string): Promise<void> {
+  const known = await passkeysOnOtherDevice();
+  if (known.includes(credentialId)) return;
+  await SecureStore.setItemAsync(ON_OTHER_DEVICE_KEY, JSON.stringify([...known, credentialId]));
+}
+
 // ─── Signing ──────────────────────────────────────────────────────────────────
 
 export interface PasskeySignature {
@@ -336,6 +355,8 @@ export async function signWithStoredPasskeyAtIndex(
   authDigest: Uint8Array,
   rpId: string,
   promptMsg = 'Authenticate to sign this transaction',
+  /** For a passkey made moments ago, which may have been saved to another device. */
+  { allowOtherDevice = false }: { allowOtherDevice?: boolean } = {},
 ): Promise<{ sig: PasskeySignature; keyDataHex: string }> {
   const keys = getPasskeyStorageKeys(listIndex);
 
@@ -367,14 +388,22 @@ export async function signWithStoredPasskeyAtIndex(
     // consumer of this file (e.g. pairing-payload.ts imports it in a pure,
     // testable context) unless a platform passkey is actually being signed with.
     const { signWithPlatformPasskey } = await import('./platform-passkey');
+    const onlyOnThisPhone =
+      !!credentialId &&
+      !allowOtherDevice &&
+      !(await passkeysOnOtherDevice()).includes(credentialId);
     let sig;
     try {
       sig = await signWithPlatformPasskey({
         rpId,
         challenge: authDigest,
         allowCredentialIdHex: credentialId ?? undefined,
+        onlyOnThisPhone,
       });
     } catch (err) {
+      if ((err as { error?: string })?.error === 'NoCredentials') {
+        throw new PasskeyMissingError(listIndex, err);
+      }
       // Until now only the creation path in provision-passkey.ts translated
       // these, so the single most common Android passkey failure reached users
       // as the raw native string ("User canceled the selector") — a message

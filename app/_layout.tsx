@@ -115,6 +115,11 @@ function RootLayoutContent() {
           name="transaction/[id]"
           options={{ presentation: 'transparentModal', animation: 'fade' }}
         />
+        {/* Over whichever screen needed an approval (see src/store/missing-passkey.ts). */}
+        <Stack.Screen
+          name="missing-passkey"
+          options={{ presentation: 'transparentModal', animation: 'fade' }}
+        />
         <Stack.Screen name="add-device" options={{ presentation: 'modal' }} />
         {/*
           gestureEnabled: false on both — each renders a ScrollView (added to

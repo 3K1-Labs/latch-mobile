@@ -27,6 +27,7 @@ import {
 } from '@/src/lib/cosign-transport';
 import { formatTimeRemaining, isExpiringSoon } from '@/src/lib/expiry';
 import { friendlyTxError } from '@/src/lib/tx-errors';
+import { handlePasskeyStop } from '@/src/store/missing-passkey';
 import { Theme } from '@/src/theme/theme';
 import { useAppTheme } from '@/src/theme/ThemeContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -108,6 +109,7 @@ export default function PendingApproval() {
         Alert.alert('Approved — broadcast failed', outcome.submitError);
       }
     } catch (err) {
+      if (handlePasskeyStop(err, { shared: true })) return;
       Alert.alert('Could not approve', friendlyTxError(err));
     } finally {
       setBusyId(null);
@@ -121,6 +123,7 @@ export default function PendingApproval() {
       await invalidate();
       Alert.alert('Broadcast sent', `Submitted ${hash.slice(0, 10)}…`);
     } catch (err) {
+      if (handlePasskeyStop(err, { shared: true })) return;
       Alert.alert('Could not broadcast', friendlyTxError(err));
     } finally {
       setBusyId(null);

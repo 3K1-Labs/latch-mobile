@@ -184,7 +184,13 @@ async function signNonceWithPasskey(
   nonceBytes: Uint8Array,
 ): Promise<{ signature: string; authenticatorData: string; clientDataJSON: string }> {
   const listIndex = await findPasskeyListIndex(credentialId);
-  const { sig } = await signWithStoredPasskeyAtIndex(listIndex, nonceBytes, PASSKEY_RP_ID);
+  const { sig } = await signWithStoredPasskeyAtIndex(
+    listIndex,
+    nonceBytes,
+    PASSKEY_RP_ID,
+    undefined,
+    { allowOtherDevice: true },
+  );
   return {
     signature: bytesToB64(compactSigToDER(sig.signature)),
     authenticatorData: bytesToB64(sig.authenticatorData),

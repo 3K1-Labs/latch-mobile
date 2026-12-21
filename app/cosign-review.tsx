@@ -43,6 +43,7 @@ import {
 } from '@/src/lib/cosign-transport';
 import { assetCodeForSac } from '@/src/lib/sac-asset-code';
 import { friendlyTxError } from '@/src/lib/tx-errors';
+import { handlePasskeyStop } from '@/src/store/missing-passkey';
 import { useSignerNicknames } from '@/src/store/signer-nicknames';
 import { Theme } from '@/src/theme/theme';
 import { useAppTheme } from '@/src/theme/ThemeContext';
@@ -317,6 +318,7 @@ const CosignReview = () => {
       if (outcome.submitError) setError(outcome.submitError);
     } catch (e) {
       console.log({ e });
+      if (handlePasskeyStop(e, { shared: true })) return;
       setError(friendlyTxError(e));
     } finally {
       setBusy(false);
@@ -338,6 +340,7 @@ const CosignReview = () => {
       goToSuccess(packet, hash);
     } catch (e) {
       console.log({ submit: e });
+      if (handlePasskeyStop(e, { shared: true })) return;
       setError(friendlyTxError(e));
     } finally {
       setBusy(false);
