@@ -31,15 +31,20 @@ export function useIsVerifiedToken(token: {
   return isVerifiedToken(token, data);
 }
 
-export function useTokenIcon(code?: string, issuer?: string): string | null {
+export function useTokenIcon(
+  code?: string,
+  issuer?: string,
+  sacContractId?: string,
+): string | null {
   const { data } = useTokenList();
   if (!code) return null;
 
   const codeKey = code.toUpperCase();
 
-  // A lookalike must not wear the real token's logo. Pass TokenIcon the code and
-  // it shows the first letter instead.
-  if (issuer && !isVerifiedToken({ code, issuer }, data)) return null;
+  // A lookalike must not wear the real token's logo, whether it copies an
+  // asset's code or a contract calls itself USDC. Pass TokenIcon the code and
+  // `unverified`, and it shows the first letter instead.
+  if (!isVerifiedToken({ code, issuer, sacContractId }, data)) return null;
 
   // XLM uses the bundled stellar.png — returning null lets TokenIcon use its local fallback.
   if (codeKey === 'XLM') return null;

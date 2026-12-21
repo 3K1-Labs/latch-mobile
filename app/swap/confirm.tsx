@@ -60,17 +60,17 @@ const ConfirmSwap = () => {
   const fromVerified = useIsVerifiedToken({
     code: params.fromCode,
     issuer: params.fromIssuer || undefined,
-    sacContractId: params.fromCode === 'XLM' ? undefined : params.fromSacId,
+    sacContractId: params.fromSacId || undefined,
   });
   const toVerified = useIsVerifiedToken({
     code: params.toCode,
     issuer: params.toIssuer || undefined,
-    sacContractId: params.toCode === 'XLM' ? undefined : params.toSacId,
+    sacContractId: params.toSacId || undefined,
   });
   const fromPrice = fromVerified ? prices?.[params.fromCode]?.price : undefined;
   const toPrice = toVerified ? prices?.[params.toCode]?.price : undefined;
-  const fromIconUrl = useTokenIcon(params.fromCode, params.fromIssuer || undefined);
-  const toIconUrl = useTokenIcon(params.toCode, params.toIssuer || undefined);
+  const fromIconUrl = useTokenIcon(params.fromCode, params.fromIssuer || undefined, params.fromSacId || undefined);
+  const toIconUrl = useTokenIcon(params.toCode, params.toIssuer || undefined, params.toSacId || undefined);
   const fromIcon = fromIconUrl ? { uri: fromIconUrl } : swapTokenImage(fromVerified ? params.fromCode : undefined);
   const toIcon = toIconUrl ? { uri: toIconUrl } : swapTokenImage(toVerified ? params.toCode : undefined);
 

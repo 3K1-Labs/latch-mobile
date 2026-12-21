@@ -88,31 +88,47 @@ export async function findReceivedTokens(cAddress: string): Promise<TokenConfig[
 
   while (start <= latest) {
     const end = Math.min(start + chunk, latest + 1); // exclusive
-    const resp = await sorobanRpc('getEvents', {
+    const first = await sorobanRpc('getEvents', {
       startLedger: start,
       endLedger: end,
       filters,
       pagination: { limit: EVENTS_PER_CALL },
     });
-    if (resp?.error || !resp?.result) {
+    if (first?.error || !first?.result) {
       if (chunk <= MIN_CHUNK_LEDGERS) {
-        throw new Error(`getEvents: ${resp?.error?.message ?? 'no result'}`);
+        throw new Error(`getEvents: ${first?.error?.message ?? 'no result'}`);
       }
       chunk = Math.max(MIN_CHUNK_LEDGERS, Math.floor(chunk / 2));
       continue;
     }
 
-    const events: { contractId: string; ledger: number }[] = resp.result.events ?? [];
-    // A full page may have stopped early: carry on from its last ledger.
-    const last = events[events.length - 1]?.ledger;
-    scannedTo = events.length >= EVENTS_PER_CALL && last > start ? last - 1 : end - 1;
-    start = scannedTo + 1;
+    // A full page means there may be more in this range: follow the RPC's cursor
+    // to the end of it, so no ledger is ever skipped however busy it was. The RPC
+    // won't take a range with a cursor, so stop at the first event past it.
+    const contractIds = new Set<string>();
+    let page = first.result;
+    for (;;) {
+      const events: { contractId: string; ledger: number }[] = page.events ?? [];
+      const inRange = events.filter((e) => e.ledger < end);
+      for (const e of inRange) contractIds.add(e.contractId);
+      if (events.length < EVENTS_PER_CALL || inRange.length < events.length || !page.cursor) break;
+      const next = await sorobanRpc('getEvents', {
+        filters,
+        pagination: { cursor: page.cursor, limit: EVENTS_PER_CALL },
+      });
+      if (next?.error || !next?.result) {
+        throw new Error(`getEvents: ${next?.error?.message ?? 'no result'}`);
+      }
+      page = next.result;
+    }
 
-    const identities = await identifyTokens(events.map((e) => e.contractId));
+    const identities = await identifyTokens([...contractIds]);
     for (const [sacContractId, { code, issuer, custom }] of identities) {
       if (custom || !issuer || tokens.some((t) => t.sacContractId === sacContractId)) continue;
       tokens = [...tokens, { code, issuer, sacContractId, name: code }];
     }
+    scannedTo = end - 1;
+    start = end;
     // Saved as it goes, so an interrupted first scan picks up where it stopped.
     await AsyncStorage.setItem(key, JSON.stringify({ tokens, scannedTo })).catch(() => {});
   }

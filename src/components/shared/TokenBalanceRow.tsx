@@ -20,7 +20,7 @@ interface Props {
 /** Token card used by the Select Token lists (swap and send). */
 const TokenBalanceRow = ({ token, price, disabled = false, onPress }: Props) => {
   const theme = useTheme<Theme>();
-  const iconUrl = useTokenIcon(token.code, token.issuer);
+  const iconUrl = useTokenIcon(token.code, token.issuer, token.sacContractId);
   const { formatToken, formatUsdValue } = useDisplayFiat();
   const amount = parseFloat(token.amount).toLocaleString('en-US', {
     maximumFractionDigits: 7,
@@ -41,7 +41,7 @@ const TokenBalanceRow = ({ token, price, disabled = false, onPress }: Props) => 
         style={styles.row}
       >
         <Box width={40} height={40} borderRadius={20} overflow="hidden">
-          <TokenIcon iconUrl={iconUrl} code={token.code} size={40} />
+          <TokenIcon iconUrl={iconUrl} code={token.code} unverified={token.unverified} size={40} />
         </Box>
         <Box flex={1} style={styles.textCol}>
           <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textPrimary">

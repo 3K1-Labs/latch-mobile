@@ -26,6 +26,8 @@ interface DashboardPrefsState extends SavedPrefs {
   closeBanner: (id: string, options?: { forGood?: boolean }) => void;
   markSwapped: () => void;
   setTokenVisible: (contractId: string, visible: boolean) => void;
+  /** On logout: the next wallet on this phone starts with its own choices. */
+  forgetTokenVisibility: () => void;
 }
 
 /** Banners whose wait is over are dropped here, so they return on the next start. */
@@ -90,6 +92,8 @@ export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => 
 
     setTokenVisible: (contractId, visible) =>
       save({ tokenVisibility: { ...get().tokenVisibility, [contractId]: visible } }),
+
+    forgetTokenVisibility: () => save({ tokenVisibility: {} }),
   };
 });
 

@@ -1,6 +1,6 @@
 import { font } from '@/src/theme/fonts';
 import { StellarPayment } from '@/src/hooks/use-stellar-transactions';
-import { useTokenIcon } from '@/src/hooks/use-token-list';
+import { useIsVerifiedToken, useTokenIcon } from '@/src/hooks/use-token-list';
 import { useNow } from '@/src/hooks/use-now';
 import { formatRelativeTime, shortenAddress } from '@/src/utils';
 import { formatTokenAmount } from '@/src/utils/format-amount';
@@ -26,7 +26,12 @@ const HistoryItem = ({
   /** Covers the amount while the dashboard's balances are hidden. */
   hideAmount?: boolean;
 }) => {
-  const iconUrl = useTokenIcon(item.assetCode, item.assetIssuer);
+  const iconUrl = useTokenIcon(item.assetCode ?? 'XLM', item.assetIssuer, item.assetContract);
+  const verified = useIsVerifiedToken({
+    code: item.assetCode ?? 'XLM',
+    issuer: item.assetIssuer,
+    sacContractId: item.assetContract,
+  });
   const now = useNow(60_000);
 
   const isSent = item.txType === 'send' || (item.txType === 'unknown' && item.from === smartAccountAddress);
@@ -63,7 +68,7 @@ const HistoryItem = ({
     <TouchableOpacity activeOpacity={0.7} onPress={() => handleRowPress(item)}>
       <Box flexDirection="row" alignItems="center" gap="sm" borderRadius={16} style={styles.row}>
         <Box width={32} height={32} borderRadius={16} overflow="hidden">
-          <TokenIcon iconUrl={iconUrl} code={item.assetCode} size={32} />
+          <TokenIcon iconUrl={iconUrl} code={item.assetCode} unverified={!verified} size={32} />
         </Box>
         <Box flex={1} gap="xs">
           <Box flexDirection="row" alignItems="center" gap="s">

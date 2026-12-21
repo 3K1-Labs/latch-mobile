@@ -68,3 +68,9 @@ it('remembers which unverified tokens to show', async () => {
   useDashboardPrefsStore.getState().setTokenVisible('CTOKEN', true);
   expect((await restart()).tokenVisibility).toEqual({ CTOKEN: true });
 });
+
+it('forgets which tokens to show, for the next wallet on this phone', async () => {
+  useDashboardPrefsStore.getState().setTokenVisible('CSPAM', true);
+  useDashboardPrefsStore.getState().forgetTokenVisibility();
+  expect((await restart()).tokenVisibility).toEqual({});
+});

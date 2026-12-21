@@ -26,11 +26,17 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { ACTIVE_NETWORK } from '@/src/constants/config';
+import { ACTIVE_NETWORK, HORIZON_URL } from '@/src/constants/config';
+import { getWellKnownTokens } from '@/src/constants/known-tokens';
 import type { StellarPayment } from '@/src/hooks/use-stellar-transactions';
+import { useDashboardPrefsStore } from '../store/dashboard-prefs';
 import { clearReceivedTokens } from './received-tokens';
 
-const SAC_TRANSFER_CACHE_KEY = 'latch.sacTransfers.v1';
+// v1 rows were saved before tokens were read from the chain, when every
+// unknown token was called XLM. They are checked once and moved to v2.
+const SAC_TRANSFER_CACHE_KEY = 'latch.sacTransfers.v2';
+const LEGACY_CACHE_KEY = 'latch.sacTransfers.v1';
+const LEGACY_CHECKS_AT_ONCE = 8;
 
 // Per-account ceiling. The cache only ever accumulates, so without a cap a busy
 // account would grow the blob unboundedly and slow every fetch's read/parse.
@@ -57,13 +63,90 @@ function scopeKey(cAddress: string): string {
   return `${ACTIVE_NETWORK.network}:${cAddress}`;
 }
 
-async function readCache(): Promise<TransferCache> {
+async function readCache(key = SAC_TRANSFER_CACHE_KEY): Promise<TransferCache> {
   try {
-    const raw = await AsyncStorage.getItem(SAC_TRANSFER_CACHE_KEY);
+    const raw = await AsyncStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : {};
     return parsed && typeof parsed === 'object' ? (parsed as TransferCache) : {};
   } catch {
     return {};
+  }
+}
+
+type BalanceChange = {
+  asset_type?: string;
+  asset_code?: string;
+  asset_issuer?: string;
+  from?: string;
+  to?: string;
+  amount?: string;
+};
+
+/**
+ * What a v1 row really moved, from the network's own record of the
+ * transaction: the same row relabelled, or null when it moved no Stellar asset
+ * (a custom contract's claim). Rejects when the network can't be asked.
+ */
+async function checkLegacyRow(tx: StellarPayment): Promise<StellarPayment | null> {
+  if (!tx.transactionHash) return null;
+  const res = await fetch(`${HORIZON_URL}/transactions/${tx.transactionHash}/operations?limit=200`);
+  // Gone from the network's history (a testnet reset): nothing left to vouch for it.
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Horizon ${res.status}`);
+  const body = await res.json();
+  const changes: BalanceChange[] = (body?._embedded?.records ?? []).flatMap(
+    (op: { asset_balance_changes?: BalanceChange[] }) => op.asset_balance_changes ?? [],
+  );
+  const match = changes.find(
+    (c) => c.from === tx.from && c.to === tx.to && Number(c.amount) === Number(tx.amount),
+  );
+  if (!match) return null;
+  if (match.asset_type === 'native') {
+    return { ...tx, assetType: 'native', assetCode: undefined, assetIssuer: undefined };
+  }
+  return {
+    ...tx,
+    assetType: match.asset_type ?? 'credit_alphanum4',
+    assetCode: match.asset_code,
+    assetIssuer: match.asset_issuer,
+  };
+}
+
+/**
+ * This account's v1 rows, each checked against the network. Rows labelled with
+ * a token of ours were read from our own list and only need its issuer; every
+ * other row is looked up. Rejects if any lookup fails, so it is tried again on
+ * the next fetch rather than half done.
+ */
+async function migrateLegacyRows(scope: string): Promise<StellarPayment[]> {
+  const legacy = (await readCache(LEGACY_CACHE_KEY))[scope];
+  if (!Array.isArray(legacy) || legacy.length === 0) return [];
+  const ours = new Map(getWellKnownTokens().map((t) => [t.code, t.issuer]));
+  const checked: (StellarPayment | null)[] = [];
+  for (let i = 0; i < legacy.length; i += LEGACY_CHECKS_AT_ONCE) {
+    const batch = legacy.slice(i, i + LEGACY_CHECKS_AT_ONCE);
+    checked.push(
+      ...(await Promise.all(
+        batch.map((tx) =>
+          tx.assetCode && ours.get(tx.assetCode)
+            ? { ...tx, assetIssuer: ours.get(tx.assetCode) }
+            : checkLegacyRow(tx),
+        ),
+      )),
+    );
+  }
+  return checked.filter((tx): tx is StellarPayment => tx !== null);
+}
+
+async function forgetLegacyRows(scope: string): Promise<void> {
+  try {
+    const legacy = await readCache(LEGACY_CACHE_KEY);
+    if (!(scope in legacy)) return;
+    delete legacy[scope];
+    if (Object.keys(legacy).length === 0) await AsyncStorage.removeItem(LEGACY_CACHE_KEY);
+    else await AsyncStorage.setItem(LEGACY_CACHE_KEY, JSON.stringify(legacy));
+  } catch {
+    // best-effort: the rows are simply checked again next time
   }
 }
 
@@ -84,20 +167,25 @@ export async function rememberSacTransfers(
 ): Promise<StellarPayment[]> {
   const scope = scopeKey(cAddress);
   const cache = await readCache();
-  const stored = Array.isArray(cache[scope]) ? cache[scope] : [];
+  let stored = Array.isArray(cache[scope]) ? cache[scope] : null;
+  let migrated = false;
+  if (!stored) {
+    try {
+      stored = await migrateLegacyRows(scope);
+      migrated = true;
+    } catch {
+      // The network couldn't be asked. Leave the old rows unshown and unmoved,
+      // and try again next time: showing them unchecked is how spam passed as XLM.
+      return [...fresh].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+    }
+  }
 
   // Fresh first so a re-observed transfer keeps the live copy — a stored row
   // could have been written by an older mapping of the same event.
   const seen = new Set<string>();
-  // Rows saved before unknown tokens were identified called every one of them
-  // XLM. Drop one when the same payment has since been read correctly.
-  const payment = (tx: StellarPayment) => `${tx.transactionHash}|${tx.from}|${tx.to}|${tx.amount}`;
-  const relabelled = new Set(fresh.filter((tx) => tx.assetCode).map(payment));
-  const reallyXlm = new Set(fresh.filter((tx) => !tx.assetCode).map(payment));
-  const valid = stored.filter(
-    (tx) => tx.assetCode || !relabelled.has(payment(tx)) || reallyXlm.has(payment(tx)),
-  );
-  const merged = [...fresh, ...valid]
+  const merged = [...fresh, ...stored]
     .filter((tx) => {
       const key = sacPaymentKey(tx);
       if (seen.has(key)) return false;
@@ -112,6 +200,7 @@ export async function rememberSacTransfers(
       SAC_TRANSFER_CACHE_KEY,
       JSON.stringify({ ...cache, [scope]: merged }),
     );
+    if (migrated) await forgetLegacyRows(scope);
   } catch {
     // best-effort — the merged list is still returned, it just won't outlive
     // this session
@@ -123,8 +212,10 @@ export async function rememberSacTransfers(
 /** Full wipe — used on logout / account removal alongside the SecureStore keys. */
 export async function clearSacTransferCache(): Promise<void> {
   await clearReceivedTokens();
+  // Which tokens to show is the last wallet's choice, not the next one's.
+  useDashboardPrefsStore.getState().forgetTokenVisibility();
   try {
-    await AsyncStorage.removeItem(SAC_TRANSFER_CACHE_KEY);
+    await AsyncStorage.multiRemove([SAC_TRANSFER_CACHE_KEY, LEGACY_CACHE_KEY]);
   } catch {
     // best-effort
   }
