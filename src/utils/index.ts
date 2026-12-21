@@ -1,6 +1,8 @@
 import tokens from '../constants/tokens';
 import { TokenBalance } from '../hooks/use-portfolio';
 
+export { shortenAddress } from './shorten-address';
+
 export const maskEmail = (email: string) => {
   const [name, domain] = email.split('@');
   const visibleChars = Math.max(2, Math.floor(name.length / 3));
@@ -9,26 +11,9 @@ export const maskEmail = (email: string) => {
   return `${maskedName}@${domain}`;
 };
 
-export const maskAddress = (address: string, startChars = 8, endChars = 4): string => {
-  if (!address || address.length <= startChars + endChars) {
-    return address;
-  }
-
-  const start = address.substring(0, startChars);
-  const end = address.substring(address.length - endChars);
-
-  return `${start}...${end}`;
-};
-
-export function shortenAddress(address: string | null, chars = 6): string {
-  if (!address) return '—';
-  if (address.length <= chars * 2) return address;
-  return `${address.slice(0, chars)}…${address.slice(-chars)}`;
-}
-
-export function formatRelativeTime(dateStr?: string): string {
+export function formatRelativeTime(dateStr?: string, now = Date.now()): string {
   if (!dateStr) return '';
-  const diffMs = Date.now() - new Date(dateStr).getTime();
+  const diffMs = now - new Date(dateStr).getTime();
   const minutes = Math.floor(diffMs / 60_000);
   if (minutes < 1) return 'Just now';
   if (minutes < 60) return `${minutes}m ago`;

@@ -197,7 +197,7 @@ export default function TxAuthModal({
           {mode === 'choice' ? (
             <>
               <Text variant="h8" color="textPrimary" fontWeight="700" textAlign="center" mb="s">
-                Confirm Transaction
+                Confirm transaction
               </Text>
               <Text variant="p7" color="textSecondary" textAlign="center" mb="xl">
                 {promptMessage}

@@ -19,9 +19,6 @@ interface ScannedMemberFormProps {
   onScanAgain: () => void;
 }
 
-const truncate = (str: string) =>
-  str.length > 20 ? `${str.slice(0, 8)}...${str.slice(-8)}` : str;
-
 const ScannedMemberForm: React.FC<ScannedMemberFormProps> = ({ address, onAdd, onScanAgain }) => {
   // Defence-in-depth: if a non-C-address somehow reached this form
   // (bypassing ScanQRSheet's validation), keep the Add button disabled
@@ -66,8 +63,9 @@ const ScannedMemberForm: React.FC<ScannedMemberFormProps> = ({ address, onAdd, o
               mb="l"
               style={{ borderWidth: 1, borderColor: '#2E2E2E' }}
             >
+              {/* This person will be able to approve payments, so show all of it. */}
               <Text variant="p7" color="primary" fontWeight="600">
-                {truncate(address)}
+                {address}
               </Text>
             </Box>
 

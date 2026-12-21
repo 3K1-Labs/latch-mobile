@@ -2,6 +2,8 @@ import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import TokenIcon from '@/src/components/shared/TokenIcon';
+import { SetupButton } from '@/src/components/onboarding/SetupChrome';
+import { groupAmount, toRawAmount } from '@/src/utils/send-amount';
 import { useTokenIcon } from '@/src/hooks/use-token-list';
 import { Theme } from '@/src/theme/theme';
 import { useTheme } from '@shopify/restyle';
@@ -35,31 +37,42 @@ export const sanitizeAmount = (raw: string): string => {
 interface Props {
   selectedToken: SendToken;
   amount: string;
-  canUsePresets: boolean;
+  /** 0 when the price isn't known. */
+  usdPrice: number;
+  fiatLabel?: string;
+  isFindingMax: boolean;
+  canReview: boolean;
   onChangeAmount: (amount: string) => void;
   onMaxPress: () => void;
   onPresetPress: (usdAmount: number) => void;
   onChangeToken: () => void;
+  onReview: () => void;
 }
 
 const AmountEntryStep = ({
   selectedToken,
   amount,
-  canUsePresets,
+  usdPrice,
+  fiatLabel,
+  isFindingMax,
+  canReview,
   onChangeAmount,
   onMaxPress,
   onPresetPress,
   onChangeToken,
+  onReview,
 }: Props) => {
   const theme = useTheme<Theme>();
   const inputRef = useRef<TextInput>(null);
   const iconUrl = useTokenIcon(selectedToken.code, selectedToken.issuer);
   const isEmpty = amount === '0';
-  const isOverBalance = (parseFloat(amount) || 0) > parseFloat(selectedToken.amount);
+  const isOverBalance = toRawAmount(amount) > toRawAmount(selectedToken.amount);
+  const shown = groupAmount(amount);
+  const balanceUsd = parseFloat(selectedToken.amount) * usdPrice;
   const balance = parseFloat(selectedToken.amount).toLocaleString('en-US', {
     maximumFractionDigits: MAX_DECIMALS,
   });
-  const big = amount.length < 9;
+  const big = shown.length < 9;
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.flex}>
@@ -74,7 +87,7 @@ const AmountEntryStep = ({
             adjustsFontSizeToFit
             color={isOverBalance ? 'inputError' : isEmpty ? 'textSubheading' : 'textPrimary'}
           >
-            {amount}
+            {shown}
           </Text>
           <Box
             style={[
@@ -96,11 +109,14 @@ const AmountEntryStep = ({
             {selectedToken.code}
           </Text>
         </Box>
-        {isOverBalance && (
-          <Text fontSize={12} lineHeight={20} color="inputError" mt="s">
-            Exceeds available balance
-          </Text>
-        )}
+        <Text
+          fontSize={14}
+          lineHeight={22}
+          color={isOverBalance ? 'inputError' : 'textSubheading'}
+          mt="s"
+        >
+          {isOverBalance ? 'More than your balance' : isEmpty ? ' ' : (fiatLabel ?? ' ')}
+        </Text>
         {/* The visible amount is plain text; this hidden field drives the system keypad. */}
         <TextInput
           ref={inputRef}
@@ -144,7 +160,12 @@ const AmountEntryStep = ({
             <Image source={CHEVRON} contentFit="contain" style={styles.chevron} />
           </Box>
         </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" activeOpacity={0.7} onPress={onMaxPress}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          activeOpacity={0.7}
+          disabled={isFindingMax}
+          onPress={onMaxPress}
+        >
           <Box
             style={[
               styles.pill,
@@ -152,7 +173,7 @@ const AmountEntryStep = ({
             ]}
           >
             <Text fontSize={12} lineHeight={20} color="textSubheading">
-              Max
+              {isFindingMax ? 'Max…' : 'Max'}
             </Text>
           </Box>
         </TouchableOpacity>
@@ -161,28 +182,38 @@ const AmountEntryStep = ({
       <Box style={[styles.divider, { backgroundColor: theme.colors.inputOutline }]} />
 
       <Box flexDirection="row" gap="sm" style={styles.presets}>
-        {PRESETS.map((usd) => (
-          <TouchableOpacity
-            key={usd}
-            accessibilityRole="button"
-            activeOpacity={0.7}
-            disabled={!canUsePresets}
-            onPress={() => onPresetPress(usd)}
-            style={styles.flex}
-          >
-            <Box
-              style={[
-                styles.preset,
-                { borderColor: theme.colors.inputOutline, backgroundColor: theme.colors.inputBox },
-                !canUsePresets && styles.disabled,
-              ]}
+        {PRESETS.map((usd) => {
+          const canAfford = usdPrice > 0 && usd <= balanceUsd;
+          return (
+            <TouchableOpacity
+              key={usd}
+              accessibilityRole="button"
+              activeOpacity={0.7}
+              disabled={!canAfford}
+              onPress={() => onPresetPress(usd)}
+              style={styles.flex}
             >
-              <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textPrimary">
-                ${usd}
-              </Text>
-            </Box>
-          </TouchableOpacity>
-        ))}
+              <Box
+                style={[
+                  styles.preset,
+                  {
+                    borderColor: theme.colors.inputOutline,
+                    backgroundColor: theme.colors.inputBox,
+                  },
+                  !canAfford && styles.disabled,
+                ]}
+              >
+                <Text fontSize={16} lineHeight={24} letterSpacing={0.32} color="textPrimary">
+                  ${usd.toLocaleString('en-US')}
+                </Text>
+              </Box>
+            </TouchableOpacity>
+          );
+        })}
+      </Box>
+
+      <Box style={styles.review}>
+        <SetupButton label="Review" disabled={!canReview} onPress={onReview} />
       </Box>
     </KeyboardAvoidingView>
   );
@@ -242,6 +273,10 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.4,
+  },
+  review: {
+    paddingHorizontal: 24,
+    paddingBottom: 16,
   },
 });
 

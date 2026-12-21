@@ -10,14 +10,18 @@ import { Image } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import { Animated, Keyboard, StyleSheet, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import SendProgressRing, { SendProgress } from './SendProgressRing';
 import { SendToken } from './types';
 
 const CLOSE = require('@/src/assets/images/swap/close.svg');
 const OPEN = require('@/src/assets/images/transaction/open.svg');
 
+const SECONDARY_HEIGHT = 40;
+
 export interface SummaryRow {
   label: string;
   value: string;
+  bold?: boolean;
   /** Makes the value tappable, with an open icon after it (e.g. view on explorer). */
   onPress?: () => void;
   accessibilityLabel?: string;
@@ -30,20 +34,23 @@ interface Props {
   amount: string;
   fiatLabel?: string;
   rows: SummaryRow[];
+  /** A line above the button: why sending is blocked, or what we're waiting for. */
+  notice?: { text: string; isError?: boolean };
   primaryLabel: string;
+  primaryDisabled?: boolean;
   onPrimary: () => void;
   /** Omit to hide the close button (the receipt can only be left via its button). */
   onClose?: () => void;
   secondaryLabel?: string;
   onSecondary?: () => void;
-  /** Shown in place of the token icon (the receipt's success mascot). */
-  illustration?: number;
+  /** Drives the ring around the token, from approval to sent. */
+  progress: SendProgress;
 }
 
 /**
- * Bottom sheet over the amount screen: the transfer review before signing, and
- * the receipt after. Rendered in-screen (not a native Modal) so the auth prompt
- * and the "Sending…" overlay, which are Modals, always stack above it.
+ * Bottom sheet over the amount screen: the transfer review, the wait while it
+ * sends, and the receipt. One sheet throughout, so nothing jumps between steps.
+ * Rendered in-screen (not a native Modal) so the auth prompt always stacks above.
  */
 const SendSummarySheet = ({
   visible,
@@ -52,12 +59,14 @@ const SendSummarySheet = ({
   amount,
   fiatLabel,
   rows,
+  notice,
   primaryLabel,
+  primaryDisabled,
   onPrimary,
   onClose,
   secondaryLabel,
   onSecondary,
-  illustration,
+  progress: sendProgress,
 }: Props) => {
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
@@ -73,6 +82,11 @@ const SendSummarySheet = ({
     }).start();
   }, [visible, progress]);
 
+  // The extra link sits in the bottom space, so the sheet doesn't grow when it appears.
+  const paddingBottom = secondaryLabel
+    ? Math.max(insets.bottom + 40 - SECONDARY_HEIGHT, 16)
+    : insets.bottom + 40;
+
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [700, 0] });
 
   return (
@@ -86,7 +100,7 @@ const SendSummarySheet = ({
       </TouchableWithoutFeedback>
 
       <Animated.View
-        style={[styles.sheet, { backgroundColor: theme.colors.surfaceBase }, { paddingBottom: insets.bottom + 40, transform: [{ translateY }] }]}
+        style={[styles.sheet, { backgroundColor: theme.colors.surfaceBase }, { paddingBottom, transform: [{ translateY }] }]}
       >
         <Box alignItems="center" style={styles.grabberWrap}>
           <Box width={126} height={8} borderRadius={69} backgroundColor="inputOutline" />
@@ -111,19 +125,22 @@ const SendSummarySheet = ({
               onPress={onClose}
               style={[styles.close, { backgroundColor: theme.colors.inputOutline }]}
             >
-              <Image source={CLOSE} contentFit="contain" style={styles.closeIcon} />
+              <Image
+                source={CLOSE}
+                contentFit="contain"
+                tintColor={theme.colors.iconPrimary}
+                style={styles.closeIcon}
+              />
             </TouchableOpacity>
           )}
         </Box>
 
-        <Box alignItems="center" gap="m" style={styles.hero}>
-          {illustration ? (
-            <Image source={illustration} contentFit="contain" style={styles.illustration} />
-          ) : (
-            <Box width={64} height={64} borderRadius={32} overflow="hidden" style={[styles.tokenBg, { backgroundColor: theme.colors.badgeBg }]}>
+        <Box alignItems="center" style={styles.hero}>
+          <SendProgressRing progress={sendProgress}>
+            <Box width={64} height={64} borderRadius={32} overflow="hidden" backgroundColor="badgeBg">
               <TokenIcon iconUrl={iconUrl} size={64} />
             </Box>
-          )}
+          </SendProgressRing>
           <Box alignItems="center">
             <Box flexDirection="row" alignItems="flex-end">
               <Text
@@ -183,7 +200,7 @@ const SendSummarySheet = ({
                   fontSize={16}
                   lineHeight={24}
                   letterSpacing={0.32}
-                  {...font('medium')}
+                  {...font(row.bold ? 'semibold' : 'medium')}
                   color="textPrimary"
                   textAlign="right"
                   numberOfLines={1}
@@ -198,8 +215,20 @@ const SendSummarySheet = ({
           ))}
         </Box>
 
-        <Box style={styles.actions}>
-          <SetupButton label={primaryLabel} onPress={onPrimary} />
+        {notice && (
+          <Text
+            fontSize={14}
+            lineHeight={22}
+            color={notice.isError ? 'inputError' : 'textSubheading'}
+            textAlign="center"
+            style={styles.notice}
+          >
+            {notice.text}
+          </Text>
+        )}
+
+        <Box style={notice ? styles.actionsBelowNotice : styles.actions}>
+          <SetupButton label={primaryLabel} disabled={primaryDisabled} onPress={onPrimary} />
           {secondaryLabel && onSecondary && (
             <TouchableOpacity
               accessibilityRole="button"
@@ -251,14 +280,8 @@ const styles = StyleSheet.create({
     height: 20,
   },
   hero: {
-    marginTop: 37,
-  },
-  illustration: {
-    width: 160,
-    height: 160,
-  },
-  tokenBg: {
-
+    marginTop: 27,
+    gap: 6,
   },
   amount: {
     maxWidth: 260,
@@ -287,8 +310,15 @@ const styles = StyleSheet.create({
   actions: {
     marginTop: 40,
   },
+  notice: {
+    marginTop: 16,
+  },
+  actionsBelowNotice: {
+    marginTop: 20,
+  },
   secondary: {
     alignItems: 'center',
+    height: SECONDARY_HEIGHT,
     paddingTop: 16,
   },
 });

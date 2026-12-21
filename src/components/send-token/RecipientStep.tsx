@@ -3,6 +3,7 @@ import { SetupButton } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { useStellarTransactions } from '@/src/hooks/use-stellar-transactions';
+import { getRecentRecipients, pickRecentRecipients } from '@/src/lib/recent-recipients';
 import { useAddressBookStore } from '@/src/store/address-book';
 import { useWalletStore } from '@/src/store/wallet';
 import { Theme } from '@/src/theme/theme';
@@ -13,6 +14,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Recipient } from './types';
 
 const PASTE = require('@/src/assets/images/send/paste.svg');
@@ -109,18 +111,20 @@ const RecipientStep = ({ onSelectWallet, initialAddress }: Props) => {
     [addressBookEntries],
   );
 
-  const recent = useMemo(() => {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const p of payments ?? []) {
-      if (p.txType !== 'send' || p.to === smartAccountAddress || seen.has(p.to)) continue;
-      if (!isValidAddress(p.to)) continue;
-      seen.add(p.to);
-      out.push(p.to);
-      if (out.length === RECENT_LIMIT) break;
-    }
-    return out;
-  }, [payments, smartAccountAddress]);
+  const [remembered, setRemembered] = useState<string[]>([]);
+  useEffect(() => {
+    if (smartAccountAddress) getRecentRecipients(smartAccountAddress).then(setRemembered);
+  }, [smartAccountAddress]);
+
+  const recent = useMemo(
+    () =>
+      smartAccountAddress
+        ? pickRecentRecipients(smartAccountAddress, remembered, payments ?? [])
+            .filter(isValidAddress)
+            .slice(0, RECENT_LIMIT)
+        : [],
+    [payments, remembered, smartAccountAddress],
+  );
 
   const trimmed = address.trim();
   const isValid = isValidAddress(trimmed);
@@ -137,7 +141,8 @@ const RecipientStep = ({ onSelectWallet, initialAddress }: Props) => {
   };
 
   return (
-    <Box flex={1}>
+    // Keeps Continue above the keyboard after typing an address.
+    <KeyboardAvoidingView behavior="padding" style={styles.flex}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -163,7 +168,7 @@ const RecipientStep = ({ onSelectWallet, initialAddress }: Props) => {
           <TextInput
             value={address}
             onChangeText={setAddress}
-            placeholder="Select or Paste Address"
+            placeholder="Select or paste address"
             placeholderTextColor={theme.colors.textPlaceholder}
             autoCapitalize="characters"
             autoCorrect={false}
@@ -184,7 +189,7 @@ const RecipientStep = ({ onSelectWallet, initialAddress }: Props) => {
         {entries.length > 0 && (
           <Box style={styles.section}>
             <Text fontSize={14} lineHeight={22} letterSpacing={0.14} color="textSubheading">
-              Address Book
+              Address book
             </Text>
             <Box style={styles.list}>
               {entries.map((entry) => (
@@ -202,7 +207,7 @@ const RecipientStep = ({ onSelectWallet, initialAddress }: Props) => {
         {recent.length > 0 && (
           <Box style={styles.section}>
             <Text fontSize={14} lineHeight={22} letterSpacing={0.14} color="textSubheading">
-              Most Recent
+              Most recent
             </Text>
             <Box style={styles.list}>
               {recent.map((to) => {
@@ -232,11 +237,14 @@ const RecipientStep = ({ onSelectWallet, initialAddress }: Props) => {
           <SetupButton label="Continue" onPress={() => select(trimmed)} />
         </Box>
       )}
-    </Box>
+    </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   content: {
     paddingHorizontal: 24,
     paddingTop: 18,

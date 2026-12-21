@@ -13,7 +13,7 @@ import Box from '@/src/components/shared/Box';
 import Button from '@/src/components/shared/Button';
 import Text from '@/src/components/shared/Text';
 import { Theme } from '@/src/theme/theme';
-import { maskAddress } from '@/src/utils';
+import { shortenAddress } from '@/src/utils';
 
 const { width } = Dimensions.get('window');
 
@@ -153,7 +153,7 @@ const ThankYou = () => {
                 Your Smart Account
               </Text>
               <Text variant="body" color="textSecondary" mt="xs">
-                {maskAddress(params.accountAddress)}
+                {shortenAddress(params.accountAddress)}
               </Text>
             </Box>
             <TouchableOpacity

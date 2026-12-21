@@ -44,7 +44,7 @@ import QuickCrypto from 'react-native-quick-crypto';
 import { PASSKEY_RP_ID } from '@/src/constants/config';
 import { getPasskeyStorageKeys, SECURE_KEYS } from '@/src/store/wallet';
 
-import { describePasskeyFailure } from './passkey-failure';
+import { describePasskeyFailure, isPasskeyCancelled } from './passkey-failure';
 import { savePasskeyProvider } from './passkey-provider';
 import {
   createPasskeyCredential,
@@ -116,21 +116,13 @@ export type PasskeyFailureKind = 'cancelled' | 'unsupported' | 'other';
 /** Classifies a failed ceremony's raw error. Built on the same codes describePasskeyFailure reads. */
 export function classifyPasskeyFailure(err: unknown): PasskeyFailureKind {
   const code = (err as { error?: string })?.error;
-  if (code === 'UserCancelled') return 'cancelled';
   if (code === 'NotSupported' || code === 'NoCreateOption') return 'unsupported';
   // Android's Credential Manager reports a dismissed sheet and a sheet with
   // nothing to show identically (see describePasskeyFailure) — treat both as
   // cancelled, the safer read: it means "let them try again", never "this
   // device can't do platform passkeys", so a real capability problem still
   // surfaces on the next attempt rather than being masked here.
-  const message = (err as { message?: string })?.message;
-  if (
-    message &&
-    /cancell?ed the selector|activity is cancell?ed|CancellationException/i.test(message)
-  ) {
-    return 'cancelled';
-  }
-  return 'other';
+  return isPasskeyCancelled(err) ? 'cancelled' : 'other';
 }
 
 /**

@@ -3,7 +3,7 @@ import React from 'react';
 import Box from '@/src/components/shared/Box';
 import SwipeableRow from '@/src/components/shared/SwipeableRow';
 import Text from '@/src/components/shared/Text';
-import { maskAddress } from '@/src/utils';
+import { shortenAddress } from '@/src/utils';
 
 interface Signer {
   id: string;
@@ -33,7 +33,7 @@ const SwipeableSignerItem = ({ signer, onDelete }: Props) => {
           {signer.name}
         </Text>
         <Text variant="p7" color="textSecondary">
-          C:{maskAddress(signer.address)}
+          C:{shortenAddress(signer.address)}
         </Text>
       </Box>
 

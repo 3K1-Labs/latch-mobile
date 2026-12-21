@@ -44,7 +44,7 @@ const TokenSelectionStep = ({ tokens, onSelectToken }: Props) => {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search for Token..."
+          placeholder="Search for a token"
           placeholderTextColor={theme.colors.textPlaceholder}
           autoCapitalize="characters"
           autoCorrect={false}
@@ -57,7 +57,7 @@ const TokenSelectionStep = ({ tokens, onSelectToken }: Props) => {
           Assets
         </Text>
         <Text fontSize={14} lineHeight={22} letterSpacing={0.14} color="textMuted">
-          Wallet Balance
+          Balance
         </Text>
       </Box>
 

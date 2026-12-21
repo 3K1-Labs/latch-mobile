@@ -1,6 +1,7 @@
 import { font } from '@/src/theme/fonts';
 import { StellarPayment } from '@/src/hooks/use-stellar-transactions';
 import { useTokenIcon } from '@/src/hooks/use-token-list';
+import { useNow } from '@/src/hooks/use-now';
 import { formatRelativeTime, shortenAddress } from '@/src/utils';
 import { formatTokenAmount } from '@/src/utils/format-amount';
 import { Image } from 'expo-image';
@@ -26,6 +27,7 @@ const HistoryItem = ({
   hideAmount?: boolean;
 }) => {
   const iconUrl = useTokenIcon(item.assetCode);
+  const now = useNow(60_000);
 
   const isSent = item.txType === 'send' || (item.txType === 'unknown' && item.from === smartAccountAddress);
   const isReceived = item.txType === 'receive' || (item.txType === 'unknown' && item.to === smartAccountAddress);
@@ -38,7 +40,9 @@ const HistoryItem = ({
   const code = item.assetCode ?? 'XLM';
   const formattedAmount = formatTokenAmount(item.amount);
 
-  const label = isSwap
+  const label = item.isNetworkFee
+    ? 'Network fee'
+    : isSwap
     ? 'Swap'
     : isBridge
       ? 'Bridge'
@@ -47,10 +51,12 @@ const HistoryItem = ({
         : isReceived
           ? 'Received'
           : 'Contract Call';
-  const counterparty = isSent
-    ? `To: ${shortenAddress(item.to, 4)}`
+  const counterparty = item.isNetworkFee
+    ? 'Paid to the network'
+    : isSent
+    ? `To: ${shortenAddress(item.to)}`
     : isReceived
-      ? `From: ${shortenAddress(item.from, 4)}`
+      ? `From: ${shortenAddress(item.from)}`
       : code;
 
   return (
@@ -93,7 +99,7 @@ const HistoryItem = ({
                   : '—'}
           </Text>
           <Text variant="p7" lineHeight={14} letterSpacing={0} color="textSubheading">
-            {formatRelativeTime(item.createdAt)}
+            {formatRelativeTime(item.createdAt, now)}
           </Text>
         </Box>
       </Box>

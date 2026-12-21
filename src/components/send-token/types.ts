@@ -2,7 +2,14 @@ import type { TokenBalance } from '@/src/hooks/use-portfolio';
 
 export type SendToken = TokenBalance;
 export type Recipient = { address: string; label?: string };
-export type SendStatus = 'initial' | 'sending' | 'success' | 'error' | 'view_transaction';
+export type SendStatus = 
+  | 'initial'
+  | 'sending'
+  /** Submitted with no clear answer yet. Ends as 'success' or 'error', never in between. */
+  | 'checking'
+  | 'success'
+  /** Certain that nothing was sent. */
+  | 'error';
 
 export const NUMERIC_KEYS = [
   { num: '1' },

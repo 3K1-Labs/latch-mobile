@@ -6,15 +6,13 @@ import { Theme } from '@/src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import React from 'react';
+import { shortenAddress } from '@/src/utils';
 
 interface Props {
   wallet: MultisigWallet;
   onCancel?: () => void;
   onDeploy?: () => void;
 }
-
-const truncate = (addr: string): string =>
-  addr.length > 10 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
 
 const PendingWalletCard: React.FC<Props> = ({ wallet, onCancel, onDeploy }) => {
   const theme = useTheme<Theme>();
@@ -71,7 +69,7 @@ const PendingWalletCard: React.FC<Props> = ({ wallet, onCancel, onDeploy }) => {
               You (creator)
             </Text>
             <Text variant="p8" color="textSecondary">
-              {truncate(wallet.creatorCAddress)}
+              {shortenAddress(wallet.creatorCAddress)}
             </Text>
           </Box>
           <Ionicons name="checkmark-circle" size={18} color={theme.colors.success600} />
@@ -79,9 +77,9 @@ const PendingWalletCard: React.FC<Props> = ({ wallet, onCancel, onDeploy }) => {
 
         {/* Invite rows */}
         {wallet.invites.map((inv) => {
-          const label = inv.inviteeEmail ?? (inv.boundCAddress ? truncate(inv.boundCAddress) : '—');
+          const label = inv.inviteeEmail ?? (inv.boundCAddress ? shortenAddress(inv.boundCAddress) : '—');
           const sub = inv.boundCAddress
-            ? truncate(inv.boundCAddress)
+            ? shortenAddress(inv.boundCAddress)
             : inv.inviteeEmail
               ? 'Pending response'
               : '';

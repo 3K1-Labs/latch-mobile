@@ -1,3 +1,5 @@
+import { forgetPendingSends } from '@/src/lib/pending-send';
+import { forgetRecentRecipients } from '@/src/lib/recent-recipients';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { font } from '@/src/theme/fonts';
 import { logout } from '@/src/api/latch-auth';
@@ -97,6 +99,8 @@ const Settings = () => {
     useNotificationStore.getState().reset();
     await logout();
     await clearAll();
+    await forgetRecentRecipients().catch(() => {});
+    await forgetPendingSends().catch(() => {});
     await AsyncStorage.multiRemove([BIOMETRIC_ENABLED_KEY, 'latch_onboarding_complete']);
     router.replace('/onboarding');
   };

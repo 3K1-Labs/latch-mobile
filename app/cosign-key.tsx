@@ -31,10 +31,9 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { shortenAddress } from '@/src/utils';
 
 type Status = 'verifying' | 'success' | 'error' | 'share';
-
-const truncate = (s: string): string => (s.length > 12 ? `${s.slice(0, 6)}…${s.slice(-4)}` : s);
 
 const CosignKey = () => {
   const theme = useTheme<Theme>();
@@ -175,7 +174,7 @@ const CosignKey = () => {
             </Text>
             <Text variant="p7" color="textSecondary" textAlign="center" mb="s">
               This link is sealed to the {recipientCount} member
-              {recipientCount === 1 ? '' : 's'} of {truncate(account ?? '')} — only their devices
+              {recipientCount === 1 ? '' : 's'} of {shortenAddress(account ?? '')} — only their devices
               can open it, so you can send it over any channel. The server never sees the key.
             </Text>
             <Text variant="p8" color="textSecondary" textAlign="center" mb="l">

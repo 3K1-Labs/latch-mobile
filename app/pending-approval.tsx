@@ -44,6 +44,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { shortenAddress } from '@/src/utils';
 
 export default function PendingApproval() {
   const theme = useTheme<Theme>();
@@ -195,10 +196,8 @@ export default function PendingApproval() {
               variant="p7"
               color="textSecondary"
               mt="s"
-              numberOfLines={1}
-              ellipsizeMode="middle"
             >
-              {req.smartAccountAddress}
+              {shortenAddress(req.smartAccountAddress)}
             </Text>
             <Text
               variant="p7"

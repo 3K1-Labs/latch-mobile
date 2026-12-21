@@ -62,8 +62,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-const truncate = (s: string): string => (s.length > 12 ? `${s.slice(0, 6)}…${s.slice(-4)}` : s);
+import { shortenAddress } from '@/src/utils';
 
 // SAC base units use 7 decimals; render without trailing zeros.
 function formatUnits(base: string): string {
@@ -105,15 +104,15 @@ interface OwnerVM {
 // Fallback label for a signer with no nickname: a G-address for ed25519 keys,
 // the contract/account address for delegated, else the raw key — all truncated.
 function shortSignerLabel(o: OwnerVM): string {
-  if (o.address) return truncate(o.address);
+  if (o.address) return shortenAddress(o.address);
   if (o.keyDataHex.length === 64) {
     try {
-      return truncate(StrKey.encodeEd25519PublicKey(Buffer.from(o.keyDataHex, 'hex')));
+      return shortenAddress(StrKey.encodeEd25519PublicKey(Buffer.from(o.keyDataHex, 'hex')));
     } catch {
       /* not a valid ed25519 key — fall through to raw hex */
     }
   }
-  return truncate(o.keyDataHex);
+  return shortenAddress(o.keyDataHex);
 }
 
 const CosignReview = () => {

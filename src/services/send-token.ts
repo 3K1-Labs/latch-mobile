@@ -29,6 +29,8 @@ import {
 import * as Sentry from '@sentry/react-native';
 
 import { createLogger } from '@/src/lib/logger';
+import { readApproval, type Approval } from '@/src/lib/pending-send';
+import { trackSubmit } from '@/src/lib/send-outcome';
 import {
   approvedTransfer,
   BuiltTransactionMismatchError,
@@ -305,10 +307,14 @@ export interface SendTokenParams {
   amount: string;
   /** The maximum fee shown on the review screen; signing above it is refused. */
   approvedFee?: NetworkFee;
+  /** Called once signed, just before submitting. Changes nothing that gets sent. */
+  onApproved?: (approval: Approval) => Promise<void>;
 }
 
 export interface SendTokenResult {
   hash: string;
+  /** False while the network is still settling it; the hash can be followed. */
+  confirmed: boolean;
   /** The max network fee latch-api charged the wallet for this send. */
   networkFee: NetworkFee;
 }
@@ -361,7 +367,8 @@ export async function estimateSendFee(params: {
  *  3. POST /v1/transaction/submit with the signed entry swapped in.
  */
 export async function sendTokenFromSmartAccount(params: SendTokenParams): Promise<SendTokenResult> {
-  const { smartAccountAddress, keypair, sacContractId, destinationAddress, amount, approvedFee } = params;
+  const { smartAccountAddress, keypair, sacContractId, destinationAddress, amount, approvedFee, onApproved } =
+    params;
 
   const keyDataHex = Buffer.from(StrKey.decodeEd25519PublicKey(keypair.publicKey())).toString('hex');
 
@@ -398,8 +405,12 @@ export async function sendTokenFromSmartAccount(params: SendTokenParams): Promis
   const authEntries = [...built.authEntries];
   authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
-  const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
-  return { hash, networkFee };
+  await onApproved?.(readApproval(entry, networkFee));
+
+  const { hash, status } = await trackSubmit(() =>
+    submitBuiltTransaction(built.txXdr, authEntries),
+  );
+  return { hash, confirmed: status === 'SUCCESS', networkFee };
 }
 
 // ─── Passkey send ─────────────────────────────────────────────────────────────
@@ -657,6 +668,8 @@ export interface SendTokenPasskeyParams {
   amount: string;
   /** The maximum fee shown on the review screen; signing above it is refused. */
   approvedFee?: NetworkFee;
+  /** Called once signed, just before submitting. Changes nothing that gets sent. */
+  onApproved?: (approval: Approval) => Promise<void>;
 }
 
 /**
@@ -668,7 +681,15 @@ export interface SendTokenPasskeyParams {
 export async function sendTokenFromPasskeyAccount(
   params: SendTokenPasskeyParams,
 ): Promise<SendTokenResult> {
-  const { smartAccountAddress, listIndex, sacContractId, destinationAddress, amount, approvedFee } = params;
+  const {
+    smartAccountAddress,
+    listIndex,
+    sacContractId,
+    destinationAddress,
+    amount,
+    approvedFee,
+    onApproved,
+  } = params;
 
   // Breadcrumbs for the Sentry capture below: a passkey transfer that fails
   // only on a physical build reaches us as one flattened message, and these
@@ -717,9 +738,13 @@ export async function sendTokenFromPasskeyAccount(
     const authEntries = [...built.authEntries];
     authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
+    await onApproved?.(readApproval(entry, networkFee));
+
     stage = 'submit';
-    const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
-    return { hash, networkFee };
+    const { hash, status } = await trackSubmit(() =>
+      submitBuiltTransaction(built.txXdr, authEntries),
+    );
+    return { hash, confirmed: status === 'SUCCESS', networkFee };
   } catch (err) {
     Sentry.captureException(err instanceof Error ? err : new Error(String(err)), {
       tags: {

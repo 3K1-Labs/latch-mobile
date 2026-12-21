@@ -307,7 +307,10 @@ const Home = () => {
 
   const handleRefresh = async () => {
     setManualRefreshing(true);
-    await Promise.all([refetchPrices(), refetchPortfolio(), refetchTx()]);
+    // Prices take several seconds, so they arrive on their own: holding the
+    // spinner for them made fresh balances and activity look slow.
+    void refetchPrices();
+    await Promise.all([refetchPortfolio(), refetchTx()]);
     setManualRefreshing(false);
   };
 
@@ -371,6 +374,8 @@ const Home = () => {
         createdAt: tx.createdAt,
         direction,
         gAddress: tx.from,
+        feeAmount: tx.networkFee?.amount,
+        feeCode: tx.networkFee?.code,
       },
     });
   };
@@ -481,7 +486,7 @@ const Home = () => {
             tintColor={theme.colors.primary700}
           />
         }
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
       >
         <PendingApprovalBanner />
 

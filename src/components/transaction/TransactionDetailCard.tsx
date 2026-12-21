@@ -6,6 +6,7 @@ import { useTheme } from '@shopify/restyle';
 import { copyToClipboard } from '@/src/utils/copy-to-clipboard';
 import React from 'react';
 import { TouchableOpacity } from 'react-native';
+import { shortenAddress } from '@/src/utils';
 
 interface DetailRowProps {
   label: string;
@@ -68,7 +69,6 @@ const TransactionDetailCard = ({
   network,
   isDark,
 }: TransactionDetailCardProps) => {
-  const truncate = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 
   return (
     <Box
@@ -81,8 +81,8 @@ const TransactionDetailCard = ({
       borderColor="gray900"
     >
       <DetailRow label="Date" value={date} />
-      <DetailRow label="From" value={truncate(from)} copyValue={from} copyable />
-      <DetailRow label="To" value={truncate(to)} copyValue={to} copyable />
+      <DetailRow label="From" value={shortenAddress(from)} copyValue={from} copyable />
+      <DetailRow label="To" value={shortenAddress(to)} copyValue={to} copyable />
       <DetailRow label="Network Fee" value={fee} />
       <DetailRow label="Block Number" value={block} />
       <DetailRow label="Network" value={network} isLast />
