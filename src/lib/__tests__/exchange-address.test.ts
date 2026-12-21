@@ -59,6 +59,10 @@ describe('timeLeft', () => {
     expect(timeLeft(at(24 * H), now)).toBe('1 day');
     expect(timeLeft(at(30 * 60 * 1000), now)).toBe('1 hour');
   });
+  it('never rounds the days up', () => {
+    expect(timeLeft(at(37 * H), now)).toBe('1 day');
+    expect(timeLeft(at(47 * H), now)).toBe('1 day');
+  });
   it('counts hours on the last day', () => {
     expect(timeLeft(at(5 * H), now)).toBe('5 hours');
   });

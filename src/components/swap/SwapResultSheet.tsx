@@ -7,7 +7,7 @@ import { Theme } from '@/src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shopify/restyle';
 import { Image } from 'expo-image';
-import React from 'react';
+import React, { useState } from 'react';
 import { ImageSourcePropType, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -51,14 +51,18 @@ const PairBadge = ({ from, to, ok }: { from?: SwapLeg; to?: SwapLeg; ok: boolean
 };
 
 /** What happened, once the swap is finished. */
-const SwapResultSheet = ({ result, onClose, onViewActivity, onTryAgain }: Props) => {
+const SwapResultSheet = ({ result: current, onClose, onViewActivity, onTryAgain }: Props) => {
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
+  // The sheet is still on screen while it slides away: keep what it showed.
+  const [last, setLast] = useState(current);
+  if (current && current !== last) setLast(current);
+  const result = current ?? last;
   const ok = result?.ok ?? true;
 
   return (
     <BottomSheet
-      visible={!!result}
+      visible={!!current}
       onClose={onClose}
       contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom + 16, 32) }]}
     >

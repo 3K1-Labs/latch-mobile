@@ -1,7 +1,8 @@
 import { QR_COLORS, type QrColor } from '@/src/lib/qr-colors';
 import { CORNER_SIZE, qrShape } from '@/src/lib/qr-shape';
 import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
+import Box from '@/src/components/shared/Box';
 import Svg, { G, Path, Rect } from 'react-native-svg';
 
 export const QR_INK = '#110F0F';
@@ -22,7 +23,7 @@ const LatchQr = ({ value, color, size = 222 }: { value: string; color: QrColor; 
   const markScale = (qr.size * 40) / 222 / MARK_WIDTH;
 
   return (
-    <View
+    <Box
       accessible
       accessibilityRole="image"
       accessibilityLabel="QR code for your address"
@@ -52,7 +53,7 @@ const LatchQr = ({ value, color, size = 222 }: { value: string; color: QrColor; 
           ))}
         </G>
       </Svg>
-    </View>
+    </Box>
   );
 };
 

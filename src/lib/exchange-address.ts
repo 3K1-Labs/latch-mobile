@@ -47,7 +47,9 @@ const HOUR = 60 * 60 * 1000;
 export const timeLeft = (iso: string, now = Date.now()) => {
   const ms = Math.max(0, new Date(iso).getTime() - now);
   if (ms >= 24 * HOUR) {
-    const days = Math.round(ms / (24 * HOUR));
+    // Down, never up: "2 days" must not show when only a day and a half is left.
+    // The minute's grace keeps a memo issued just now at "7 days", not "6 days".
+    const days = Math.floor((ms + 60 * 1000) / (24 * HOUR));
     return `${days} ${days === 1 ? 'day' : 'days'}`;
   }
   const hours = Math.max(1, Math.ceil(ms / HOUR));

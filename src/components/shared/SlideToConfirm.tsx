@@ -1,9 +1,10 @@
+import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import { font } from '@/src/theme/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
-import { AccessibilityActionEvent, LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { AccessibilityActionEvent, LayoutChangeEvent, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   interpolate,
@@ -60,7 +61,7 @@ const SlideToConfirm = ({ label, onConfirm }: { label: string; onConfirm: () => 
   };
 
   return (
-    <View
+    <Box
       accessible
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -79,7 +80,7 @@ const SlideToConfirm = ({ label, onConfirm }: { label: string; onConfirm: () => 
           <Ionicons name="arrow-forward" size={24} color={INK} />
         </Animated.View>
       </GestureDetector>
-    </View>
+    </Box>
   );
 };
 
