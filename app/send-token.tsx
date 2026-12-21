@@ -154,12 +154,18 @@ const SendToken = () => {
       .catch(() => setSigningPromptsForBiometrics(false));
   }, [activeAccountIndex, activeAccount?.isMultisig, activeAccount?.smartAccountAddress]);
 
+  // Where signing raises the phone's own Face ID or fingerprint prompt, that is
+  // the check, and the Confirm transaction sheet would only add a second tap.
+  // Everyone else (PIN-only passkeys, recovery-phrase accounts) still gets the
+  // sheet, because for them it is the only check.
   const requestAuth = (message: string): Promise<boolean> =>
-    new Promise((resolve) => {
-      authResolveRef.current = resolve;
-      setAuthPromptMessage(message);
-      setShowAuthModal(true);
-    });
+    signingPromptsForBiometrics
+      ? Promise.resolve(true)
+      : new Promise((resolve) => {
+          authResolveRef.current = resolve;
+          setAuthPromptMessage(message);
+          setShowAuthModal(true);
+        });
 
   const handleAuthResult = (confirmed: boolean) => {
     setShowAuthModal(false);
@@ -884,6 +890,10 @@ const SendToken = () => {
             status === 'success' && !alreadySaved ? 'Save to address book' : undefined
           }
           onSecondary={() => setSaveAddressVisible(true)}
+          // A plain yes or no on the review; gone once it's on its way.
+          onCancel={
+            status === 'initial' && !feeError ? () => setReviewVisible(false) : undefined
+          }
           progress={sendProgress}
         />
       )}
