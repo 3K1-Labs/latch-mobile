@@ -1,7 +1,16 @@
 # AGENTS.md
 
-Guidance for AI coding agents working in this repository. This is the single
-source of truth; `CLAUDE.md` points here.
+Guidance for AI coding agents working in this repository, including local
+Claude Code and cloud agents. This file is the single source of truth.
+Root `CLAUDE.md` is only `@AGENTS.md` and must not carry a second copy of
+these instructions. The two files previously drifted — one claimed Zustand
+was unused while it held all wallet state, and they disagreed about how the
+splash screen decides where to route — which is worse than having no
+guidance at all, because an agent follows the wrong one with complete
+confidence. Keep the instructions in one place.
+
+For Stellar and Soroban questions, prefer the official documentation and the
+`@stellar/stellar-sdk` types over recalled knowledge.
 
 Latch is a **non-custodial Stellar wallet**. The code here derives keys, signs
 transactions, and moves real money. A mistake in the wrong file does not throw —
@@ -130,13 +139,36 @@ and explaining the reasoning over applying one.
   demands it (e.g. `@scure/bip39/wordlists/english.js`). Metro resolves loosely;
   Node, tsc and Jest do not, so a missing suffix works in the app and breaks in
   tests.
-- **`reference/` is not checked in.** It holds local read-only checkouts of
-  other projects. Do not write instructions that depend on those paths existing.
+- **`reference/` is not checked in.** If you keep local clones of related
+  projects there for context, they are yours alone: a fresh clone of this
+  repository has no such directory, so never write instructions that depend
+  on those paths.
 - **`jail-monkey` (device-integrity warning) needs a fresh native prebuild.**
   It's a plain autolinked native module, not an Expo package, so it silently
   does nothing under Expo Go or a dev client built before it was added — run
   `bunx expo prebuild` and reinstall the dev client before expecting
   `useDeviceIntegrity` to fire on a jailbroken/rooted test device.
+
+## Agent Handoff Convention
+
+Local Claude Code and cloud agents share this repository. GitHub issues and
+pull requests are the handoff log. Do not clobber an active branch owned by
+the other side.
+
+Labels:
+
+- `owner:claude-code` — active work owned by Frankie in local Claude Code
+- `owner:jarvis-cloud` — active work owned by J.A.R.V.I.S cloud agents
+- `needs:spec` — needs a technical spec or root-cause before coding
+- `ready:handoff` — scoped and ready for Claude Code or a cloud agent
+
+A handoff issue should include:
+
+- **Goal**
+- **Files & entrypoints**
+- **Guardrails & non-goals**
+- **Verification command**
+- **Branch or PR link**
 
 ## Before you say you are done
 
