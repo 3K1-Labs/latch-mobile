@@ -1,5 +1,6 @@
-import { Keypair, StrKey } from '@stellar/stellar-sdk';
-import { mergeLists, type TokenMap } from '../../api/token-list';
+import { Asset, Keypair, Networks, StrKey } from '@stellar/stellar-sdk';
+import { mergeLists } from '../../api/token-list';
+import { getWellKnownTokens } from '../../constants/known-tokens';
 import { splitHiddenTokens, tokenContractId, withoutHiddenPayments } from '../hidden-tokens';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({}));
@@ -11,53 +12,73 @@ jest.mock('../../constants/config', () => ({
 const issuer = Keypair.random().publicKey();
 const spam = { code: 'SPAM', issuer };
 const SPAM_ID = tokenContractId(spam)!;
-const held = [
-  { sacContractId: 'XLM' },
-  { sacContractId: SPAM_ID, unverified: true },
-];
+const held = [{ sacContractId: 'XLM' }, { sacContractId: SPAM_ID, unverified: true }];
 
-it('hides a token we cannot vouch for', () => {
+it('hides a token we do not ship', () => {
   const { visible, hidden } = splitHiddenTokens(held, {}, []);
   expect(visible).toEqual([held[0]]);
   expect(hidden).toEqual([held[1]]);
 });
 
-it('shows one the person chose or added, and lets them hide it again', () => {
-  const tracked = [{ ...spam, name: 'SPAM' }];
+it('shows one the person chose, added, or holds a trustline for, and lets them hide it', () => {
+  const chosen = [{ ...spam, name: 'SPAM' }];
   expect(splitHiddenTokens(held, { [SPAM_ID]: true }, []).hidden).toEqual([]);
-  expect(splitHiddenTokens(held, {}, tracked).hidden).toEqual([]);
-  expect(splitHiddenTokens(held, { [SPAM_ID]: false }, tracked).hidden).toEqual([held[1]]);
+  expect(splitHiddenTokens(held, {}, chosen).hidden).toEqual([]);
+  expect(splitHiddenTokens(held, { [SPAM_ID]: false }, chosen).hidden).toEqual([held[1]]);
 });
 
 it('leaves hidden tokens out of activity, but never what the account did itself', () => {
   const row = (txType: string) => ({ txType, assetCode: 'SPAM', assetIssuer: issuer });
   const xlm = { txType: 'receive' };
   const rows = [row('receive'), row('send'), row('swap'), xlm];
-  const list: TokenMap = {};
-  expect(withoutHiddenPayments(rows, list, {}, [])).toEqual([rows[1], rows[2], xlm]);
-  expect(withoutHiddenPayments(rows, list, { [SPAM_ID]: true }, [])).toEqual(rows);
+  expect(withoutHiddenPayments(rows, {}, [])).toEqual([rows[1], rows[2], xlm]);
+  expect(withoutHiddenPayments(rows, { [SPAM_ID]: true }, [])).toEqual(rows);
 });
 
-it('counts only the hand-checked lists as curated', () => {
-  const top50 = [{ code: 'SPAM', issuer, icon: 'a' }, { code: 'REAL', issuer, icon: 'b' }];
-  const map = mergeLists([top50, [{ code: 'REAL', issuer, icon: 'c' }]]);
-  expect(map[`SPAM:${issuer}`].curated).toBe(false);
-  expect(map[`REAL:${issuer}`].curated).toBe(true);
+it('shows XLM and USDC payments with nothing downloaded', () => {
+  const usdc = getWellKnownTokens().find((t) => t.code === 'USDC')!;
+  const usdcId = new Asset(usdc.code, usdc.issuer!).contractId(Networks.TESTNET);
+  const rows = [
+    { txType: 'receive', assetType: 'native', assetContract: Asset.native().contractId(Networks.TESTNET) },
+    { txType: 'receive', assetType: 'credit_alphanum4', assetCode: 'USDC', assetIssuer: usdc.issuer },
+    { txType: 'receive', assetType: 'credit_alphanum4', assetCode: 'USDC', assetIssuer: usdc.issuer, assetContract: usdcId },
+  ];
+  expect(withoutHiddenPayments(rows, {}, [])).toEqual(rows);
 });
 
-it('hides nothing until a token list has loaded, so real tokens are never lost', () => {
-  const rows = [{ txType: 'receive', assetCode: 'AQUA', assetIssuer: issuer }];
-  expect(withoutHiddenPayments(rows, undefined, {}, [])).toEqual(rows);
-});
-
-it('hides a custom contract calling itself USDC, but not one on a hand-checked list', () => {
+it('hides a copy calling itself USDC or XLM', () => {
   const fake = StrKey.encodeContract(Buffer.alloc(32, 9));
-  const listed = StrKey.encodeContract(Buffer.alloc(32, 7));
-  const list: TokenMap = {
-    'BLND:': { code: 'BLND', issuer: '', contract: listed, icon: 'x', curated: true },
-  };
-  const fakeUsdc = { txType: 'receive', assetCode: 'USDC', assetContract: fake };
-  const fakeXlm = { txType: 'receive', assetContract: fake };
-  const blend = { txType: 'receive', assetCode: 'BLND', assetContract: listed };
-  expect(withoutHiddenPayments([fakeUsdc, fakeXlm, blend], list, {}, [])).toEqual([blend]);
+  const rows = [
+    { txType: 'receive', assetCode: 'USDC', assetContract: fake },
+    { txType: 'receive', assetContract: fake },
+    { txType: 'receive', assetCode: 'USDC', assetIssuer: issuer },
+  ];
+  expect(withoutHiddenPayments(rows, {}, [])).toEqual([]);
+});
+
+describe('token lists', () => {
+  it('key entries by code and issuer only, first list winning', () => {
+    const map = mergeLists([
+      [{ code: 'aqua', issuer, icon: 'a' }],
+      [{ code: 'AQUA', issuer, icon: 'b' }],
+    ]);
+    expect(Object.keys(map)).toEqual([`AQUA:${issuer}`]);
+    expect(map[`AQUA:${issuer}`].icon).toBe('a');
+  });
+
+  it('leave out contract tokens, which have no issuer to tell copies apart by', () => {
+    const map = mergeLists([[{ code: 'BLND', issuer: '', contract: 'CX', icon: 'x' }]]);
+    expect(map).toEqual({});
+  });
+});
+
+it('never shows a contract token on hold, even a send saved by an earlier version', () => {
+  const fake = StrKey.encodeContract(Buffer.alloc(32, 9));
+  const xlmId = Asset.native().contractId(Networks.TESTNET);
+  const rows = [
+    { txType: 'send', assetType: 'credit_alphanum4', assetCode: 'XLM', assetContract: fake },
+    { txType: 'receive', assetType: 'credit_alphanum4', assetCode: 'BLND', assetContract: fake },
+    { txType: 'send', assetType: 'native', assetContract: xlmId },
+  ];
+  expect(withoutHiddenPayments(rows, { [fake]: true }, [])).toEqual([rows[2]]);
 });

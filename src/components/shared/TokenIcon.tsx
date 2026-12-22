@@ -10,7 +10,7 @@ interface TokenIconProps {
   size?: number;
   /** Shows this token's first letter when it has no logo, instead of the XLM one. */
   code?: string;
-  /** Not the real token behind its code: always the letter, never a logo. */
+  /** Not the real token behind its code: with no logo it gets its letter, never XLM's. */
   unverified?: boolean;
 }
 
@@ -18,7 +18,7 @@ const TokenIcon = ({ iconUrl, size = 48, code, unverified = false }: TokenIconPr
   const [errored, setErrored] = useState(false);
   const radius = size / 2;
 
-  if (code && (unverified || ((errored || !iconUrl) && code !== 'XLM'))) {
+  if (code && (errored || !iconUrl) && (code !== 'XLM' || unverified)) {
     return (
       <Box
         width={size}
