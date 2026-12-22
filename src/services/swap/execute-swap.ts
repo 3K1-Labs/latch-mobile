@@ -13,10 +13,14 @@ import {
   signSmartAccountAuthEntryFromDigest,
   verifyBuiltTransaction,
 } from '@/src/services/send-token';
+import { readApproval, type Approval } from '@/src/lib/pending-send';
+import { trackSubmit } from '@/src/lib/send-outcome';
 import { approvedSwap, feeLimitForReview } from '@/src/services/verify-built-auth';
 
 export interface ExecuteSwapResult {
   hash: string;
+  /** False while the network is still settling it. */
+  confirmed: boolean;
   /** The max network fee latch-api charged the wallet for this swap. */
   networkFee: NetworkFee;
 }
@@ -40,8 +44,8 @@ export interface ExecuteSwapParams extends SwapOperationInput {
   keypair: Keypair;
   /** The maximum fee shown on the confirm screen; signing above it is refused. */
   approvedFee?: NetworkFee;
-  /** Called once the swap is signed, just before it is submitted. Display only. */
-  onApproved?: () => void;
+  /** Called once the swap is signed, just before it is submitted, so it can be tracked. */
+  onApproved?: (approval: Approval) => Promise<void>;
 }
 
 export interface ExecuteSwapPasskeyParams extends SwapOperationInput {
@@ -50,8 +54,8 @@ export interface ExecuteSwapPasskeyParams extends SwapOperationInput {
   listIndex: number;
   /** The maximum fee shown on the confirm screen; signing above it is refused. */
   approvedFee?: NetworkFee;
-  /** Called once the swap is signed, just before it is submitted. Display only. */
-  onApproved?: () => void;
+  /** Called once the swap is signed, just before it is submitted, so it can be tracked. */
+  onApproved?: (approval: Approval) => Promise<void>;
 }
 
 /** Fee preview for the confirm screen. build-swap only simulates, so nothing is signed or sent. */
@@ -122,9 +126,11 @@ export async function executeSwapFromSmartAccount(
   const authEntries = [...built.authEntries];
   authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
-  onApproved?.();
-  const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
-  return { hash, networkFee };
+  await onApproved?.(readApproval(entry, networkFee));
+  const { hash, status } = await trackSubmit(() =>
+    submitBuiltTransaction(built.txXdr, authEntries),
+  );
+  return { hash, confirmed: status === 'SUCCESS', networkFee };
 }
 
 // Passkey-backed smart account. Identical to executeSwapFromSmartAccount except
@@ -173,7 +179,9 @@ export async function executeSwapFromPasskeyAccount(
   const authEntries = [...built.authEntries];
   authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
-  onApproved?.();
-  const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
-  return { hash, networkFee };
+  await onApproved?.(readApproval(entry, networkFee));
+  const { hash, status } = await trackSubmit(() =>
+    submitBuiltTransaction(built.txXdr, authEntries),
+  );
+  return { hash, confirmed: status === 'SUCCESS', networkFee };
 }

@@ -4,11 +4,14 @@ import { useIsVerifiedToken, useTokenIcon } from '@/src/hooks/use-token-list';
 import { useNow } from '@/src/hooks/use-now';
 import { formatRelativeTime, shortenAddress } from '@/src/utils';
 import { formatTokenAmount } from '@/src/utils/format-amount';
+import { Theme } from '@/src/theme/theme';
+import { useTheme } from '@shopify/restyle';
 import { Image } from 'expo-image';
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import Box from '../shared/Box';
 import Text from '../shared/Text';
 import TokenIcon from '../shared/TokenIcon';
+import TokenPair from '../shared/TokenPair';
 
 const ARROW = require('@/src/assets/images/history/arrow-down.svg');
 
@@ -33,14 +36,14 @@ const HistoryItem = ({
     sacContractId: item.assetContract,
   });
   const now = useNow(60_000);
+  const theme = useTheme<Theme>();
 
   const isSent = item.txType === 'send' || (item.txType === 'unknown' && item.from === smartAccountAddress);
   const isReceived = item.txType === 'receive' || (item.txType === 'unknown' && item.to === smartAccountAddress);
   const isSwap = item.txType === 'swap';
   const isBridge = item.txType === 'bridge';
-  // A swap is two payment rows under one hash — the asset sold leaves the
-  // account, the asset bought arrives — so sign each leg by its own direction
-  // rather than by the transaction type.
+  // A swap normally arrives as one row (fold-swaps.ts). One that couldn't be
+  // folded has a row per leg, so sign each by its own direction.
   const isOutgoingLeg = item.from === smartAccountAddress;
   const code = item.assetCode ?? 'XLM';
   const formattedAmount = formatTokenAmount(item.amount);
@@ -58,6 +61,8 @@ const HistoryItem = ({
           : 'Contract Call';
   const counterparty = item.isNetworkFee
     ? 'Paid to the network'
+    : item.swap
+    ? `${item.swap.from.code} → ${item.swap.to.code} · ${formatRelativeTime(item.createdAt, now)}`
     : isSent
     ? `To: ${shortenAddress(item.to)}`
     : isReceived
@@ -67,8 +72,13 @@ const HistoryItem = ({
   return (
     <TouchableOpacity activeOpacity={0.7} onPress={() => handleRowPress(item)}>
       <Box flexDirection="row" alignItems="center" gap="sm" borderRadius={16} style={styles.row}>
-        <Box width={32} height={32} borderRadius={16} overflow="hidden">
-          <TokenIcon iconUrl={iconUrl} code={item.assetCode} unverified={!verified} size={32} />
+        {/* One width for both, so names line up down the list. */}
+        <Box width={40} alignItems="center">
+          {item.swap ? (
+            <TokenPair from={item.swap.from} to={item.swap.to} size={20} />
+          ) : (
+            <TokenIcon iconUrl={iconUrl} code={item.assetCode} unverified={!verified} size={32} />
+          )}
         </Box>
         <Box flex={1} gap="xs">
           <Box flexDirection="row" alignItems="center" gap="s">
@@ -78,7 +88,7 @@ const HistoryItem = ({
             {showDirection && (isSent || isReceived) && (
               <Image
                 source={ARROW}
-                tintColor="#FFFFFF"
+                tintColor={theme.colors.iconPrimary}
                 style={[styles.arrow, isSent && styles.arrowUp]}
               />
             )}
@@ -104,7 +114,11 @@ const HistoryItem = ({
                   : '—'}
           </Text>
           <Text variant="p7" lineHeight={14} letterSpacing={0} color="textSubheading">
-            {formatRelativeTime(item.createdAt, now)}
+            {!item.swap
+              ? formatRelativeTime(item.createdAt, now)
+              : hideAmount
+                ? '****'
+                : `-${formatTokenAmount(item.swap.from.amount)} ${item.swap.from.code}`}
           </Text>
         </Box>
       </Box>

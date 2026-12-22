@@ -1,7 +1,6 @@
 import { font } from '@/src/theme/fonts';
 import { Theme } from '@/src/theme/theme';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import {
   LayoutRectangle,
@@ -27,12 +26,12 @@ const ICONS = {
   filter: require('@/src/assets/images/history/filter.svg'),
 };
 
-// Keys stay as the filter values history.tsx matches on; labels follow the design.
+// Keys are the filter values history.tsx matches on.
 const FILTERS: { key: string; label: string }[] = [
   { key: 'All', label: 'All' },
   { key: 'Pending', label: 'Pending' },
-  { key: 'Sent', label: 'Send' },
-  { key: 'Received', label: 'Receive' },
+  { key: 'Sent', label: 'Sent' },
+  { key: 'Received', label: 'Received' },
   { key: 'Swap', label: 'Swaps' },
 ];
 
@@ -49,6 +48,8 @@ const SearchHeader = ({
   setActiveFilter,
   theme,
   pendingCount = 0,
+  filtered,
+  onOpenFilter,
 }: {
   search: string;
   setSearch: (t: string) => void;
@@ -56,6 +57,9 @@ const SearchHeader = ({
   setActiveFilter: (f: string) => void;
   theme: Theme;
   pendingCount?: number;
+  /** A date filter is on. */
+  filtered: boolean;
+  onOpenFilter: () => void;
 }) => {
   const { width: screenWidth } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
@@ -108,7 +112,7 @@ const SearchHeader = ({
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search for transactions..."
+            placeholder="Search activity"
             placeholderTextColor={theme.colors.textPlaceholder}
             autoCorrect={false}
             autoCapitalize="none"
@@ -117,8 +121,8 @@ const SearchHeader = ({
         </Box>
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel="Filter"
-          onPress={() => router.push('/filter-sheet')}
+          accessibilityLabel={filtered ? 'Filter by date, on' : 'Filter by date'}
+          onPress={onOpenFilter}
           activeOpacity={0.7}
         >
           <Box
@@ -130,6 +134,9 @@ const SearchHeader = ({
             justifyContent="center"
           >
             <Image source={ICONS.filter} contentFit="contain" style={styles.filterIcon} />
+            {filtered && (
+              <Box backgroundColor="textPrimary" borderColor="inputBox" style={styles.filterDot} />
+            )}
           </Box>
         </TouchableOpacity>
       </Box>
@@ -227,18 +234,29 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
   },
+  filterDot: {
+    position: 'absolute',
+    top: 9,
+    right: 11,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+  },
   pills: {
     height: 48,
     overflow: 'hidden',
   },
+  // Fills the row when all five fit, scrolls when a badge or small phone means they don't.
   pillRow: {
+    flexGrow: 1,
     padding: 4,
     gap: 4,
   },
   pill: {
     height: 40,
-    minWidth: 68,
-    paddingHorizontal: 16,
+    flexGrow: 1,
+    paddingHorizontal: 10,
     borderRadius: 100,
     flexDirection: 'row',
     alignItems: 'center',

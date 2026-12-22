@@ -2,6 +2,7 @@ import { font } from '@/src/theme/fonts';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { createMoonPayWidgetUrl } from '@/src/api/latch-auth';
 import HistoryItem from '@/src/components/history/HistoryItem';
+import { openTransaction } from '@/src/lib/open-transaction';
 import BuyXLMSheet from '@/src/components/home/BuyXLMSheet';
 import HomeBanners from '@/src/components/home/HomeBanners';
 import PendingApprovalBanner from '@/src/components/home/PendingApprovalBanner';
@@ -10,14 +11,13 @@ import Box from '@/src/components/shared/Box';
 import Skeleton from '@/src/components/shared/Skeleton';
 import Text from '@/src/components/shared/Text';
 import TokenIcon from '@/src/components/shared/TokenIcon';
-import { getNetworkId } from '@/src/constants/config';
 import { useDrawer } from '@/src/context/drawer-context';
 import { useTabBarScroll } from '@/src/context/tab-bar-scroll';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { usePortfolio, type TokenBalance } from '@/src/hooks/use-portfolio';
 import { priceOf } from '@/src/lib/token-trust';
 import { usePrices } from '@/src/hooks/use-prices';
-import { StellarPayment, useStellarTransactions } from '@/src/hooks/use-stellar-transactions';
+import { useStellarTransactions } from '@/src/hooks/use-stellar-transactions';
 import { useTokenIcon, useTokenName } from '@/src/hooks/use-token-list';
 import { useTrackedTokens } from '@/src/hooks/use-tracked-tokens';
 import { discoverMigration } from '@/src/lib/migration';
@@ -290,32 +290,6 @@ const Home = () => {
   ]);
 
   const recentTx = useMemo(() => transactions?.slice(0, 3) ?? [], [transactions]);
-
-  const handleRowPress = (tx: StellarPayment) => {
-    const isSent = tx.from === smartAccountAddress;
-    const direction = isSent ? 'sent' : 'received';
-
-    router.push({
-      pathname: '/transaction/[id]',
-      params: {
-        id: tx.id,
-        hash: tx.transactionHash,
-        type: tx.type,
-        from: tx.from,
-        to: tx.to,
-        amount: tx.amount,
-        assetType: tx.assetType,
-        assetCode: tx.assetCode ?? 'XLM',
-        assetIssuer: tx.assetIssuer,
-        assetContract: tx.assetContract,
-        createdAt: tx.createdAt,
-        direction,
-        gAddress: tx.from,
-        feeAmount: tx.networkFee?.amount,
-        feeCode: tx.networkFee?.code,
-      },
-    });
-  };
 
   return (
     <Box flex={1} backgroundColor="surfaceBase">
@@ -680,7 +654,7 @@ const Home = () => {
                 key={tx.id}
                 item={tx}
                 smartAccountAddress={smartAccountAddress}
-                handleRowPress={handleRowPress}
+                handleRowPress={openTransaction}
                 hideAmount={!showBalance}
               />
             ))
