@@ -32,7 +32,7 @@ import { writeSnapshot } from '../lib/dashboard-snapshot';
 import { splitHiddenTokens, tokenContractId } from '../lib/hidden-tokens';
 import { findReceivedTokens, readReceivedTokens } from '../lib/received-tokens';
 import { LEDGER_KEYS_PER_CALL } from '../lib/token-identity';
-import { isVerifiedToken } from '../lib/token-trust';
+import { isVerifiedToken, nativeContractId } from '../lib/token-trust';
 import { ensureWalletSession, reSignInWallet } from '../lib/wallet-auth';
 import { useDashboardPrefsStore } from '../store/dashboard-prefs';
 import { useWalletStore } from '../store/wallet';
@@ -205,15 +205,16 @@ const chooseSacBalanceFetcher = USE_WB_BALANCES
   ? fetchAllSacBalancesViaWalletBackend
   : fetchAllSacBalancesInBatches;
 
-/** Every token on the token lists whose balance we can read. */
+/**
+ * Every Stellar asset on the token lists, so one received before we started
+ * looking is still found. Only for finding balances: being listed makes a token
+ * neither real nor shown. Contract tokens that aren't Stellar assets are left
+ * out, as everywhere else for now.
+ */
 function listedTokens(list: TokenMap | undefined): TokenConfig[] {
-  return [...new Set(Object.values(list ?? {}))].flatMap((t): TokenConfig[] => {
-    if (t.issuer) return [{ code: t.code, issuer: t.issuer, name: t.code }];
-    // Amounts are shown and sent with 7 decimals, so anything else would be wrong.
-    return t.curated && t.decimals === 7 && t.contract?.startsWith('C')
-      ? [{ code: t.code, sacContractId: t.contract, name: t.code }]
-      : [];
-  });
+  return [...new Set(Object.values(list ?? {}))].flatMap((t): TokenConfig[] =>
+    t.issuer ? [{ code: t.code, issuer: t.issuer, name: t.code }] : [],
+  );
 }
 
 /**
@@ -374,7 +375,7 @@ async function fetchPortfolio(
       sacContractId: sacId,
       amount,
       usdValue: 0,
-      ...(!isVerifiedToken({ ...t, sacContractId: sacId }, tokenList) && { unverified: true }),
+      ...(!isVerifiedToken({ ...t, sacContractId: sacId }) && { unverified: true }),
     });
   }
 
@@ -397,16 +398,37 @@ export function usePortfolio(
     .map((t) => t.sacContractId ?? `${t.code}:${t.issuer}`)
     .join(',');
   const receivedKey = receivedTokens.map((t) => t.sacContractId).join(',');
-  const listSize = Object.keys(tokenList ?? {}).length;
+  // Which listed tokens to look for, by content: a list that changes but keeps
+  // its size must still be looked at again.
+  const listKey = useMemo(
+    () =>
+      listedTokens(tokenList)
+        .map((t) => `${t.code}:${t.issuer}`)
+        .sort()
+        .join(','),
+    [tokenList],
+  );
+
+  // An earlier version saved its own idea of which tokens are real: work it
+  // out again, and leave out contract tokens that aren't Stellar assets.
+  const snapshotData = useMemo(
+    () =>
+      snapshot?.data
+        ?.filter((t) => t.issuer || t.sacContractId === nativeContractId())
+        .map(({ unverified: _saved, ...t }) =>
+          isVerifiedToken(t) ? t : { ...t, unverified: true as const },
+        ),
+    [snapshot?.data],
+  );
 
   const query = useQuery({
-    queryKey: ['portfolio', cAddress, tokenKey, trustlineKey, receivedKey, listSize],
+    queryKey: ['portfolio', cAddress, tokenKey, trustlineKey, receivedKey, listKey],
     queryFn: () =>
       fetchPortfolio(cAddress!, trackedTokens, trustlineTokens ?? [], receivedTokens, tokenList),
     // Previous data first (a token-set change must not blank the screen), then
     // the persisted snapshot on a cold start. Either way the query reports
     // success + isPlaceholderData rather than isLoading, so nothing blocks.
-    placeholderData: (previous) => previous ?? snapshot?.data,
+    placeholderData: (previous) => previous ?? snapshotData,
     enabled: !!cAddress,
     staleTime: 30_000,
   });
@@ -426,15 +448,14 @@ export function usePortfolio(
   }, [cAddress, data, isPlaceholderData]);
 
   const visibility = useDashboardPrefsStore((s) => s.tokenVisibility);
-  // Until a token list has loaded, real tokens can't be told from spam, so
-  // nothing is hidden: hiding them would leave them in neither list. They show
-  // without a price or logo meanwhile (see `unverified`).
+  // Real tokens are known without the network, so this never waits on a list.
   const { visible, hidden } = useMemo(
     () =>
-      tokenList
-        ? splitHiddenTokens(data ?? [], visibility, trackedTokens)
-        : { visible: data ?? [], hidden: NO_BALANCES },
-    [data, tokenList, visibility, trackedTokens],
+      splitHiddenTokens(data ?? NO_BALANCES, visibility, [
+        ...trackedTokens,
+        ...(trustlineTokens ?? []),
+      ]),
+    [data, visibility, trackedTokens, trustlineTokens],
   );
 
   return {

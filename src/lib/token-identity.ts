@@ -9,6 +9,7 @@
 import { Address, Asset, scValToNative, xdr } from '@stellar/stellar-sdk';
 
 import { STELLAR_NETWORK_PASSPHRASE } from '../constants/config';
+import { getWellKnownTokens } from '../constants/known-tokens';
 import { sorobanRpc, xdrBase64 } from './soroban-rpc';
 
 export interface TokenIdentity {
@@ -24,6 +25,26 @@ export const LEDGER_KEYS_PER_CALL = 200;
 // A contract's identity never changes and its id is unique per network, so this
 // survives network switches safely.
 const known = new Map<string, TokenIdentity>();
+
+/**
+ * XLM and the tokens the app ships, worked out without the network, so a
+ * failed lookup never loses them. Read per call: the shipped list follows a
+ * network switch.
+ */
+function shippedTokens(): Map<string, TokenIdentity> {
+  const shipped = new Map<string, TokenIdentity>([
+    [Asset.native().contractId(STELLAR_NETWORK_PASSPHRASE), { code: 'XLM' }],
+  ]);
+  for (const { code, issuer } of getWellKnownTokens()) {
+    if (!issuer) continue;
+    try {
+      shipped.set(new Asset(code, issuer).contractId(STELLAR_NETWORK_PASSPHRASE), { code, issuer });
+    } catch {
+      // a malformed entry is simply not shipped
+    }
+  }
+  return shipped;
+}
 
 function instanceKey(contractId: string): string {
   return xdrBase64(
@@ -64,7 +85,8 @@ export function parseTokenInstance(contractId: string, entryXdr: string): TokenI
  * Rejects when the network can't be asked, so "unknown" always means unknown.
  */
 export async function identifyTokens(contractIds: string[]): Promise<Map<string, TokenIdentity>> {
-  const missing = [...new Set(contractIds)].filter((id) => !known.has(id));
+  const shipped = shippedTokens();
+  const missing = [...new Set(contractIds)].filter((id) => !known.has(id) && !shipped.has(id));
   for (let i = 0; i < missing.length; i += LEDGER_KEYS_PER_CALL) {
     const keys = new Map(
       missing.slice(i, i + LEDGER_KEYS_PER_CALL).map((id) => [instanceKey(id), id]),
@@ -80,11 +102,16 @@ export async function identifyTokens(contractIds: string[]): Promise<Map<string,
   return knownTokens(contractIds);
 }
 
-/** Identities already read for these contracts, without asking the network. */
+/**
+ * Identities known without asking the network: the tokens we ship and any
+ * already read. What to fall back on when the network can't be asked, so XLM
+ * and USDC never go missing; anything else waits for the next try.
+ */
 export function knownTokens(contractIds: string[]): Map<string, TokenIdentity> {
+  const shipped = shippedTokens();
   const found = new Map<string, TokenIdentity>();
   for (const id of contractIds) {
-    const identity = known.get(id);
+    const identity = shipped.get(id) ?? known.get(id);
     if (identity) found.set(id, identity);
   }
   return found;

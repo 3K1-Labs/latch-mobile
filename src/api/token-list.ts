@@ -9,13 +9,13 @@ export interface TokenListItem {
   icon: string;
   name?: string;
   decimals?: number;
-  /** On a hand-checked list, so its issuer is the real one for this code. */
-  curated?: boolean;
 }
 
-// Keyed by symbol (e.g. "USDC") for fast O(1) lookup.
-// Also keyed by "SYMBOL:ISSUER" for issuer-precise lookups.
-// First-occurrence wins within each key (highest-ranked list takes priority).
+/**
+ * Keyed by "CODE:ISSUER" only. The lists supply logos and names and help find
+ * older tokens; they never make a token real, so a name alone must never find
+ * an entry: a copy would get the real token's logo.
+ */
 export type TokenMap = Record<string, TokenListItem>;
 
 // Neither list is network-specific; only the stellar.expert one is.
@@ -24,10 +24,7 @@ const SHARED_LIST_URLS = [
   'https://raw.githubusercontent.com/soroswap/token-list/main/tokenList.json',
 ];
 
-const keyOf = (t: TokenListItem) => `${t.code?.toUpperCase()}:${t.issuer ?? ''}`;
-
-// Each list's last good copy. Without it, a list being down would make real
-// tokens look unverified and hide them.
+// Each list's last good copy, so logos still show while a list is down.
 const savedKey = (url: string) => `latch.tokenList.v1:${url}`;
 
 async function readSaved(url: string): Promise<TokenListItem[]> {
@@ -53,26 +50,30 @@ async function fetchList(url: string): Promise<TokenListItem[]> {
 const listUrls = () => [`${getExplorerApiUrl()}/asset-list/top50`, ...SHARED_LIST_URLS];
 
 export async function fetchTokenList(): Promise<TokenMap> {
-  return mergeLists(await Promise.all(listUrls().map(fetchList)));
+  const map = mergeLists(await Promise.all(listUrls().map(fetchList)));
+  // Nothing downloaded and nothing saved: fail, so it's tried again soon rather
+  // than an empty list being kept for a day.
+  if (Object.keys(map).length === 0) throw new Error('No token list could be loaded');
+  return map;
 }
 
 /** The lists as last saved on this phone, or null if there are none yet. */
 export async function readSavedTokenList(): Promise<TokenMap | null> {
-  const lists = await Promise.all(listUrls().map(readSaved));
-  return lists.slice(1).some((list) => list.length > 0) ? mergeLists(lists) : null;
+  const map = mergeLists(await Promise.all(listUrls().map(readSaved)));
+  return Object.keys(map).length > 0 ? map : null;
 }
 
-/** `lists` in the order of `listUrls`: the first is ranked by activity and checked by nobody. */
+/**
+ * One entry per Stellar asset, the first list's copy winning. Contract tokens
+ * that aren't Stellar assets have no issuer to tell copies apart by, and are
+ * left out, as everywhere else for now.
+ */
 export function mergeLists(lists: TokenListItem[][]): TokenMap {
-  const curatedKeys = new Set(lists.slice(1).flat().map(keyOf));
   const map: TokenMap = {};
   for (const item of lists.flat()) {
-    if (!item.code || !item.icon) continue;
-    const codeKey = item.code.toUpperCase();
-    const fullKey = keyOf(item);
-    const t = { ...item, curated: curatedKeys.has(fullKey) };
-    if (!map[fullKey]) map[fullKey] = t;
-    if (!map[codeKey]) map[codeKey] = t; // symbol-only fallback, first occurrence wins
+    if (!item?.code || !item.icon || !item.issuer) continue;
+    const key = `${item.code.toUpperCase()}:${item.issuer}`;
+    if (!map[key]) map[key] = item;
   }
   return map;
 }
