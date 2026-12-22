@@ -1,5 +1,5 @@
 import type { HistoryStateChange } from '../../api/wallet-backend';
-import { assetInfoFromSacMap, mapHistoryToPayments } from '../history-mapping';
+import { assetInfoFromIdentities, assetInfoFromSacMap, mapHistoryToPayments } from '../history-mapping';
 
 const ME = 'CME';
 const OTHER = 'COTHER';
@@ -143,5 +143,34 @@ describe('mapHistoryToPayments', () => {
     );
     expect(p.id).toBe('hash1_CUSDC_CREDIT');
     expect(p.type).toBe('unknown');
+  });
+});
+
+describe('assetInfoFromIdentities', () => {
+  const ids = new Map([
+    ['CXLM', { code: 'XLM' }],
+    ['CTOKEN', { code: 'HELLO', issuer: 'GISSUER' }],
+    ['CFAKE', { code: 'USDC', custom: true }],
+  ]);
+  const info = assetInfoFromIdentities(ids, sac);
+
+  it('keeps the issuer and contract read from the chain', () => {
+    expect(info('CTOKEN')).toEqual({
+      code: 'HELLO',
+      issuer: 'GISSUER',
+      assetType: 'credit_alphanum4',
+      contract: 'CTOKEN',
+    });
+    expect(info('CXLM')).toEqual({ assetType: 'native', contract: 'CXLM' });
+  });
+
+  it('leaves out a contract token that is not a Stellar asset, for now', () => {
+    expect(info('CFAKE').skip).toBe(true);
+    const out = mapHistoryToPayments([change('CREDIT', 'CFAKE')], ME, info);
+    expect(out).toEqual([]);
+  });
+
+  it('never calls a token it knows nothing about XLM', () => {
+    expect(info('CNOBODY')).toMatchObject({ code: 'Unknown', contract: 'CNOBODY' });
   });
 });

@@ -17,6 +17,7 @@ import { useTabBarScroll } from '@/src/context/tab-bar-scroll';
 import { useCreateDepositIntent } from '@/src/hooks/use-deposit';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { usePortfolio, type TokenBalance } from '@/src/hooks/use-portfolio';
+import { priceOf } from '@/src/lib/token-trust';
 import { usePrices } from '@/src/hooks/use-prices';
 import { StellarPayment, useStellarTransactions } from '@/src/hooks/use-stellar-transactions';
 import { useTokenIcon, useTokenName } from '@/src/hooks/use-token-list';
@@ -102,8 +103,9 @@ function TokenRow({
   showBalance: boolean;
   fiatLabel: string;
 }) {
-  const iconUrl = useTokenIcon(token.code, token.issuer);
-  const name = useTokenName(token.code, token.issuer);
+  const iconUrl = useTokenIcon(token.code, token.issuer, token.sacContractId);
+  const knownName = useTokenName(token.code, token.issuer);
+  const name = token.unverified ? 'Unverified token' : knownName;
 
   return (
     <Box
@@ -117,7 +119,7 @@ function TokenRow({
       style={styles.tokenRow}
     >
       <Box borderRadius={16} overflow="hidden">
-        <TokenIcon iconUrl={iconUrl} size={32} />
+        <TokenIcon iconUrl={iconUrl} code={token.code} unverified={token.unverified} size={32} />
       </Box>
       <Box flex={1} gap="xs">
         <Text variant="p6" {...font('medium')} lineHeight={24} letterSpacing={0} color="textPrimary">
@@ -279,6 +281,7 @@ const Home = () => {
     isError: portfolioError,
     refetch: refetchPortfolio,
     snapshotAt: portfolioSnapshotAt,
+    hiddenTokens,
   } = usePortfolio(smartAccountAddress, activeAccount?.gAddress, trackedTokens);
 
   const {
@@ -371,6 +374,8 @@ const Home = () => {
         amount: tx.amount,
         assetType: tx.assetType,
         assetCode: tx.assetCode ?? 'XLM',
+        assetIssuer: tx.assetIssuer,
+        assetContract: tx.assetContract,
         createdAt: tx.createdAt,
         direction,
         gAddress: tx.from,
@@ -611,13 +616,13 @@ const Home = () => {
             <SectionHeader title="My assets" />
             <Box gap="s">
               {(portfolio ?? []).map((token) => {
-                const usd = parseFloat(token.amount) * (livePrices[token.code]?.price || 0);
+                const usd = parseFloat(token.amount) * (priceOf(livePrices, token)?.price || 0);
                 return (
                   <TokenRow
-                    key={token.code + (token.issuer ?? '')}
+                    key={token.sacContractId}
                     token={{ ...token, usdValue: isNaN(usd) ? 0 : usd }}
                     fiatLabel={
-                      formatToken(token.amount, livePrices[token.code]?.price, { approx: false })
+                      formatToken(token.amount, priceOf(livePrices, token)?.price, { approx: false })
                         .text
                     }
                     showBalance={showBalance}
@@ -625,6 +630,21 @@ const Home = () => {
                 );
               })}
             </Box>
+            {(hiddenTokens.length > 0 || portfolio?.some((t) => t.unverified)) && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={() => router.push('/hidden-tokens')}
+                style={[styles.sectionAction, styles.hiddenTokens]}
+              >
+                <Text variant="p7" lineHeight={20} letterSpacing={0.14} color="textSubheading">
+                  {hiddenTokens.length === 0
+                    ? 'Found tokens'
+                    : `${hiddenTokens.length} found ${hiddenTokens.length === 1 ? 'token' : 'tokens'}`}
+                </Text>
+                <Image source={ICONS.chevron} contentFit="contain" style={styles.chevron} />
+              </TouchableOpacity>
+            )}
           </Box>
         )}
 
@@ -841,6 +861,10 @@ const styles = StyleSheet.create({
   },
   section: {
     marginTop: 34,
+  },
+  hiddenTokens: {
+    alignSelf: 'center',
+    marginTop: 16,
   },
   sectionAction: {
     flexDirection: 'row',

@@ -16,21 +16,31 @@
 import { Address, Asset, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { bundlerAddress } from '../api/transaction-relay';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   HORIZON_URL,
   STELLAR_NETWORK_PASSPHRASE,
-  STELLAR_RPC_URL,
 } from '../constants/config';
+import { queryClient } from '../api/client';
 import { fetchAccountHistory, GraphQLError } from '../api/wallet-backend';
 import { getWellKnownTokens } from '../constants/known-tokens';
-import { assetInfoFromSacMap, mapHistoryToPayments } from '../lib/history-mapping';
+import { assetInfoFromIdentities, mapHistoryToPayments } from '../lib/history-mapping';
 import { FEE_EVENT, foldNetworkFees, parseFeeEvent } from '../lib/network-fee';
+import { withoutHiddenPayments } from '../lib/hidden-tokens';
 import { writeSnapshot } from '../lib/dashboard-snapshot';
-import { rememberSacTransfers, sacPaymentKey } from '../lib/sac-transfer-cache';
+import { sorobanRpc } from '../lib/soroban-rpc';
+import { identifyTokens, knownTokens, type TokenIdentity } from '../lib/token-identity';
+import {
+  rememberSacTransfers,
+  sacCacheGeneration,
+  sacPaymentKey,
+} from '../lib/sac-transfer-cache';
 import { ensureWalletSession, reSignInWallet } from '../lib/wallet-auth';
+import { useDashboardPrefsStore } from '../store/dashboard-prefs';
 import { useWalletStore, type WalletAccount } from '../store/wallet';
 import { useSnapshotSeed } from './use-snapshot-seed';
+import { useTrustlineTokens } from './use-portfolio';
+import { useTrackedTokens } from './use-tracked-tokens';
 
 // Resolved per call (not module load) so it follows switchActiveNetwork() —
 // the bundler G-address differs between testnet and mainnet. Fetched from
@@ -56,6 +66,13 @@ export interface StellarPayment {
   amount: string;
   assetType: string;
   assetCode?: string;
+  /** Absent for XLM, custom tokens, and rows saved before this was recorded. */
+  assetIssuer?: string;
+  /**
+   * The token contract that moved, where it was read from the chain. The only
+   * way to tell a custom contract calling itself USDC or XLM from the real one.
+   */
+  assetContract?: string;
   createdAt: string;
   /** This row is the wallet paying its network fee, not a payment to someone. */
   isNetworkFee?: boolean;
@@ -95,39 +112,6 @@ function horizonGet(url: string): Promise<any> {
     xhr.onerror = () => reject(new Error('Horizon request failed'));
     xhr.ontimeout = () => reject(new Error('Horizon request timed out'));
     xhr.send();
-  });
-}
-
-// Rejects on any transport-level failure. A JSON-RPC error carried in a 200 body
-// still resolves, so the reach-shrinking loop in fetchTransferEvents keeps
-// working — that loop is for "the query was too expensive", not "the query never
-// landed".
-//
-// Previously every failure resolved `{}`, which has no `.error` key, so callers
-// read `resp?.result?.events ?? []` and treated a dropped request as an empty
-// result set — the reach-shrinking branch could never even fire for the failure
-// mode mobile networks actually produce.
-function sorobanRpc(method: string, params: object): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', STELLAR_RPC_URL, true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
-    xhr.setRequestHeader('Accept', 'application/json');
-    xhr.timeout = 15000;
-    xhr.onload = () => {
-      if (xhr.status < 200 || xhr.status >= 300) {
-        reject(new Error(`Soroban RPC ${method}: HTTP ${xhr.status}`));
-        return;
-      }
-      try {
-        resolve(JSON.parse(xhr.responseText));
-      } catch {
-        reject(new Error(`Soroban RPC ${method}: unparseable response`));
-      }
-    };
-    xhr.onerror = () => reject(new Error(`Soroban RPC ${method}: request failed`));
-    xhr.ontimeout = () => reject(new Error(`Soroban RPC ${method}: request timed out`));
-    xhr.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }));
   });
 }
 
@@ -197,6 +181,7 @@ async function fetchGAddressOps(gAddress: string, cAddress: string): Promise<Ste
       amount: op.amount ?? '0',
       assetType: op.asset_type ?? 'native',
       assetCode: op.asset_code,
+      assetIssuer: op.asset_issuer,
       createdAt: op.created_at ?? '',
     });
   }
@@ -237,6 +222,7 @@ async function fetchGAddressOps(gAddress: string, cAddress: string): Promise<Ste
           amount: change.amount ?? '0',
           assetType: change.asset_type === 'native' ? 'native' : 'credit_alphanum4',
           assetCode: change.asset_code,
+          assetIssuer: change.asset_issuer,
           createdAt: op.created_at ?? '',
         });
       });
@@ -287,6 +273,7 @@ async function fetchGAddressOps(gAddress: string, cAddress: string): Promise<Ste
         amount: effect.amount ?? '0',
         assetType: effect.asset_type === 'native' ? 'native' : 'credit_alphanum4',
         assetCode: effect.asset_code,
+        assetIssuer: effect.asset_issuer,
         createdAt: op.created_at ?? '',
       });
     }
@@ -342,6 +329,7 @@ async function fetchBundlerOps(cAddress: string): Promise<StellarPayment[]> {
         amount: change.amount ?? '0',
         assetType: change.asset_type === 'native' ? 'native' : 'credit_alphanum4',
         assetCode: change.asset_code,
+        assetIssuer: change.asset_issuer,
         createdAt: op.created_at ?? '',
       });
     });
@@ -517,6 +505,14 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
     console.log('[SAC events] incoming:', incoming.length, '| outgoing:', outgoing.length);
   }
 
+  const raw = [...incoming, ...outgoing];
+  const contractIds = raw.map((event) => event.contractId);
+  // One slow lookup must not fail all of Activity: go with the tokens known
+  // without the network, which always include XLM and the ones we ship. A
+  // transfer of any other is picked up by a later fetch, since saved history
+  // only ever grows (sac-transfer-cache.ts).
+  const identities = await identifyTokens(contractIds).catch(() => knownTokens(contractIds));
+
   const mapEvent = (event: any): StellarPayment | null => {
     try {
       // stellar-rpc names this `topic` (singular). `topicXdr`/`topics` are
@@ -537,13 +533,15 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
 
       const rawAmountXdr: string | undefined = event.value ?? event.valueXdr;
       if (!rawAmountXdr) return null;
-      const amountRaw = scValToNative(xdr.ScVal.fromXDR(rawAmountXdr, 'base64'));
+      const value = scValToNative(xdr.ScVal.fromXDR(rawAmountXdr, 'base64'));
+      // A payment to a muxed address carries its id beside the amount.
+      const amountRaw = value?.amount ?? value;
       const rawValue = typeof amountRaw === 'bigint' ? amountRaw : BigInt(amountRaw ?? 0);
 
-      const assetInfo = getSacContractInfo().get(event.contractId) ?? {
-        code: 'XLM',
-        assetType: 'native',
-      };
+      const token = identities.get(event.contractId);
+      // Contract tokens that aren't Stellar assets are left out for now: they
+      // can announce transfers that never happened.
+      if (!token || token.custom) return null;
 
       return {
         id: event.id ?? event.txHash,
@@ -553,8 +551,10 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
         from,
         to,
         amount: (Number(rawValue) / 10_000_000).toFixed(7),
-        assetType: assetInfo.assetType,
-        assetCode: assetInfo.code === 'XLM' ? undefined : assetInfo.code,
+        assetType: token.issuer ? 'credit_alphanum4' : 'native',
+        assetCode: token.issuer ? token.code : undefined,
+        assetIssuer: token.issuer,
+        assetContract: event.contractId,
         // No timestamp: leave empty (shown under "Unknown") rather than claim it happened now.
         createdAt: event.ledgerClosedAt ?? '',
         isNetworkFee: from === cAddress && fees.has(`${event.txHash}|${to}`),
@@ -565,7 +565,6 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
     }
   };
 
-  const raw = [...incoming, ...outgoing];
   const mapped = raw.map(mapEvent);
 
   if (__DEV__ && raw.length > 0 && mapped.every((tx) => tx === null)) {
@@ -637,6 +636,7 @@ export async function fetchStellarPayments(
   cAddress: string,
   gAddress?: string | null,
 ): Promise<StellarPayment[]> {
+  const startedIn = sacCacheGeneration();
   const [gAddrResult, bundlerResult, sacResult] = await Promise.allSettled([
     gAddress ? fetchGAddressOps(gAddress, cAddress) : Promise.resolve([]),
     fetchBundlerOps(cAddress),
@@ -675,7 +675,11 @@ export async function fetchStellarPayments(
   // real evidence and not an empty list standing in for a failure. Returns every
   // transfer ever observed for this account, which is what keeps incoming
   // transfers alive past the ~8h reach of the scan window.
-  const durableSacTxs = await rememberSacTransfers(cAddress, sacTxs);
+  // Older saved rows are checked in the background; once some are added,
+  // Activity fetches again to show them.
+  const durableSacTxs = await rememberSacTransfers(cAddress, sacTxs, () => {
+    void queryClient.invalidateQueries({ queryKey: ['stellar-transactions', cAddress] });
+  }, startedIn);
 
   if (__DEV__) {
     console.log(
@@ -748,16 +752,28 @@ export async function fetchStellarPaymentsViaWalletBackend(
   account: WalletAccount,
   cAddress: string,
 ): Promise<StellarPayment[]> {
-  const assetInfo = assetInfoFromSacMap(getSacContractInfo());
-  const payments: StellarPayment[] = [];
-
+  const edges: Parameters<typeof mapHistoryToPayments>[0] = [];
   let cursor: string | undefined;
   for (let page = 0; page < WB_HISTORY_MAX_PAGES; page++) {
     const conn = await fetchWalletBackendHistoryPage(account, cAddress, cursor);
-    payments.push(...mapHistoryToPayments(conn.edges, cAddress, assetInfo));
+    edges.push(...conn.edges);
     if (!conn.pageInfo.hasNextPage || !conn.pageInfo.endCursor) break;
     cursor = conn.pageInfo.endCursor;
   }
+
+  // Read each token from the chain, as the RPC scan does, so spam can be told
+  // from the real thing and hidden here too.
+  const tokenIds = [
+    ...new Set(edges.map(({ node }) => node.tokenId).filter((id): id is string => !!id)),
+  ];
+  const identities: Map<string, TokenIdentity> = await identifyTokens(tokenIds).catch(() =>
+    knownTokens(tokenIds),
+  );
+  const payments = mapHistoryToPayments(
+    edges,
+    cAddress,
+    assetInfoFromIdentities(identities, getSacContractInfo()),
+  );
 
   const sorted = payments.sort(
     (a, b) => timeOf(b) - timeOf(a),
@@ -798,8 +814,19 @@ export function useStellarTransactions(cAddress: string | null) {
     void writeSnapshot('history', cAddress, data.slice(0, SNAPSHOT_ENTRIES));
   }, [cAddress, data, isPlaceholderData]);
 
+  const { tokens: trackedTokens } = useTrackedTokens();
+  const { data: trustlineTokens } = useTrustlineTokens(gAddress);
+  const visibility = useDashboardPrefsStore((s) => s.tokenVisibility);
+  const shown = useMemo(
+    () =>
+      data &&
+      withoutHiddenPayments(data, visibility, [...trackedTokens, ...(trustlineTokens ?? [])]),
+    [data, visibility, trackedTokens, trustlineTokens],
+  );
+
   return {
     ...query,
+    data: shown,
     /** When showing the persisted snapshot, when it was captured — else null. */
     snapshotAt: isPlaceholderData ? (snapshot?.updatedAt ?? null) : null,
   };

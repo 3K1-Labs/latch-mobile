@@ -1,43 +1,61 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchTokenList } from '../api/token-list';
+import { fetchTokenList, readSavedTokenList } from '../api/token-list';
 import { getWellKnownTokens } from '../constants/known-tokens';
+import { isVerifiedToken } from '../lib/token-trust';
 
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 
 export function useTokenList() {
-  return useQuery({
+  const saved = useQuery({
+    queryKey: ['token-list', 'saved'],
+    queryFn: readSavedTokenList,
+    staleTime: Infinity,
+  });
+  const query = useQuery({
     queryKey: ['token-list'],
     queryFn: fetchTokenList,
     staleTime: TWENTY_FOUR_HOURS,
     gcTime: TWENTY_FOUR_HOURS * 2,
   });
+  // The saved copy fills in until the download lands.
+  return { ...query, data: query.data ?? saved.data ?? undefined };
 }
 
-export function useTokenIcon(code?: string, issuer?: string): string | null {
+/** Whether this is the real token behind the code, so its price and logo apply. */
+export function useIsVerifiedToken(token: {
+  code: string;
+  issuer?: string;
+  sacContractId?: string;
+}): boolean {
+  return isVerifiedToken(token);
+}
+
+const SHIPPED_ICONS: Record<string, string> = {
+  USDC: 'https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/Brand/USDC/USDC-icon_128x128.png',
+  EURC: 'https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/Brand/EURC/EURC-icon_128x128.png',
+};
+
+/**
+ * A token's logo, or null for its first letter. The tokens we ship use their
+ * own; any other Stellar asset uses the logo a token list gives for exactly its
+ * code and issuer, which is its own and not one borrowed from a token with the
+ * same name. A token known only by its contract gets the letter.
+ */
+export function useTokenIcon(
+  code?: string,
+  issuer?: string,
+  sacContractId?: string,
+): string | null {
   const { data } = useTokenList();
   if (!code) return null;
-
-  const codeKey = code.toUpperCase();
-
-  // XLM uses the bundled stellar.png — returning null lets TokenIcon use its local fallback.
-  if (codeKey === 'XLM') return null;
-  if (codeKey === 'EURC') {
-    return 'https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/Brand/EURC/EURC-icon_128x128.png';
-  }
-  if (codeKey === 'USDC') {
-    return 'https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/Brand/USDC/USDC-icon_128x128.png';
-  }
-
-  const fullKey = issuer ? `${codeKey}:${issuer}` : null;
-
-  const stellarIcon = data && ((fullKey && data[fullKey]?.icon) || data[codeKey]?.icon);
-  if (stellarIcon) {
-    return stellarIcon;
-  } else {
-    // Stellar lists only cover Stellar-native assets. Fall back to CoinCap CDN for
-    // major crypto symbols (BTC, ETH, SOL, etc.). TokenIcon's onError handles 404s.
-    return `https://assets.coincap.io/assets/icons/${codeKey.toLowerCase()}@2x.png`;
-  }
+  const verified = isVerifiedToken({ code, issuer, sacContractId });
+  // XLM's logo is bundled: TokenIcon shows it for null when the token is real.
+  if (code === 'XLM' && verified) return null;
+  if (verified && SHIPPED_ICONS[code]) return SHIPPED_ICONS[code];
+  // A fake XLM, USDC or EURC never gets a logo, even its own: it could be a copy.
+  const upper = code.toUpperCase();
+  if (!issuer || upper === 'XLM' || SHIPPED_ICONS[upper]) return null;
+  return data?.[`${upper}:${issuer}`]?.icon ?? null;
 }
 
 // The token lists give these only their code as a name.

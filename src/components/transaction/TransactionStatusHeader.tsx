@@ -41,7 +41,7 @@ const TransactionStatusHeader = ({
         mb="l"
         // style={{ backgroundColor: '#0A2525' }}
       >
-        <TokenIcon iconUrl={iconUrl} size={80} />
+        <TokenIcon iconUrl={iconUrl} code={assetCode} size={80} />
       </Box>
 
       <Text variant="h3" color="textPrimary" fontWeight="700" style={{ fontSize: 36 }}>

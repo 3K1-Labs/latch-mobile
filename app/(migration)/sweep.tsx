@@ -4,7 +4,7 @@ import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import TokenIcon from '@/src/components/shared/TokenIcon';
 import { HORIZON_URL, STELLAR_NETWORK_PASSPHRASE, STELLAR_RPC_URL } from '@/src/constants/config';
-import { useTokenIcon } from '@/src/hooks/use-token-list';
+import { useIsVerifiedToken, useTokenIcon } from '@/src/hooks/use-token-list';
 import {
   discoverMigration,
   type MigrableAsset,
@@ -41,6 +41,8 @@ function AssetRow({
   onMigrate: () => void;
 }) {
   const iconUrl = useTokenIcon(asset.code, asset.issuer);
+  // An issued token called XLM must not get XLM's logo.
+  const verified = useIsVerifiedToken({ code: asset.code, issuer: asset.issuer });
 
   return (
     <Box
@@ -65,7 +67,7 @@ function AssetRow({
       }
     >
       <Box backgroundColor={isDark ? 'black' : 'text400'} borderRadius={22} mr="m">
-        <TokenIcon iconUrl={iconUrl} size={44} />
+        <TokenIcon iconUrl={iconUrl} code={asset.code} unverified={!verified} size={44} />
       </Box>
 
       <Box flex={1}>

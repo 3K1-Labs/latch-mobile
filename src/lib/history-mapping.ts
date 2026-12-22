@@ -1,7 +1,14 @@
 import type { HistoryStateChange } from '../api/wallet-backend';
 import type { StellarPayment } from '../hooks/use-stellar-transactions';
 
-export type AssetInfo = { code?: string; assetType: string };
+export type AssetInfo = {
+  code?: string;
+  assetType: string;
+  issuer?: string;
+  contract?: string;
+  /** Not shown at all. */
+  skip?: boolean;
+};
 export type AssetInfoLookup = (tokenId: string | undefined) => AssetInfo;
 
 /**
@@ -36,6 +43,7 @@ export function mapHistoryToPayments(
     });
     const counterAddress = counter?.node.account.address ?? '';
     const info = assetInfoFor(change.tokenId);
+    if (info.skip) continue;
 
     out.push({
       // A swap or path payment debits one token and credits another in the
@@ -50,11 +58,44 @@ export function mapHistoryToPayments(
       amount: change.amount ?? '0',
       assetType: info.assetType,
       assetCode: info.code,
+      assetIssuer: info.issuer,
+      assetContract: info.contract,
       createdAt: change.ledgerCreatedAt,
     });
   }
 
   return out;
+}
+
+/**
+ * Tokens as read from the chain (token-identity.ts), with our own list for any
+ * that couldn't be read. A token we know nothing about is called "Unknown", never
+ * XLM, and keeps its contract so it can't pass for a real one. A contract token
+ * that isn't a Stellar asset is left out for now (`skip`).
+ */
+export function assetInfoFromIdentities(
+  identities: Map<string, { code: string; issuer?: string; custom?: boolean }>,
+  sacInfo: Map<string, { code: string; assetType: string }>,
+): AssetInfoLookup {
+  const fromList = assetInfoFromSacMap(sacInfo);
+  return (tokenId) => {
+    if (!tokenId) return { assetType: 'native' };
+    const token = identities.get(tokenId);
+    if (token?.custom) return { assetType: 'credit_alphanum4', skip: true };
+    if (token && !token.issuer) return { assetType: 'native', contract: tokenId };
+    if (token) {
+      return {
+        code: token.code,
+        issuer: token.issuer,
+        assetType: 'credit_alphanum4',
+        contract: tokenId,
+      };
+    }
+    const listed = fromList(tokenId);
+    return listed.assetType === 'native'
+      ? { assetType: 'native', contract: tokenId }
+      : { ...listed, code: listed.code ?? 'Unknown', contract: tokenId };
+  };
 }
 
 export function assetInfoFromSacMap(

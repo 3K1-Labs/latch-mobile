@@ -42,6 +42,11 @@ export function isWrongNetworkError(err: unknown): boolean {
 
 /** POST /v1/transaction/build-send / build-swap's documented fee error codes. */
 export function friendlyBuildErrorMessage(err: TransactionBuildError): string {
+  // The server only builds transfers for its own list of tokens, and gives this
+  // refusal no code.
+  if (err.message.includes('asset not found in catalog')) {
+    return 'You can’t send this token from Latch yet. It’s safe in your account.';
+  }
   switch (err.code) {
     case 'INSUFFICIENT_FEE_BALANCE':
       return 'Add XLM or USDC to pay the network fee.';

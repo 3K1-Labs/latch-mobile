@@ -42,7 +42,7 @@ const WellKnownTokenRow = ({ token, tracked, onAdd, onRemove, isDark, theme }: P
       }
     >
       <Box backgroundColor={isDark ? 'black' : 'text400'} borderRadius={22} mr="m">
-        <TokenIcon iconUrl={iconUrl} size={44} />
+        <TokenIcon iconUrl={iconUrl} code={token.code} size={44} />
       </Box>
       <Box flex={1}>
         <Text variant="h11" color="textPrimary" fontWeight="700">

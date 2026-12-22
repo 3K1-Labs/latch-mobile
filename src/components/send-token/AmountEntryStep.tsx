@@ -152,7 +152,7 @@ const AmountEntryStep = ({
               overflow="hidden"
               style={[styles.tokenBg, { backgroundColor: theme.colors.badgeBg }]}
             >
-              <TokenIcon iconUrl={iconUrl} size={20} />
+              <TokenIcon iconUrl={iconUrl} code={selectedToken.code} size={20} />
             </Box>
             <Text fontSize={12} lineHeight={20} color="textSubheading">
               {balance} {selectedToken.code}

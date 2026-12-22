@@ -10,6 +10,7 @@ import { swapTokenImage } from '@/src/components/swap/token-image';
 import { STELLAR_NETWORK_PASSPHRASE } from '@/src/constants/config';
 import { getWellKnownTokens } from '@/src/constants/known-tokens';
 import { usePortfolio } from '@/src/hooks/use-portfolio';
+import { priceOf } from '@/src/lib/token-trust';
 import { usePrices } from '@/src/hooks/use-prices';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { ImplausibleQuoteError, useSwapQuote } from '@/src/hooks/use-swap-quote';
@@ -303,8 +304,8 @@ const Swap = () => {
     amountIn: debouncedAmount,
     slippageBps,
     providerId: provider.id,
-    fromCode: fromToken?.code,
-    toCode: toToken?.code,
+    fromCode: fromToken?.unverified ? undefined : fromToken?.code,
+    toCode: toToken?.unverified ? undefined : toToken?.code,
   });
   // A debounce gap or an in-flight refetch means "waiting", not "no route".
   const quotePending = quoteFetching || debouncedAmount !== formik.values.amount;
@@ -348,13 +349,13 @@ const Swap = () => {
     setPickerSide(null);
   };
 
-  const fromValue = formatToken(formik.values.amount, prices?.[fromToken?.code ?? '']?.price).text;
+  const fromValue = formatToken(formik.values.amount, priceOf(prices, fromToken)?.price).text;
   // A cleared amount must not keep showing the last quote's output.
   const quotedOut = amountNum > 0 ? quote?.amountOut : undefined;
   const toAmount = quotedOut ?? '';
-  const toValue = formatToken(quotedOut ?? '0', prices?.[toToken?.code ?? '']?.price).text;
+  const toValue = formatToken(quotedOut ?? '0', priceOf(prices, toToken)?.price).text;
 
-  const fromUsdPrice = parseFloat(prices?.[fromToken?.code ?? '']?.price ?? '');
+  const fromUsdPrice = parseFloat(priceOf(prices, fromToken)?.price ?? '');
   // An unpriced token falls back to the token-denominated rate rather than
   // claiming it is worth $0.00.
   const usdRateLabel =
@@ -424,7 +425,7 @@ const Swap = () => {
           <SwapCard
             label="You Pay"
             tokenCode={fromToken?.code ?? '—'}
-            tokenIcon={fromIconUrl ? { uri: fromIconUrl } : swapTokenImage(fromToken?.code)}
+            tokenIcon={fromIconUrl ? { uri: fromIconUrl } : swapTokenImage(fromToken?.unverified ? undefined : fromToken?.code)}
             amount={formik.values.amount}
             fiatValue={fromValue}
             balance={`${balanceOf(fromToken)} ${fromToken?.code ?? ''}`}
@@ -437,7 +438,7 @@ const Swap = () => {
           <SwapCard
             label="You Receive"
             tokenCode={toToken?.code ?? '—'}
-            tokenIcon={toIconUrl ? { uri: toIconUrl } : swapTokenImage(toToken?.code)}
+            tokenIcon={toIconUrl ? { uri: toIconUrl } : swapTokenImage(toToken?.unverified ? undefined : toToken?.code)}
             amount={toAmount}
             fiatValue={toValue}
             balance={`${balanceOf(toToken)} ${toToken?.code ?? ''}`}

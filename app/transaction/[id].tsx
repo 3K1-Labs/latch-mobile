@@ -25,7 +25,7 @@ import TokenIcon from '@/src/components/shared/TokenIcon';
 import { ACTIVE_NETWORK, getTransactionExplorerUrl } from '@/src/constants/config';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { usePrices } from '@/src/hooks/use-prices';
-import { useTokenIcon } from '@/src/hooks/use-token-list';
+import { useIsVerifiedToken, useTokenIcon } from '@/src/hooks/use-token-list';
 import { Theme } from '@/src/theme/theme';
 import { useAppTheme } from '@/src/theme/ThemeContext';
 import { shortenAddress } from '@/src/utils';
@@ -95,19 +95,26 @@ const TransactionDetailScreen = () => {
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
   const { isDark } = useAppTheme();
-  const { hash, from, to, amount, createdAt, assetCode, feeAmount, feeCode } = useLocalSearchParams<{
+  const { hash, from, to, amount, createdAt, assetCode, assetIssuer, assetContract, feeAmount, feeCode } = useLocalSearchParams<{
     id: string;
     hash: string;
     from: string;
     to: string;
     amount: string;
     assetCode: string;
+    assetIssuer?: string;
+    assetContract?: string;
     createdAt: string;
     feeAmount?: string;
     feeCode?: string;
   }>();
   const code = assetCode || 'XLM';
-  const iconUrl = useTokenIcon(code);
+  const iconUrl = useTokenIcon(code, assetIssuer || undefined, assetContract || undefined);
+  const verified = useIsVerifiedToken({
+    code,
+    issuer: assetIssuer || undefined,
+    sacContractId: assetContract || undefined,
+  });
   const { data: prices } = usePrices();
   const { formatToken } = useDisplayFiat();
 
@@ -132,7 +139,8 @@ const TransactionDetailScreen = () => {
     ? formatToken(fee, prices?.[feeSymbol]?.price, { approx: false }).text
     : null;
 
-  const fiat = prices?.[code]?.price ? formatToken(amount || '0', prices[code].price).text : null;
+  const priced = verified && !!prices?.[code]?.price;
+  const fiat = priced ? formatToken(amount || '0', prices[code].price).text : null;
 
   const [slide] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -194,7 +202,7 @@ const TransactionDetailScreen = () => {
         >
           <Box alignItems="center" gap="m">
             <Box width={64} height={64} borderRadius={32} overflow="hidden">
-              <TokenIcon iconUrl={iconUrl} size={64} />
+              <TokenIcon iconUrl={iconUrl} code={code} unverified={!verified} size={64} />
             </Box>
             <Box alignItems="center">
               <Box flexDirection="row" alignItems="flex-end">
