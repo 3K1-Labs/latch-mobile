@@ -541,8 +541,8 @@ const Home = () => {
               >
                 <Text variant="p7" lineHeight={20} letterSpacing={0.14} color="textSubheading">
                   {hiddenTokens.length === 0
-                    ? 'Hidden tokens'
-                    : `${hiddenTokens.length} hidden ${hiddenTokens.length === 1 ? 'token' : 'tokens'}`}
+                    ? 'Found tokens'
+                    : `${hiddenTokens.length} found ${hiddenTokens.length === 1 ? 'token' : 'tokens'}`}
                 </Text>
                 <Image source={ICONS.chevron} contentFit="contain" style={styles.chevron} />
               </TouchableOpacity>

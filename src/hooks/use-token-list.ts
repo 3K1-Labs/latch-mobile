@@ -27,10 +27,20 @@ export function useIsVerifiedToken(token: {
   issuer?: string;
   sacContractId?: string;
 }): boolean {
-  const { data } = useTokenList();
-  return isVerifiedToken(token, data);
+  return isVerifiedToken(token);
 }
 
+const SHIPPED_ICONS: Record<string, string> = {
+  USDC: 'https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/Brand/USDC/USDC-icon_128x128.png',
+  EURC: 'https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/Brand/EURC/EURC-icon_128x128.png',
+};
+
+/**
+ * A token's logo, or null for its first letter. The tokens we ship use their
+ * own; any other Stellar asset uses the logo a token list gives for exactly its
+ * code and issuer, which is its own and not one borrowed from a token with the
+ * same name. A token known only by its contract gets the letter.
+ */
 export function useTokenIcon(
   code?: string,
   issuer?: string,
@@ -38,33 +48,14 @@ export function useTokenIcon(
 ): string | null {
   const { data } = useTokenList();
   if (!code) return null;
-
-  const codeKey = code.toUpperCase();
-
-  // A lookalike must not wear the real token's logo, whether it copies an
-  // asset's code or a contract calls itself USDC. Pass TokenIcon the code and
-  // `unverified`, and it shows the first letter instead.
-  if (!isVerifiedToken({ code, issuer, sacContractId }, data)) return null;
-
-  // XLM uses the bundled stellar.png — returning null lets TokenIcon use its local fallback.
-  if (codeKey === 'XLM') return null;
-  if (codeKey === 'EURC') {
-    return 'https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/Brand/EURC/EURC-icon_128x128.png';
-  }
-  if (codeKey === 'USDC') {
-    return 'https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/Brand/USDC/USDC-icon_128x128.png';
-  }
-
-  const fullKey = issuer ? `${codeKey}:${issuer}` : null;
-
-  const stellarIcon = data && ((fullKey && data[fullKey]?.icon) || data[codeKey]?.icon);
-  if (stellarIcon) {
-    return stellarIcon;
-  } else {
-    // Stellar lists only cover Stellar-native assets. Fall back to CoinCap CDN for
-    // major crypto symbols (BTC, ETH, SOL, etc.). TokenIcon's onError handles 404s.
-    return `https://assets.coincap.io/assets/icons/${codeKey.toLowerCase()}@2x.png`;
-  }
+  const verified = isVerifiedToken({ code, issuer, sacContractId });
+  // XLM's logo is bundled: TokenIcon shows it for null when the token is real.
+  if (code === 'XLM' && verified) return null;
+  if (verified && SHIPPED_ICONS[code]) return SHIPPED_ICONS[code];
+  // A fake XLM, USDC or EURC never gets a logo, even its own: it could be a copy.
+  const upper = code.toUpperCase();
+  if (!issuer || upper === 'XLM' || SHIPPED_ICONS[upper]) return null;
+  return data?.[`${upper}:${issuer}`]?.icon ?? null;
 }
 
 // The token lists give these only their code as a name.

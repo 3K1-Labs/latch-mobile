@@ -31,12 +31,15 @@ import { getWellKnownTokens } from '@/src/constants/known-tokens';
 import type { StellarPayment } from '@/src/hooks/use-stellar-transactions';
 import { useDashboardPrefsStore } from '../store/dashboard-prefs';
 import { clearReceivedTokens } from './received-tokens';
+import { tokenContractId } from './token-trust';
 
 // v1 rows were saved before tokens were read from the chain, when every
-// unknown token was called XLM. They are checked once and moved to v2.
+// unknown token was called XLM. They stay unshown until checked in the
+// background, and only a clear answer moves or drops one (see checkOlderRows).
 const SAC_TRANSFER_CACHE_KEY = 'latch.sacTransfers.v2';
 const LEGACY_CACHE_KEY = 'latch.sacTransfers.v1';
-const LEGACY_CHECKS_AT_ONCE = 8;
+const LEGACY_CHECKS_AT_ONCE = 4;
+const LEGACY_CHECK_TIMEOUT_MS = 10_000;
 
 // Per-account ceiling. The cache only ever accumulates, so without a cap a busy
 // account would grow the blob unboundedly and slow every fetch's read/parse.
@@ -51,9 +54,21 @@ type TransferCache = Record<string, StellarPayment[]>;
  * of a swap (same hash, different assets) survive as separate rows. Shared with
  * the merge in fetchStellarPayments — both sides must agree or a cached row
  * would reappear as a duplicate of its live counterpart.
+ *
+ * The token is its contract, not its code: two tokens can share a code, and a
+ * copy must never stand in for the real one. A row from Horizon has the issuer
+ * instead, which gives the same contract.
  */
 export function sacPaymentKey(tx: StellarPayment): string {
-  return `${tx.transactionHash || tx.id}|${tx.from}|${tx.to}|${tx.assetCode ?? 'XLM'}`;
+  const token =
+    tx.assetType === 'native' || !tx.assetCode
+      ? 'XLM'
+      : (tokenContractId({
+          code: tx.assetCode,
+          issuer: tx.assetIssuer,
+          sacContractId: tx.assetContract,
+        }) ?? tx.assetCode);
+  return `${tx.transactionHash || tx.id}|${tx.from}|${tx.to}|${token}`;
 }
 
 // Contract ids are network-specific, so testnet and mainnet rows must never mix.
@@ -62,6 +77,8 @@ export function sacPaymentKey(tx: StellarPayment): string {
 function scopeKey(cAddress: string): string {
   return `${ACTIVE_NETWORK.network}:${cAddress}`;
 }
+
+const cAddressOf = (scope: string) => scope.slice(scope.indexOf(':') + 1);
 
 async function readCache(key = SAC_TRANSFER_CACHE_KEY): Promise<TransferCache> {
   try {
@@ -82,77 +99,179 @@ type BalanceChange = {
   amount?: string;
 };
 
+/** What the network says about an old row: moved as `row`, a clear "no", or no answer. */
+type Verdict = { row: StellarPayment } | 'not-a-payment' | 'unclear';
+
+async function fetchWithTimeout(url: string): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), LEGACY_CHECK_TIMEOUT_MS);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * What a v1 row really moved, from the network's own record of the
- * transaction: the same row relabelled, or null when it moved no Stellar asset
- * (a custom contract's claim). Rejects when the network can't be asked.
+ * transaction. Only a record that's there and shows no such payment is a
+ * clear "no" (a custom contract's claim). A missing record, an error or a
+ * timeout is no answer, and the row is kept, unshown.
  */
-async function checkLegacyRow(tx: StellarPayment): Promise<StellarPayment | null> {
-  if (!tx.transactionHash) return null;
-  const res = await fetch(`${HORIZON_URL}/transactions/${tx.transactionHash}/operations?limit=200`);
-  // Gone from the network's history (a testnet reset): nothing left to vouch for it.
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Horizon ${res.status}`);
-  const body = await res.json();
-  const changes: BalanceChange[] = (body?._embedded?.records ?? []).flatMap(
+async function checkLegacyRow(tx: StellarPayment): Promise<Verdict> {
+  if (!tx.transactionHash) return 'unclear';
+  let body: any;
+  try {
+    const res = await fetchWithTimeout(
+      `${HORIZON_URL}/transactions/${tx.transactionHash}/operations?limit=200`,
+    );
+    if (!res.ok) return 'unclear';
+    body = await res.json();
+  } catch {
+    return 'unclear';
+  }
+  const records = body?._embedded?.records;
+  if (!Array.isArray(records)) return 'unclear';
+  const changes: BalanceChange[] = records.flatMap(
     (op: { asset_balance_changes?: BalanceChange[] }) => op.asset_balance_changes ?? [],
   );
   const match = changes.find(
     (c) => c.from === tx.from && c.to === tx.to && Number(c.amount) === Number(tx.amount),
   );
-  if (!match) return null;
+  if (!match) {
+    // Only a record that lists balance changes can say this payment isn't one.
+    const reported = records.some((op: { asset_balance_changes?: unknown }) =>
+      Array.isArray(op.asset_balance_changes),
+    );
+    return reported ? 'not-a-payment' : 'unclear';
+  }
   if (match.asset_type === 'native') {
-    return { ...tx, assetType: 'native', assetCode: undefined, assetIssuer: undefined };
+    return { row: { ...tx, assetType: 'native', assetCode: undefined, assetIssuer: undefined } };
   }
   return {
-    ...tx,
-    assetType: match.asset_type ?? 'credit_alphanum4',
-    assetCode: match.asset_code,
-    assetIssuer: match.asset_issuer,
+    row: {
+      ...tx,
+      assetType: match.asset_type ?? 'credit_alphanum4',
+      assetCode: match.asset_code,
+      assetIssuer: match.asset_issuer,
+    },
   };
 }
 
 /**
- * This account's v1 rows, each checked against the network. Rows labelled with
- * a token of ours were read from our own list and only need its issuer; every
- * other row is looked up. Rejects if any lookup fails, so it is tried again on
- * the next fetch rather than half done.
+ * v1 rows labelled with a token we ship were read from our own list by
+ * contract, so they are what they say and only need the issuer. Rows labelled
+ * XLM may be anything and are looked up.
  */
-async function migrateLegacyRows(scope: string): Promise<StellarPayment[]> {
-  const legacy = (await readCache(LEGACY_CACHE_KEY))[scope];
-  if (!Array.isArray(legacy) || legacy.length === 0) return [];
-  const ours = new Map(getWellKnownTokens().map((t) => [t.code, t.issuer]));
-  const checked: (StellarPayment | null)[] = [];
-  for (let i = 0; i < legacy.length; i += LEGACY_CHECKS_AT_ONCE) {
-    const batch = legacy.slice(i, i + LEGACY_CHECKS_AT_ONCE);
-    checked.push(
-      ...(await Promise.all(
-        batch.map((tx) =>
-          tx.assetCode && ours.get(tx.assetCode)
-            ? { ...tx, assetIssuer: ours.get(tx.assetCode) }
-            : checkLegacyRow(tx),
-        ),
-      )),
-    );
-  }
-  return checked.filter((tx): tx is StellarPayment => tx !== null);
+function checkOne(tx: StellarPayment, ours: Map<string, string>): Promise<Verdict> | Verdict {
+  const issuer = tx.assetCode ? ours.get(tx.assetCode) : undefined;
+  return issuer ? { row: { ...tx, assetIssuer: issuer } } : checkLegacyRow(tx);
 }
 
-async function forgetLegacyRows(scope: string): Promise<void> {
+// Reads and writes of saved rows take turns, so the background check and a
+// fetch never overwrite each other's rows.
+let queue: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const run = queue.then(work, work);
+  queue = run.catch(() => {});
+  return run;
+}
+
+// Bumped on log out, so a check or fetch still running can't write the last
+// wallet's rows back.
+let generation = 0;
+
+/** Take this when a fetch starts and pass it to rememberSacTransfers. */
+export function sacCacheGeneration(): number {
+  return generation;
+}
+// At most one check per account per launch: rows with no answer wait for the
+// next launch rather than being asked about on every fetch.
+const checkedThisLaunch = new Set<string>();
+
+/**
+ * Merges rows into this account's saved set. Never throws. Where a payment is
+ * in both, the newer copy wins: `rows` from a scan, the saved one over a row
+ * from an older version.
+ */
+async function addRows(
+  scope: string,
+  rows: StellarPayment[],
+  rowsAreNewer: boolean,
+): Promise<StellarPayment[]> {
+  const cache = await readCache();
+  const stored = Array.isArray(cache[scope]) ? cache[scope] : [];
+  const seen = new Set<string>();
+  const merged = (rowsAreNewer ? [...rows, ...stored] : [...stored, ...rows])
+    .filter((tx) => {
+      const key = sacPaymentKey(tx);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    // A row with no time sorts last, so the cap never cuts a recent one.
+    .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
+    .slice(0, MAX_ENTRIES_PER_ACCOUNT);
   try {
-    const legacy = await readCache(LEGACY_CACHE_KEY);
-    if (!(scope in legacy)) return;
-    delete legacy[scope];
-    if (Object.keys(legacy).length === 0) await AsyncStorage.removeItem(LEGACY_CACHE_KEY);
-    else await AsyncStorage.setItem(LEGACY_CACHE_KEY, JSON.stringify(legacy));
+    await AsyncStorage.setItem(SAC_TRANSFER_CACHE_KEY, JSON.stringify({ ...cache, [scope]: merged }));
   } catch {
-    // best-effort: the rows are simply checked again next time
+    // best-effort — the merged list is still returned, it just won't outlive
+    // this session
+  }
+  return merged;
+}
+
+/**
+ * Checks this account's v1 rows in the background. A confirmed row joins the
+ * saved history; a clear "no" is dropped; a row with no answer stays in v1,
+ * unshown, for the next launch. Never throws, never deletes on no answer.
+ * Calls `onAdded` when rows were added, so Activity can show them.
+ */
+async function checkOlderRows(scope: string, onAdded?: () => void): Promise<void> {
+  if (checkedThisLaunch.has(scope)) return;
+  checkedThisLaunch.add(scope);
+  const startedIn = generation;
+  // Rows are stamped with this network's tokens and saved under this scope, so
+  // a network switch midway abandons the check.
+  const stillValid = () => generation === startedIn && scopeKey(cAddressOf(scope)) === scope;
+  const ours = new Map(
+    getWellKnownTokens().flatMap((t) => (t.issuer ? [[t.code, t.issuer] as const] : [])),
+  );
+  try {
+    const legacy = (await readCache(LEGACY_CACHE_KEY))[scope];
+    if (!Array.isArray(legacy) || legacy.length === 0) return;
+
+    const verdicts: Verdict[] = [];
+    for (let i = 0; i < legacy.length; i += LEGACY_CHECKS_AT_ONCE) {
+      if (!stillValid()) return;
+      const batch = legacy.slice(i, i + LEGACY_CHECKS_AT_ONCE);
+      verdicts.push(...(await Promise.all(batch.map((tx) => checkOne(tx, ours)))));
+    }
+    const confirmed = verdicts.flatMap((v) => (typeof v === 'object' ? [v.row] : []));
+    const waiting = legacy.filter((_, i) => verdicts[i] === 'unclear');
+
+    await inTurn(async () => {
+      if (!stillValid()) return;
+      if (confirmed.length > 0) await addRows(scope, confirmed, false);
+      // Re-read: only this account's entry changes.
+      const all = await readCache(LEGACY_CACHE_KEY);
+      if (waiting.length > 0) all[scope] = waiting;
+      else delete all[scope];
+      if (Object.keys(all).length === 0) await AsyncStorage.removeItem(LEGACY_CACHE_KEY);
+      else await AsyncStorage.setItem(LEGACY_CACHE_KEY, JSON.stringify(all));
+    });
+    if (confirmed.length > 0 && stillValid()) onAdded?.();
+  } catch {
+    // best-effort: anything not yet written is checked again next launch
   }
 }
 
 /**
  * Merges a completed scan's transfers into the stored set and returns everything
- * known for this account, newest first.
+ * known for this account, newest first. Rows saved by an older version are
+ * checked in the background and never hold this up (`onOlderRowsAdded` says
+ * when some were added). `startedIn` is sacCacheGeneration() from when the
+ * fetch began: if the person logged out since, nothing is saved.
  *
  * Call this ONLY with the result of a scan that actually succeeded — a failed
  * fetch that resolved to an empty array must never be treated as evidence, or
@@ -164,59 +283,30 @@ async function forgetLegacyRows(scope: string): Promise<void> {
 export async function rememberSacTransfers(
   cAddress: string,
   fresh: StellarPayment[],
+  onOlderRowsAdded?: () => void,
+  startedIn = generation,
 ): Promise<StellarPayment[]> {
   const scope = scopeKey(cAddress);
-  const cache = await readCache();
-  let stored = Array.isArray(cache[scope]) ? cache[scope] : null;
-  let migrated = false;
-  if (!stored) {
-    try {
-      stored = await migrateLegacyRows(scope);
-      migrated = true;
-    } catch {
-      // The network couldn't be asked. Leave the old rows unshown and unmoved,
-      // and try again next time: showing them unchecked is how spam passed as XLM.
-      return [...fresh].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
-    }
-  }
-
-  // Fresh first so a re-observed transfer keeps the live copy — a stored row
-  // could have been written by an older mapping of the same event.
-  const seen = new Set<string>();
-  const merged = [...fresh, ...stored]
-    .filter((tx) => {
-      const key = sacPaymentKey(tx);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, MAX_ENTRIES_PER_ACCOUNT);
-
-  try {
-    await AsyncStorage.setItem(
-      SAC_TRANSFER_CACHE_KEY,
-      JSON.stringify({ ...cache, [scope]: merged }),
-    );
-    if (migrated) await forgetLegacyRows(scope);
-  } catch {
-    // best-effort — the merged list is still returned, it just won't outlive
-    // this session
-  }
-
+  // A fetch that finishes after log out must not save the last wallet's rows.
+  const merged = await inTurn(() =>
+    generation === startedIn ? addRows(scope, fresh, true) : Promise.resolve(fresh),
+  );
+  if (generation === startedIn) void checkOlderRows(scope, onOlderRowsAdded);
   return merged;
 }
 
 /** Full wipe — used on logout / account removal alongside the SecureStore keys. */
 export async function clearSacTransferCache(): Promise<void> {
+  generation += 1;
+  checkedThisLaunch.clear();
   await clearReceivedTokens();
   // Which tokens to show is the last wallet's choice, not the next one's.
   useDashboardPrefsStore.getState().forgetTokenVisibility();
-  try {
-    await AsyncStorage.multiRemove([SAC_TRANSFER_CACHE_KEY, LEGACY_CACHE_KEY]);
-  } catch {
-    // best-effort
-  }
+  await inTurn(async () => {
+    try {
+      await AsyncStorage.multiRemove([SAC_TRANSFER_CACHE_KEY, LEGACY_CACHE_KEY]);
+    } catch {
+      // best-effort
+    }
+  });
 }

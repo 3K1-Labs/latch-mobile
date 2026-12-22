@@ -164,9 +164,10 @@ describe('assetInfoFromIdentities', () => {
     expect(info('CXLM')).toEqual({ assetType: 'native', contract: 'CXLM' });
   });
 
-  it('keeps the contract of a custom token, so it cannot pass for the real one', () => {
-    expect(info('CFAKE')).toMatchObject({ code: 'USDC', contract: 'CFAKE' });
-    expect(info('CFAKE').issuer).toBeUndefined();
+  it('leaves out a contract token that is not a Stellar asset, for now', () => {
+    expect(info('CFAKE').skip).toBe(true);
+    const out = mapHistoryToPayments([change('CREDIT', 'CFAKE')], ME, info);
+    expect(out).toEqual([]);
   });
 
   it('never calls a token it knows nothing about XLM', () => {
