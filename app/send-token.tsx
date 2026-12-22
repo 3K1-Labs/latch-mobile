@@ -24,7 +24,7 @@ import { usePrices } from '@/src/hooks/use-prices';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { useTrackedTokens } from '@/src/hooks/use-tracked-tokens';
 import { findDeployedNetwork } from '@/src/lib/account-network';
-import { signingRaisesBiometricPrompt } from '@/src/lib/cosign-packet-flow';
+import { activeSigningRaisesBiometricPrompt } from '@/src/lib/cosign-packet-flow';
 import { createTransfer } from '@/src/lib/cosign-transport';
 import { diagnoseAuthFailure, isAuthFailure } from '@/src/lib/tx-diagnostics';
 import type { NetworkFee } from '@/src/api/transaction-build';
@@ -143,18 +143,13 @@ const SendToken = () => {
 
   const tokens = portfolio ?? [];
 
-  // When signing raises its own OS prompt, TxAuthModal must not raise a second
-  // one — see signingRaisesBiometricPrompt.
-  const [signingPromptsForBiometrics, setSigningPromptsForBiometrics] = useState(false);
-  useEffect(() => {
-    signingRaisesBiometricPrompt(
-      activeAccount?.isMultisig ? activeAccount.smartAccountAddress : undefined,
-    )
-      .then(setSigningPromptsForBiometrics)
-      .catch(() => setSigningPromptsForBiometrics(false));
-  }, [activeAccountIndex, activeAccount?.isMultisig, activeAccount?.smartAccountAddress]);
-
-  const requestAuth = (message: string): Promise<boolean> =>
+  // Where signing raises the phone's own Face ID or fingerprint prompt, that is
+  // the check, and the Confirm transaction sheet would only add a second tap.
+  // Everyone else (PIN-only passkeys, recovery-phrase accounts) still gets the
+  // sheet, because for them it is the only check. Decided at the tap, for the
+  // account active then.
+  const requestAuth = async (message: string): Promise<boolean> =>
+    (await activeSigningRaisesBiometricPrompt()) ||
     new Promise((resolve) => {
       authResolveRef.current = resolve;
       setAuthPromptMessage(message);
@@ -884,6 +879,10 @@ const SendToken = () => {
             status === 'success' && !alreadySaved ? 'Save to address book' : undefined
           }
           onSecondary={() => setSaveAddressVisible(true)}
+          // A plain yes or no on the review; gone once it's on its way.
+          onCancel={
+            status === 'initial' && !feeError ? () => setReviewVisible(false) : undefined
+          }
           progress={sendProgress}
         />
       )}
@@ -892,7 +891,6 @@ const SendToken = () => {
         visible={showAuthModal}
         promptMessage={authPromptMessage}
         onResult={handleAuthResult}
-        signingPromptsForBiometrics={signingPromptsForBiometrics}
       />
 
       <AddressBookSheet

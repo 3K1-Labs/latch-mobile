@@ -10,13 +10,18 @@ import { ImageSourcePropType, StyleSheet, TextInput, TouchableOpacity } from 're
 const CHEVRON = require('@/src/assets/images/swap/chevron-down.svg');
 
 interface SwapCardProps {
-  label: string;
   tokenCode: string;
   tokenIcon: ImageSourcePropType;
   amount: string;
-  fiatValue: string;
+  /** Value in the display currency, under the amount. */
+  fiatValue?: string;
+  /** What the account holds, on the right under the token. */
   balance?: string;
+  /** Shows "Max" after the balance. */
+  onMax?: () => void;
   editable?: boolean;
+  /** Dims the amount while a new quote is on its way. */
+  pending?: boolean;
   onAmountChange?: (text: string) => void;
   onTokenSelect?: () => void;
   onFocusChange?: (focused: boolean) => void;
@@ -31,13 +36,14 @@ const formatDisplayAmount = (value: string) => {
 };
 
 const SwapCard = ({
-  label,
   tokenCode,
   tokenIcon,
   amount,
   fiatValue,
   balance,
+  onMax,
   editable = false,
+  pending = false,
   onAmountChange,
   onTokenSelect,
   onFocusChange,
@@ -50,29 +56,24 @@ const SwapCard = ({
   };
 
   return (
-    <Box
-      backgroundColor="inputBox"
-      borderColor="inputOutline"
-      borderWidth={1}
-      borderRadius={20}
-      style={styles.card}
-    >
-      <Text fontSize={12} lineHeight={12} letterSpacing={0.12} color="textSubheading">
-        {label}
-      </Text>
-
+    <Box backgroundColor="inputBox" borderRadius={24} style={styles.card}>
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap="sm">
         <TextInput
-          style={[styles.amount, { color: theme.colors.textPrimary }]}
+          style={[
+            styles.amount,
+            { color: theme.colors.textPrimary },
+            pending && styles.pending,
+          ]}
           value={isFocused ? amount : formatDisplayAmount(amount)}
           onChangeText={onAmountChange}
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
           editable={editable}
           placeholder="0"
-          placeholderTextColor={theme.colors.textPrimary}
+          placeholderTextColor={theme.colors.textPlaceholder}
           keyboardType="decimal-pad"
           numberOfLines={1}
+          accessibilityLabel={editable ? 'Amount to swap' : 'Amount you get'}
         />
         <TouchableOpacity
           accessibilityRole="button"
@@ -83,21 +84,37 @@ const SwapCard = ({
           style={[styles.chip, { backgroundColor: theme.colors.chipBg }]}
         >
           <Image source={tokenIcon} style={styles.tokenIcon} />
-          <Text fontSize={16} lineHeight={24} letterSpacing={0} color="textPrimary">
+          <Text fontSize={20} lineHeight={28} {...font('medium')} color="textPrimary">
             {tokenCode}
           </Text>
-          {onTokenSelect && <Image source={CHEVRON} contentFit="contain" style={styles.chevron} />}
+          {onTokenSelect && (
+            <Image
+              source={CHEVRON}
+              contentFit="contain"
+              tintColor={theme.colors.iconPrimary}
+              style={styles.chevron}
+            />
+          )}
         </TouchableOpacity>
       </Box>
 
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap="sm">
-        <Text fontSize={10} lineHeight={12} letterSpacing={0.1} color="textSubheading" numberOfLines={1}>
-          {fiatValue}
+        <Text fontSize={16} lineHeight={22} color="textSubheading" numberOfLines={1} flexShrink={1}>
+          {fiatValue ?? ''}
         </Text>
         {balance != null && (
-          <Text fontSize={10} lineHeight={12} letterSpacing={0.1} color="textSubheading" numberOfLines={1}>
-            Balance: {balance}
-          </Text>
+          <Box flexDirection="row" alignItems="center" gap="s" flexShrink={1}>
+            <Text fontSize={16} lineHeight={22} color="textSubheading" numberOfLines={1} flexShrink={1}>
+              {balance}
+            </Text>
+            {onMax && (
+              <TouchableOpacity accessibilityRole="button" hitSlop={8} onPress={onMax}>
+                <Text fontSize={16} lineHeight={22} {...font('semibold')} color="textPrimary">
+                  Max
+                </Text>
+              </TouchableOpacity>
+            )}
+          </Box>
         )}
       </Box>
     </Box>
@@ -106,35 +123,41 @@ const SwapCard = ({
 
 const styles = StyleSheet.create({
   card: {
-    paddingHorizontal: 19,
-    paddingVertical: 20,
-    gap: 13,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 22,
+    gap: 14,
+    minHeight: 140,
   },
   amount: {
     flex: 1,
-    fontSize: 32,
-    lineHeight: 40,
-    letterSpacing: -0.5,
+    fontSize: 40,
+    lineHeight: 48,
+    letterSpacing: -0.8,
     ...font('medium'),
     padding: 0,
+  },
+  pending: {
+    opacity: 0.4,
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     borderRadius: 40,
-    paddingHorizontal: 12,
+    paddingLeft: 8,
+    paddingRight: 14,
     paddingVertical: 8,
   },
   tokenIcon: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    marginRight: -2,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   chevron: {
     width: 18,
     height: 18,
+    marginLeft: -2,
   },
 });
 

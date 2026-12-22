@@ -125,6 +125,19 @@ export async function signingRaisesBiometricPrompt(multisigAddress?: string | nu
 }
 
 /**
+ * signingRaisesBiometricPrompt for the account active right now. Send and Swap
+ * ask at the moment of the tap: a value worked out earlier can belong to the
+ * account someone just switched away from. Unsure means no.
+ */
+export async function activeSigningRaisesBiometricPrompt(): Promise<boolean> {
+  const { accounts, activeAccountIndex } = useWalletStore.getState();
+  const active = accounts[activeAccountIndex];
+  return signingRaisesBiometricPrompt(
+    active?.isMultisig ? active.smartAccountAddress : undefined,
+  ).catch(() => false);
+}
+
+/**
  * Resolve which of this device's local accounts is registered as a signer on
  * `multisigAddress`'s Default context rule, preferring the active one. Never
  * changes the active account: a retry after a failed shared-wallet send would

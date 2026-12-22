@@ -145,15 +145,14 @@ const BuyXLMSheet = ({
             alignItems="center"
           >
             <Text variant="p6" color="textPrimary" fontWeight="700">
-              Receive from another wallet
+              Receive from an exchange
             </Text>
           </Box>
         </TouchableOpacity>
       </BottomSheet>
 
       {/* Sibling, not a child: a BottomSheetModal nested inside another sheet's
-          content view fights it for the presentation layer. Same arrangement as
-          FundWalletSheet's info/status sheets. */}
+          content view fights it for the presentation layer. */}
       <MoonPayAmountSheet
         visible={amountVisible}
         onClose={() => setAmountVisible(false)}

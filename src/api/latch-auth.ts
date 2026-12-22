@@ -12,10 +12,11 @@ import { decryptBackup, encryptBackup, type EncryptedBackup } from '../lib/backu
 import { apiBaseUrl } from '../constants/api-host';
 import { getNetworkId } from '../constants/config';
 import {
-  ensureWalletSession,
   getWalletSessionWithoutSignIn,
   reSignInWallet,
+  signInWithWallet,
 } from '../lib/wallet-auth';
+import { isSessionFor } from '../lib/session-owner';
 import {
   getPasskeyStorageKeys,
   SECURE_KEYS,
@@ -558,12 +559,14 @@ async function depositAccessToken(allowSignIn: boolean): Promise<string> {
   if (emailToken) return emailToken;
 
   const account = activeWalletAccount();
-  const walletToken =
-    account && allowSignIn
-      ? await ensureWalletSession(account)
-      : await getWalletSessionWithoutSignIn();
-  if (!walletToken) throw new Error('Not authenticated');
-  return walletToken;
+  if (!account) throw new Error('Not authenticated');
+
+  // The saved sign-in can be another account's, and the server rejects those.
+  const owner = account.index < 0 ? account.smartAccountAddress : account.gAddress;
+  const saved = await getWalletSessionWithoutSignIn();
+  if (saved && isSessionFor(saved, owner)) return saved;
+  if (!allowSignIn) throw new Error('Not authenticated');
+  return (await signInWithWallet(account)).accessToken;
 }
 
 function activeWalletAccount(): WalletAccount | undefined {

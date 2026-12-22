@@ -1,11 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
+import { QR_COLORS, type QrColor } from '@/src/lib/qr-colors';
 import type { TokenVisibility } from '@/src/lib/hidden-tokens';
 
 /**
  * Dashboard choices kept on this phone: whether balances are hidden, which
- * banners have been closed, and which unverified tokens to show. Not per account, like the display currency.
+ * banners have been closed, which unverified tokens to show, and the QR code's
+ * colour. Not per account, like the display currency.
  */
 const STORAGE_KEY = 'latch.dashboard-prefs.v1';
 
@@ -18,6 +20,7 @@ interface SavedPrefs {
   /** Set once a swap has been seen, so the swap banner never comes back. */
   hasSwapped: boolean;
   tokenVisibility: TokenVisibility;
+  qrColor: QrColor;
 }
 
 interface DashboardPrefsState extends SavedPrefs {
@@ -26,6 +29,7 @@ interface DashboardPrefsState extends SavedPrefs {
   closeBanner: (id: string, options?: { forGood?: boolean }) => void;
   markSwapped: () => void;
   setTokenVisible: (contractId: string, visible: boolean) => void;
+  setQrColor: (color: QrColor) => void;
   /** On logout: the next wallet on this phone starts with its own choices. */
   forgetTokenVisibility: () => void;
 }
@@ -45,10 +49,10 @@ function stillClosed(saved: unknown): Record<string, number | null> {
 export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => {
   const save = (next: Partial<SavedPrefs>) => {
     set(next);
-    const { balanceHidden, closedBanners, hasSwapped, tokenVisibility } = get();
+    const { balanceHidden, closedBanners, hasSwapped, tokenVisibility, qrColor } = get();
     AsyncStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ balanceHidden, closedBanners, hasSwapped, tokenVisibility }),
+      JSON.stringify({ balanceHidden, closedBanners, hasSwapped, tokenVisibility, qrColor }),
     ).catch(() => {});
   };
 
@@ -57,6 +61,7 @@ export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => 
     closedBanners: {},
     hasSwapped: false,
     tokenVisibility: {},
+    qrColor: 'yellow',
 
     rehydrate: async () => {
       try {
@@ -68,6 +73,7 @@ export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => 
           closedBanners: stillClosed(saved.closedBanners),
           hasSwapped: saved.hasSwapped === true,
           tokenVisibility: saved.tokenVisibility ?? {},
+          qrColor: saved.qrColor && saved.qrColor in QR_COLORS ? saved.qrColor : 'yellow',
         });
       } catch {
         // We can't tell what they chose, so don't show a balance they may have
@@ -92,6 +98,8 @@ export const useDashboardPrefsStore = create<DashboardPrefsState>((set, get) => 
 
     setTokenVisible: (contractId, visible) =>
       save({ tokenVisibility: { ...get().tokenVisibility, [contractId]: visible } }),
+
+    setQrColor: (qrColor) => save({ qrColor }),
 
     forgetTokenVisibility: () => save({ tokenVisibility: {} }),
   };
