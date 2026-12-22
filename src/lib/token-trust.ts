@@ -1,6 +1,5 @@
 import { Asset } from '@stellar/stellar-sdk';
 
-import type { TokenMap } from '../api/token-list';
 import { STELLAR_NETWORK_PASSPHRASE } from '../constants/config';
 import { getWellKnownTokens } from '../constants/known-tokens';
 
@@ -29,36 +28,24 @@ export function tokenContractId(t: {
   return id;
 }
 
-const nativeContractId = () => Asset.native().contractId(STELLAR_NETWORK_PASSPHRASE);
+export const nativeContractId = () => Asset.native().contractId(STELLAR_NETWORK_PASSPHRASE);
 
 /**
- * Whether a token is the real one behind its code. Anyone can issue a token
- * called USDC, and any contract can call itself USDC or XLM, so a price or logo
- * may only be shown for an issuer or contract we know. With neither, only XLM.
+ * Whether a token is the real one behind its code: XLM, or a token the app
+ * ships, matched by contract. Anyone can issue a token called USDC and any
+ * contract can call itself USDC or XLM, so a price, a shipped logo or a place in
+ * the total needs this. Nothing downloaded decides it, so a slow or failed
+ * download can neither hide a real token nor let a fake through.
  */
-export function isVerifiedToken(
-  token: { code: string; issuer?: string; sacContractId?: string },
-  list: TokenMap | undefined,
-): boolean {
-  const { code, issuer, sacContractId } = token;
-  if (issuer) {
-    return (
-      getWellKnownTokens().some((t) => t.code === code && t.issuer === issuer) ||
-      list?.[`${code.toUpperCase()}:${issuer}`]?.curated === true
-    );
-  }
-  if (!sacContractId) return code === 'XLM';
-  if (sacContractId === nativeContractId()) return code === 'XLM';
-  return (
-    getWellKnownTokens().some((t) => t.code === code && tokenContractId(t) === sacContractId) ||
-    Object.values(list ?? {}).some(
-      (t) =>
-        t.curated &&
-        t.code === code &&
-        (t.contract === sacContractId ||
-          (!!t.issuer && tokenContractId({ code: t.code, issuer: t.issuer }) === sacContractId)),
-    )
-  );
+export function isVerifiedToken(token: {
+  code: string;
+  issuer?: string;
+  sacContractId?: string;
+}): boolean {
+  const id = tokenContractId(token);
+  if (!id) return token.code === 'XLM' && !token.sacContractId;
+  if (id === nativeContractId()) return token.code === 'XLM';
+  return getWellKnownTokens().some((t) => t.code === token.code && tokenContractId(t) === id);
 }
 
 /** A token's price entry, or undefined when it isn't known to be the real token. */

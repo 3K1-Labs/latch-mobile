@@ -21,6 +21,7 @@ import {
   HORIZON_URL,
   STELLAR_NETWORK_PASSPHRASE,
 } from '../constants/config';
+import { queryClient } from '../api/client';
 import { fetchAccountHistory, GraphQLError } from '../api/wallet-backend';
 import { getWellKnownTokens } from '../constants/known-tokens';
 import { assetInfoFromIdentities, mapHistoryToPayments } from '../lib/history-mapping';
@@ -29,12 +30,16 @@ import { withoutHiddenPayments } from '../lib/hidden-tokens';
 import { writeSnapshot } from '../lib/dashboard-snapshot';
 import { sorobanRpc } from '../lib/soroban-rpc';
 import { identifyTokens, knownTokens, type TokenIdentity } from '../lib/token-identity';
-import { rememberSacTransfers, sacPaymentKey } from '../lib/sac-transfer-cache';
+import {
+  rememberSacTransfers,
+  sacCacheGeneration,
+  sacPaymentKey,
+} from '../lib/sac-transfer-cache';
 import { ensureWalletSession, reSignInWallet } from '../lib/wallet-auth';
 import { useDashboardPrefsStore } from '../store/dashboard-prefs';
 import { useWalletStore, type WalletAccount } from '../store/wallet';
 import { useSnapshotSeed } from './use-snapshot-seed';
-import { useTokenList } from './use-token-list';
+import { useTrustlineTokens } from './use-portfolio';
 import { useTrackedTokens } from './use-tracked-tokens';
 
 // Resolved per call (not module load) so it follows switchActiveNetwork() —
@@ -502,16 +507,11 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
 
   const raw = [...incoming, ...outgoing];
   const contractIds = raw.map((event) => event.contractId);
-  // One slow lookup must not fail all of Activity: go with the tokens already
-  // known. A transfer of a new one is picked up by a later fetch, since saved
-  // history only ever grows (sac-transfer-cache.ts).
+  // One slow lookup must not fail all of Activity: go with the tokens known
+  // without the network, which always include XLM and the ones we ship. A
+  // transfer of any other is picked up by a later fetch, since saved history
+  // only ever grows (sac-transfer-cache.ts).
   const identities = await identifyTokens(contractIds).catch(() => knownTokens(contractIds));
-  // Transactions this account really paid in, which takes its own approval.
-  const approvedTxs = new Set(
-    outgoing
-      .filter((e) => identities.has(e.contractId) && !identities.get(e.contractId)?.custom)
-      .map((e) => e.txHash),
-  );
 
   const mapEvent = (event: any): StellarPayment | null => {
     try {
@@ -539,13 +539,9 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
       const rawValue = typeof amountRaw === 'bigint' ? amountRaw : BigInt(amountRaw ?? 0);
 
       const token = identities.get(event.contractId);
-      if (!token) return null;
-      // A custom contract can announce transfers that never happened, so it may
-      // only show a payment out of this account in a transaction the account
-      // really paid in, such as a swap. One coming in is kept, and Activity hides
-      // it unless the token is trusted or the person chose to show it
-      // (withoutHiddenPayments).
-      if (token.custom && !approvedTxs.has(event.txHash) && to !== cAddress) return null;
+      // Contract tokens that aren't Stellar assets are left out for now: they
+      // can announce transfers that never happened.
+      if (!token || token.custom) return null;
 
       return {
         id: event.id ?? event.txHash,
@@ -555,8 +551,8 @@ async function fetchSacTransferEvents(cAddress: string): Promise<StellarPayment[
         from,
         to,
         amount: (Number(rawValue) / 10_000_000).toFixed(7),
-        assetType: token.issuer || token.custom ? 'credit_alphanum4' : 'native',
-        assetCode: token.issuer || token.custom ? token.code : undefined,
+        assetType: token.issuer ? 'credit_alphanum4' : 'native',
+        assetCode: token.issuer ? token.code : undefined,
         assetIssuer: token.issuer,
         assetContract: event.contractId,
         // No timestamp: leave empty (shown under "Unknown") rather than claim it happened now.
@@ -640,6 +636,7 @@ export async function fetchStellarPayments(
   cAddress: string,
   gAddress?: string | null,
 ): Promise<StellarPayment[]> {
+  const startedIn = sacCacheGeneration();
   const [gAddrResult, bundlerResult, sacResult] = await Promise.allSettled([
     gAddress ? fetchGAddressOps(gAddress, cAddress) : Promise.resolve([]),
     fetchBundlerOps(cAddress),
@@ -678,7 +675,11 @@ export async function fetchStellarPayments(
   // real evidence and not an empty list standing in for a failure. Returns every
   // transfer ever observed for this account, which is what keeps incoming
   // transfers alive past the ~8h reach of the scan window.
-  const durableSacTxs = await rememberSacTransfers(cAddress, sacTxs);
+  // Older saved rows are checked in the background; once some are added,
+  // Activity fetches again to show them.
+  const durableSacTxs = await rememberSacTransfers(cAddress, sacTxs, () => {
+    void queryClient.invalidateQueries({ queryKey: ['stellar-transactions', cAddress] });
+  }, startedIn);
 
   if (__DEV__) {
     console.log(
@@ -813,12 +814,14 @@ export function useStellarTransactions(cAddress: string | null) {
     void writeSnapshot('history', cAddress, data.slice(0, SNAPSHOT_ENTRIES));
   }, [cAddress, data, isPlaceholderData]);
 
-  const { data: tokenList } = useTokenList();
   const { tokens: trackedTokens } = useTrackedTokens();
+  const { data: trustlineTokens } = useTrustlineTokens(gAddress);
   const visibility = useDashboardPrefsStore((s) => s.tokenVisibility);
   const shown = useMemo(
-    () => data && withoutHiddenPayments(data, tokenList, visibility, trackedTokens),
-    [data, tokenList, visibility, trackedTokens],
+    () =>
+      data &&
+      withoutHiddenPayments(data, visibility, [...trackedTokens, ...(trustlineTokens ?? [])]),
+    [data, visibility, trackedTokens, trustlineTokens],
   );
 
   return {

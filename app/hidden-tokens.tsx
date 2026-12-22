@@ -42,14 +42,16 @@ function HiddenTokenRow({
       borderRadius={16}
       style={styles.row}
     >
-      <TokenIcon code={token.code} size={32} />
+      <TokenIcon code={token.code} unverified size={32} />
       <Box flex={1} gap="xs">
         <Text variant="p6" {...font('medium')} lineHeight={24} color="textPrimary" numberOfLines={1}>
           {`${amount} ${token.code}`}
         </Text>
-        {/* The issuer is the only way to tell two tokens with one name apart. */}
+        {/* The issuer, or the contract, is the only way to tell two tokens with one name apart. */}
         <Text variant="p7" lineHeight={18} color="textSubheading" numberOfLines={1}>
-          {`Issuer: ${shortenAddress(token.issuer ?? token.sacContractId)}`}
+          {token.issuer
+            ? `Issuer: ${shortenAddress(token.issuer)}`
+            : `Contract: ${shortenAddress(token.sacContractId)}`}
         </Text>
       </Box>
       <TouchableOpacity
@@ -92,7 +94,10 @@ function SpamWarning() {
   );
 }
 
-/** Tokens someone sent this account that we can't vouch for. See hidden-tokens.ts. */
+/**
+ * Tokens someone sent this account that aren't ones we ship. They never get a
+ * price or count in the total; showing one only lists it in My assets.
+ */
 const HiddenTokens = () => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -121,7 +126,7 @@ const HiddenTokens = () => {
           {...font('medium')}
           color="textPrimary"
         >
-          Hidden tokens
+          Found tokens
         </Text>
         <Box width={40} />
       </Box>
@@ -145,7 +150,7 @@ const HiddenTokens = () => {
           </Box>
         ) : (
           <Text fontSize={14} lineHeight={22} color="textPrimary">
-            Nothing is hidden.
+            Nothing new found.
           </Text>
         )}
 
