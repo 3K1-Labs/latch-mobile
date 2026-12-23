@@ -74,7 +74,7 @@ const FieldInput = (props: TextInputProps) => {
       placeholderTextColor={theme.colors.textPlaceholder}
       autoCorrect={false}
       {...props}
-      style={[styles.input, { color: theme.colors.textPrimary }]}
+      style={[styles.input, { color: theme.colors.textPrimary }, props.style]}
     />
   );
 };
@@ -129,9 +129,14 @@ const AddressBookForm = ({
               <FieldInput
                 placeholder="Input an address"
                 value={values.address}
-                onChangeText={handleChange('address')}
+                // A full address is wider than the field, so it wraps onto a second line.
+                multiline
+                scrollEnabled={false}
+                submitBehavior="blurAndSubmit"
+                onChangeText={(text) => setFieldValue('address', text.replace(/\s/g, ''))}
                 onBlur={handleBlur('address')}
                 autoCapitalize="characters"
+                style={styles.multilineInput}
               />
               {!values.address && (
                 <TouchableOpacity
@@ -174,17 +179,21 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   box: {
-    height: 48,
+    minHeight: 48,
     paddingHorizontal: 20,
     gap: 10,
   },
   input: {
     flex: 1,
-    height: '100%',
+    alignSelf: 'stretch',
     fontSize: 16,
     // Keeps the bundled SF Pro vertically centred in an iOS TextInput.
     lineHeight: 20,
     ...font('regular'),
+  },
+  multilineInput: {
+    paddingTop: 12,
+    paddingBottom: 12,
   },
   pasteIcon: {
     width: 16,
