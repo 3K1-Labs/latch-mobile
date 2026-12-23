@@ -50,7 +50,6 @@ const PASS = env.EXPO_PUBLIC_NETWORK_PASSPHRASE || Networks.TESTNET;
 const FACTORY = env.EXPO_PUBLIC_FACTORY_ADDRESS;
 const BUNDLER_SECRET = env.EXPO_PUBLIC_BUNDLER_SECRET;
 const FRIENDBOT = 'https://friendbot.stellar.org';
-const AUTH_PREFIX = 'Stellar Smart Account Auth:\n';
 
 if (!FACTORY) throw new Error('EXPO_PUBLIC_FACTORY_ADDRESS missing in .env');
 if (!BUNDLER_SECRET) throw new Error('EXPO_PUBLIC_BUNDLER_SECRET missing in .env');
@@ -169,8 +168,7 @@ function signEntry(entry, kp, verifier) {
   const payloadHash = hashAuthPayload(entry);
   const ruleIdsXdr = xdr.ScVal.scvVec([xdr.ScVal.scvU32(0)]).toXDR();
   const authDigest = sha256(Buffer.concat([payloadHash, ruleIdsXdr]));
-  const message = AUTH_PREFIX + authDigest.toString('hex').toLowerCase();
-  const sig = kp.sign(Buffer.from(message, 'utf8'));
+  const sig = kp.sign(authDigest);
   const pk32 = kp.rawPublicKey();
   return { keyScVal: runtimeExternalKey(verifier, pk32), sigBytes: sig };
 }

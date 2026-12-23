@@ -58,7 +58,7 @@ async function getVerifier(kind) {
   console.log('factory  :', FACTORY);
   console.log('account  :', account);
   const verifiers = {};
-  for (const k of ['Ed25519', 'WebAuthn', 'Secp256k1']) {
+  for (const k of ['Ed25519', 'WebAuthn']) {
     try { verifiers[k] = await getVerifier(k); } catch (e) { verifiers[k] = `<err ${e.message}>`; }
   }
   console.log('verifiers:', verifiers, '\n');
