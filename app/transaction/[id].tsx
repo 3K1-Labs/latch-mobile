@@ -15,6 +15,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import { useTheme } from '@shopify/restyle';
 
@@ -22,6 +23,9 @@ import { fetchTxDetails } from '@/src/api/tx-details';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
 import TokenIcon from '@/src/components/shared/TokenIcon';
+import TransactionReceipt, {
+  type ReceiptData,
+} from '@/src/components/transaction/TransactionReceipt';
 import { ACTIVE_NETWORK, getTransactionExplorerUrl } from '@/src/constants/config';
 import { useDisplayFiat } from '@/src/hooks/use-display-fiat';
 import { usePrices } from '@/src/hooks/use-prices';
@@ -95,17 +99,20 @@ const TransactionDetailScreen = () => {
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
   const { isDark } = useAppTheme();
-  const { hash, from, to, amount, createdAt, assetCode, feeAmount, feeCode } = useLocalSearchParams<{
-    id: string;
-    hash: string;
-    from: string;
-    to: string;
-    amount: string;
-    assetCode: string;
-    createdAt: string;
-    feeAmount?: string;
-    feeCode?: string;
-  }>();
+  const { hash, from, to, amount, createdAt, assetCode, feeAmount, feeCode, direction } =
+    useLocalSearchParams<{
+      id: string;
+      hash: string;
+      from: string;
+      to: string;
+      amount: string;
+      assetCode: string;
+      createdAt: string;
+      feeAmount?: string;
+      feeCode?: string;
+      direction?: 'sent' | 'received';
+    }>();
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const code = assetCode || 'XLM';
   const iconUrl = useTokenIcon(code);
   const { data: prices } = usePrices();
@@ -133,6 +140,39 @@ const TransactionDetailScreen = () => {
     : null;
 
   const fiat = prices?.[code]?.price ? formatToken(amount || '0', prices[code].price).text : null;
+
+  const networkName = ACTIVE_NETWORK.network === 'TESTNET' ? 'Stellar Testnet' : 'Stellar Mainnet';
+  const receipt: ReceiptData = {
+    direction,
+    amount: amount || '0',
+    code,
+    iconUrl,
+    fiat,
+    dateText: date ? format(date, 'd MMM yyyy · HH:mm') : '—',
+    from,
+    to,
+    fee: fee ? `${fee} ${feeSymbol}` : undefined,
+    ledger: txDetails?.ledger,
+    network: networkName,
+    hash,
+    explorerUrl: hash ? getTransactionExplorerUrl(hash) : undefined,
+  };
+  const receiptMessage = [
+    'Latch transaction receipt',
+    '',
+    `Status: Confirmed`,
+    `Amount: ${parseFloat(amount || '0').toLocaleString('en-US', { maximumFractionDigits: 7 })} ${code}`,
+    ...(fiat ? [`Value: ${fiat}`] : []),
+    `Date: ${date ? format(date, 'dd/MM/yyyy HH:mm') : '—'}`,
+    `From: ${from || '—'}`,
+    `To: ${to || '—'}`,
+    `Network fee: ${receipt.fee ?? '—'}`,
+    `Block number: ${txDetails?.ledger ?? '—'}`,
+    `Network: ${networkName}`,
+    '',
+    `Transaction hash: ${hash || '—'}`,
+    ...(receipt.explorerUrl ? [`View on Stellar Expert: ${receipt.explorerUrl}`] : []),
+  ].join('\n');
 
   const [slide] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -185,6 +225,15 @@ const TransactionDetailScreen = () => {
               tintColor={theme.colors.iconPrimary}
               style={styles.closeIcon}
             />
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Share transaction receipt"
+            hitSlop={8}
+            onPress={() => setReceiptOpen(true)}
+            style={[styles.share, { backgroundColor: theme.colors.controlBg }]}
+          >
+            <Ionicons name="share-outline" size={20} color={theme.colors.iconPrimary} />
           </TouchableOpacity>
         </Box>
 
@@ -349,6 +398,13 @@ const TransactionDetailScreen = () => {
           </Box>
         </ScrollView>
       </Animated.View>
+
+      <TransactionReceipt
+        visible={receiptOpen}
+        receipt={receipt}
+        message={receiptMessage}
+        onClose={() => setReceiptOpen(false)}
+      />
     </Box>
   );
 };
@@ -384,6 +440,15 @@ const styles = StyleSheet.create({
   closeIcon: {
     width: 20,
     height: 20,
+  },
+  share: {
+    position: 'absolute',
+    left: 24,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   content: {
     paddingHorizontal: 24,
