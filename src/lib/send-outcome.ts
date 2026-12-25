@@ -6,6 +6,7 @@
  * Offering Try again for the second can pay someone twice, because every
  * attempt builds and signs a new transaction. pending-send.ts then finds out.
  */
+import { TransactionBuildError } from '@/src/api/transaction-build';
 import { TransactionRelayError } from '@/src/api/transaction-relay';
 import { findPasskeyMissing, isPasskeyCancelled } from '@/src/lib/passkey-failure';
 import { friendlyTxError } from '@/src/lib/tx-errors';
@@ -65,6 +66,10 @@ export function describeFeeError(
       error: 'We couldn’t connect. Check your internet and try again.',
       changeAmount: false,
     };
+  }
+  // The server says the fee itself is too high: lowering the amount won't help.
+  if (err instanceof TransactionBuildError && err.code === 'NETWORK_FEE_TOO_HIGH') {
+    return { error: friendlyTxError(err), changeAmount: false };
   }
   if (leavesNothing && (code === 'XLM' || code === 'USDC')) {
     return {

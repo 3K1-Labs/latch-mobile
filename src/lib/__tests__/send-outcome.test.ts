@@ -1,3 +1,4 @@
+import { TransactionBuildError } from '@/src/api/transaction-build';
 import { TransactionRelayError } from '@/src/api/transaction-relay';
 import {
   describeFeeError,
@@ -11,6 +12,17 @@ jest.mock('@/src/api/transaction-relay', () => ({
     status: number;
     constructor(message: string, status: number) {
       super(message);
+      this.status = status;
+    }
+  },
+}));
+jest.mock('@/src/api/transaction-build', () => ({
+  TransactionBuildError: class extends Error {
+    code: string;
+    status: number;
+    constructor(message: string, code: string, status: number) {
+      super(message);
+      this.code = code;
       this.status = status;
     }
   },
@@ -67,5 +79,15 @@ describe('messages', () => {
       error: 'friendly',
       changeAmount: false,
     });
+  });
+
+  it('does not blame the amount when the fee itself is too high', () => {
+    const tooHigh = new TransactionBuildError('fees high', 'NETWORK_FEE_TOO_HIGH', 503);
+    for (const code of ['XLM', 'USDC']) {
+      expect(describeFeeError(tooHigh, code, true)).toEqual({
+        error: 'friendly',
+        changeAmount: false,
+      });
+    }
   });
 });

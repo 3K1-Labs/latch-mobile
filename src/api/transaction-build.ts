@@ -17,13 +17,14 @@ import { accessToken } from '@/src/api/transaction-relay';
 
 const API_PATH = '/v1/transaction';
 
-/** The five fee-related error codes latch-api documents for build-* and submit. */
+/** The fee-related error codes latch-api documents for build-* and submit. */
 export type TransactionBuildErrorCode =
   | 'INSUFFICIENT_FEE_BALANCE'
   | 'FEE_QUOTE_STALE'
   | 'FEE_RULE_NOT_FOUND'
   | 'TOO_MANY_FAILED_TRANSACTIONS'
   | 'BAD_GATEWAY'
+  | 'NETWORK_FEE_TOO_HIGH'
   | 'UNKNOWN';
 
 export class TransactionBuildError extends Error {
@@ -89,7 +90,8 @@ function errorCodeFromBody(body: any): TransactionBuildErrorCode {
     code === 'FEE_QUOTE_STALE' ||
     code === 'FEE_RULE_NOT_FOUND' ||
     code === 'TOO_MANY_FAILED_TRANSACTIONS' ||
-    code === 'BAD_GATEWAY'
+    code === 'BAD_GATEWAY' ||
+    code === 'NETWORK_FEE_TOO_HIGH'
   ) {
     return code;
   }

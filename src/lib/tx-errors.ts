@@ -54,6 +54,9 @@ export function friendlyBuildErrorMessage(err: TransactionBuildError): string {
       return 'Too many failed attempts. Please try again later.';
     case 'BAD_GATEWAY':
       return 'The network is busy right now. Please try again in a moment.';
+    // The fee is too high to price, not the balance too low: never ask for funds.
+    case 'NETWORK_FEE_TOO_HIGH':
+      return 'Network fees are unusually high right now. Please try again later.';
     default:
       return 'Something went wrong preparing this transaction. Please try again.';
   }
