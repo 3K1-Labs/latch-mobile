@@ -40,6 +40,8 @@ export interface ExecuteSwapParams extends SwapOperationInput {
   keypair: Keypair;
   /** The maximum fee shown on the confirm screen; signing above it is refused. */
   approvedFee?: NetworkFee;
+  /** Called once the swap is signed, just before it is submitted. Display only. */
+  onApproved?: () => void;
 }
 
 export interface ExecuteSwapPasskeyParams extends SwapOperationInput {
@@ -48,6 +50,8 @@ export interface ExecuteSwapPasskeyParams extends SwapOperationInput {
   listIndex: number;
   /** The maximum fee shown on the confirm screen; signing above it is refused. */
   approvedFee?: NetworkFee;
+  /** Called once the swap is signed, just before it is submitted. Display only. */
+  onApproved?: () => void;
 }
 
 /** Fee preview for the confirm screen. build-swap only simulates, so nothing is signed or sent. */
@@ -76,7 +80,7 @@ export async function estimateSwapFee(
 export async function executeSwapFromSmartAccount(
   params: ExecuteSwapParams,
 ): Promise<ExecuteSwapResult> {
-  const { smartAccountAddress, keypair, operation, swapChainXdr, tokenInContractId, amountInRaw, amountOutMinRaw, routerContractId, approvedFee } =
+  const { smartAccountAddress, keypair, operation, swapChainXdr, tokenInContractId, amountInRaw, amountOutMinRaw, routerContractId, approvedFee, onApproved } =
     params;
 
   const keyDataHex = Buffer.from(StrKey.decodeEd25519PublicKey(keypair.publicKey())).toString('hex');
@@ -118,6 +122,7 @@ export async function executeSwapFromSmartAccount(
   const authEntries = [...built.authEntries];
   authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
+  onApproved?.();
   const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
   return { hash, networkFee };
 }
@@ -127,7 +132,7 @@ export async function executeSwapFromSmartAccount(
 export async function executeSwapFromPasskeyAccount(
   params: ExecuteSwapPasskeyParams,
 ): Promise<ExecuteSwapResult> {
-  const { smartAccountAddress, listIndex, operation, swapChainXdr, tokenInContractId, amountInRaw, amountOutMinRaw, routerContractId, approvedFee } =
+  const { smartAccountAddress, listIndex, operation, swapChainXdr, tokenInContractId, amountInRaw, amountOutMinRaw, routerContractId, approvedFee, onApproved } =
     params;
 
   const webAuthnVerifier = await resolveRegisteredWebAuthnVerifier(smartAccountAddress, listIndex);
@@ -168,6 +173,7 @@ export async function executeSwapFromPasskeyAccount(
   const authEntries = [...built.authEntries];
   authEntries[built.smartAccountAuthEntryIndex] = toBase64(new Uint8Array(entry.toXDR()));
 
+  onApproved?.();
   const { hash } = await submitBuiltTransaction(built.txXdr, authEntries);
   return { hash, networkFee };
 }

@@ -224,6 +224,10 @@ const sharedColors = {
   alertBorder: '#55201A',
   alertTitle: '#FF8A7A',
   alertBody: '#FFB4A8',
+  /** Two-way tabs: the strip, and the chosen side. */
+  tabTrack: '#1A1A1A',
+  tabSelected: '#363636',
+  dashedBorder: '#413F3F',
   textMuted: '#A09F9F',
   accentGreen: '#76B101',
   /** Figma "Container/Green" note box and its outline. */
@@ -629,6 +633,9 @@ const lightColors: Partial<typeof darkTheme.colors> = {
   alertBorder: '#FFCFC9',
   alertTitle: '#B42318',
   alertBody: '#912018',
+  tabTrack: '#E6E6E6',
+  tabSelected: '#FFFFFF',
+  dashedBorder: '#CFCFCF',
   noteSurface: '#D7F86A',
   noteBorder: '#C9EE4A',
   noteTitle: '#110F0F',

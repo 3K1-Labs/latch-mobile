@@ -1,38 +1,30 @@
-import { font } from '@/src/theme/fonts';
 import { RoundBackButton } from '@/src/components/onboarding/SetupChrome';
-import AddressStage from '@/src/components/receive-token/AddressStage';
-import TokenSelectionStep from '@/src/components/send-token/TokenSelectionStep';
+import MemoTab from '@/src/components/receive-token/MemoTab';
+import WalletTab from '@/src/components/receive-token/WalletTab';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
-import { usePortfolio, type TokenBalance } from '@/src/hooks/use-portfolio';
-import { useTrackedTokens } from '@/src/hooks/use-tracked-tokens';
 import { useWalletStore } from '@/src/store/wallet';
-import { copyToClipboard } from '@/src/utils/copy-to-clipboard';
-import { useRouter } from 'expo-router';
+import { font } from '@/src/theme/fonts';
+import { useAppTheme } from '@/src/theme/ThemeContext';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+const TABS = [
+  { id: 'wallet', label: 'Wallet' },
+  { id: 'memo', label: 'Memo' },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
 
 const ReceiveToken = () => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { smartAccountAddress, accounts, activeAccountIndex } = useWalletStore();
-  const activeAccount = accounts[activeAccountIndex];
-  const { tokens: trackedTokens } = useTrackedTokens();
-
-  const { data: portfolio } = usePortfolio(
-    smartAccountAddress,
-    activeAccount?.gAddress,
-    trackedTokens,
-  );
-
-  const [selectedToken, setSelectedToken] = useState<TokenBalance | null>(null);
-
-  const handleBack = () => {
-    if (selectedToken) setSelectedToken(null);
-    else router.back();
-  };
+  const { isDark } = useAppTheme();
+  const { tab: startTab } = useLocalSearchParams<{ tab?: string }>();
+  const smartAccountAddress = useWalletStore((s) => s.smartAccountAddress);
+  const [tab, setTab] = useState<Tab>(startTab === 'memo' ? 'memo' : 'wallet');
 
   return (
     <Box
@@ -40,10 +32,10 @@ const ReceiveToken = () => {
       backgroundColor="surfaceBase"
       style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
     >
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <Box flexDirection="row" alignItems="center" style={styles.header}>
-        <RoundBackButton onPress={handleBack} />
+        <RoundBackButton onPress={() => router.back()} />
         <Text
           flex={1}
           textAlign="center"
@@ -51,21 +43,61 @@ const ReceiveToken = () => {
           lineHeight={26}
           {...font('medium')}
           color="textPrimary"
-          numberOfLines={1}
         >
-          {selectedToken ? 'Receive token' : 'Select token'}
+          Receive
         </Text>
         <Box width={40} />
       </Box>
 
-      {selectedToken && smartAccountAddress ? (
-        <AddressStage
-          token={selectedToken}
-          address={smartAccountAddress}
-          onCopy={() => copyToClipboard(smartAccountAddress)}
-        />
+      {smartAccountAddress ? (
+        <>
+          <Box
+            accessibilityRole="tablist"
+            flexDirection="row"
+            backgroundColor="tabTrack"
+            style={styles.tabs}
+          >
+            {TABS.map(({ id, label }) => (
+              <TouchableOpacity
+                key={id}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === id }}
+                activeOpacity={0.8}
+                onPress={() => setTab(id)}
+                style={styles.tab}
+              >
+                <Box
+                  flex={1}
+                  alignItems="center"
+                  justifyContent="center"
+                  backgroundColor={tab === id ? 'tabSelected' : undefined}
+                  style={styles.tabLabel}
+                >
+                  <Text
+                    fontSize={14}
+                    lineHeight={22}
+                    {...font('medium')}
+                    color={tab === id ? 'textPrimary' : 'textSubheading'}
+                  >
+                    {label}
+                  </Text>
+                </Box>
+              </TouchableOpacity>
+            ))}
+          </Box>
+
+          {tab === 'wallet' ? (
+            <WalletTab address={smartAccountAddress} />
+          ) : (
+            <MemoTab address={smartAccountAddress} onDone={() => router.back()} />
+          )}
+        </>
       ) : (
-        <TokenSelectionStep tokens={portfolio ?? []} onSelectToken={setSelectedToken} />
+        <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="l">
+          <Text fontSize={16} lineHeight={24} color="textSubheading" textAlign="center">
+            Your account isn’t ready yet.
+          </Text>
+        </Box>
       )}
     </Box>
   );
@@ -77,6 +109,19 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingHorizontal: 24,
     gap: 12,
+  },
+  tabs: {
+    height: 44,
+    marginHorizontal: 24,
+    marginTop: 8,
+    padding: 4,
+    borderRadius: 22,
+  },
+  tab: {
+    flex: 1,
+  },
+  tabLabel: {
+    borderRadius: 18,
   },
 });
 

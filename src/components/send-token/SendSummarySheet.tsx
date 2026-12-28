@@ -16,7 +16,7 @@ import { SendToken } from './types';
 const CLOSE = require('@/src/assets/images/swap/close.svg');
 const OPEN = require('@/src/assets/images/transaction/open.svg');
 
-const SECONDARY_HEIGHT = 40;
+const BUTTON_HEIGHT = 48;
 
 export interface SummaryRow {
   label: string;
@@ -43,6 +43,8 @@ interface Props {
   onClose?: () => void;
   secondaryLabel?: string;
   onSecondary?: () => void;
+  /** Shows an outlined Cancel beside the primary button, for a clear yes or no. */
+  onCancel?: () => void;
   /** Drives the ring around the token, from approval to sent. */
   progress: SendProgress;
 }
@@ -66,6 +68,7 @@ const SendSummarySheet = ({
   onClose,
   secondaryLabel,
   onSecondary,
+  onCancel,
   progress: sendProgress,
 }: Props) => {
   const theme = useTheme<Theme>();
@@ -82,10 +85,8 @@ const SendSummarySheet = ({
     }).start();
   }, [visible, progress]);
 
-  // The extra link sits in the bottom space, so the sheet doesn't grow when it appears.
-  const paddingBottom = secondaryLabel
-    ? Math.max(insets.bottom + 40 - SECONDARY_HEIGHT, 16)
-    : insets.bottom + 40;
+  // The sheet grows when the extra link appears, so the two actions don't crowd each other.
+  const paddingBottom = insets.bottom + 24;
 
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [700, 0] });
 
@@ -228,22 +229,46 @@ const SendSummarySheet = ({
         )}
 
         <Box style={notice ? styles.actionsBelowNotice : styles.actions}>
-          <SetupButton label={primaryLabel} disabled={primaryDisabled} onPress={onPrimary} />
+          {onCancel ? (
+            <Box flexDirection="row" style={styles.choice}>
+              <OutlineButton label="Cancel" onPress={onCancel} style={styles.half} />
+              <Box style={styles.half}>
+                <SetupButton label={primaryLabel} disabled={primaryDisabled} onPress={onPrimary} />
+              </Box>
+            </Box>
+          ) : (
+            <SetupButton label={primaryLabel} disabled={primaryDisabled} onPress={onPrimary} />
+          )}
           {secondaryLabel && onSecondary && (
-            <TouchableOpacity
-              accessibilityRole="button"
-              activeOpacity={0.7}
-              onPress={onSecondary}
-              style={styles.secondary}
-            >
-              <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
-                {secondaryLabel}
-              </Text>
-            </TouchableOpacity>
+            <OutlineButton label={secondaryLabel} onPress={onSecondary} style={styles.secondary} />
           )}
         </Box>
       </Animated.View>
     </Box>
+  );
+};
+
+const OutlineButton = ({
+  label,
+  onPress,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  style?: object;
+}) => {
+  const theme = useTheme<Theme>();
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      activeOpacity={0.7}
+      onPress={onPress}
+      style={[styles.outline, { borderColor: theme.colors.textPrimary }, style]}
+    >
+      <Text fontSize={16} lineHeight={24} {...font('medium')} color="textPrimary">
+        {label}
+      </Text>
+    </TouchableOpacity>
   );
 };
 
@@ -316,10 +341,21 @@ const styles = StyleSheet.create({
   actionsBelowNotice: {
     marginTop: 20,
   },
-  secondary: {
+  choice: {
+    gap: 12,
+  },
+  half: {
+    flex: 1,
+  },
+  outline: {
+    height: BUTTON_HEIGHT,
+    borderRadius: BUTTON_HEIGHT / 2,
+    borderWidth: 1.5,
     alignItems: 'center',
-    height: SECONDARY_HEIGHT,
-    paddingTop: 16,
+    justifyContent: 'center',
+  },
+  secondary: {
+    marginTop: 12,
   },
 });
 

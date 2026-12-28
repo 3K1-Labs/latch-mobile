@@ -35,7 +35,7 @@ module.exports = {
       // @noble, @scure and the Stellar SDK ship ESM that Jest cannot load
       // untransformed.
       transformIgnorePatterns: [
-        '/node_modules/(?!(@noble|@scure|@stellar|stellar-hd-wallet))',
+        '/node_modules/(?!(@noble|@scure|@stellar|stellar-hd-wallet|react-native-qrcode-svg))',
       ],
       moduleNameMapper: {
         '^@/(.*)$': '<rootDir>/$1',

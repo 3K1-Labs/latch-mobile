@@ -1,4 +1,5 @@
 import { forgetPendingSends } from '@/src/lib/pending-send';
+import { forgetExchangeAddresses } from '@/src/lib/exchange-address';
 import { forgetRecentRecipients } from '@/src/lib/recent-recipients';
 import { useStatusBarStyle } from '@/hooks/use-status-bar-style';
 import { font } from '@/src/theme/fonts';
@@ -101,6 +102,8 @@ const Settings = () => {
     await clearAll();
     await forgetRecentRecipients().catch(() => {});
     await forgetPendingSends().catch(() => {});
+    await forgetExchangeAddresses();
+    queryClient.removeQueries({ queryKey: ['exchange-address'] });
     await AsyncStorage.multiRemove([BIOMETRIC_ENABLED_KEY, 'latch_onboarding_complete']);
     router.replace('/onboarding');
   };
