@@ -1,3 +1,4 @@
+import { MAX_TEXT_SCALE } from '@/src/utils/max-text-scale';
 import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
@@ -59,6 +60,7 @@ const SwapCard = ({
     <Box backgroundColor="inputBox" borderRadius={24} style={styles.card}>
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap="sm">
         <TextInput
+          maxFontSizeMultiplier={MAX_TEXT_SCALE}
           style={[
             styles.amount,
             { color: theme.colors.textPrimary },

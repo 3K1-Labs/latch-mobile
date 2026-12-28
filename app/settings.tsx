@@ -1,3 +1,4 @@
+import { MAX_TEXT_SCALE } from '@/src/utils/max-text-scale';
 import { forgetPendingSends } from '@/src/lib/pending-send';
 import { forgetPendingSwaps } from '@/src/lib/pending-swap';
 import { forgetExchangeAddresses } from '@/src/lib/exchange-address';
@@ -147,6 +148,7 @@ const Settings = () => {
         >
           <Image source={SEARCH} contentFit="contain" style={styles.searchIcon} />
           <TextInput
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
             value={search}
             onChangeText={setSearch}
             placeholder="Search"

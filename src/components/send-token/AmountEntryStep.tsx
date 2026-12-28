@@ -1,3 +1,4 @@
+import { MAX_TEXT_SCALE } from '@/src/utils/max-text-scale';
 import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
@@ -119,6 +120,7 @@ const AmountEntryStep = ({
         </Text>
         {/* The visible amount is plain text; this hidden field drives the system keypad. */}
         <TextInput
+          maxFontSizeMultiplier={MAX_TEXT_SCALE}
           ref={inputRef}
           value={isEmpty ? '' : amount}
           onChangeText={(t) => onChangeAmount(sanitizeAmount(t))}

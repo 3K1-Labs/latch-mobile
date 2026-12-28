@@ -1,3 +1,4 @@
+import { MAX_TEXT_SCALE } from '@/src/utils/max-text-scale';
 import { font } from '@/src/theme/fonts';
 import { Theme } from '@/src/theme/theme';
 import { Image } from 'expo-image';
@@ -110,6 +111,7 @@ const SearchHeader = ({
         >
           <Image source={ICONS.search} contentFit="contain" style={styles.searchIcon} />
           <TextInput
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
             value={search}
             onChangeText={setSearch}
             placeholder="Search activity"
