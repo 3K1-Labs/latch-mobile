@@ -12,6 +12,7 @@ import { Image } from 'expo-image';
 import React, { useRef } from 'react';
 import { Platform, ScrollView, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
+import CodeText from './CodeText';
 import LatchQr, { QR_INK } from './LatchQr';
 import ShareImage from './ShareImage';
 
@@ -60,16 +61,14 @@ const WalletTab = ({ address }: { address: string }) => {
           onPress={() => copyToClipboard(address)}
           style={[styles.addressCard, { borderColor: theme.colors.dashedBorder }]}
         >
-          <Text
+          <CodeText
+            value={address}
+            minRows={2}
             fontSize={15}
             lineHeight={24}
             textAlign="center"
             color="textPrimary"
-            numberOfLines={2}
-            adjustsFontSizeToFit
-          >
-            {`${address.slice(0, 28)}\n${address.slice(28)}`}
-          </Text>
+          />
           <Box flexDirection="row" alignItems="center" justifyContent="center" gap="s">
             <Ionicons name="alert-circle-outline" size={18} color={theme.colors.textPrimary} />
             <Text fontSize={14} lineHeight={22} {...font('medium')} color="textPrimary">
