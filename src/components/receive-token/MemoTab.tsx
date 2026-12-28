@@ -19,6 +19,7 @@ import { useIsFocused } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import CodeText from './CodeText';
 
 
 const COPY = require('@/src/assets/images/transaction/copy.svg');
@@ -148,6 +149,9 @@ const MemoNotice = ({
     <BottomSheet
       visible={visible}
       onClose={onClose}
+      // With large text it's taller than the screen, and the slider must stay reachable.
+      scrollable
+      topInset={insets.top}
       // The sheet's own drag would take the slider's swipe.
       enableContentPanningGesture={false}
       contentContainerStyle={[styles.notice, { paddingBottom: Math.max(insets.bottom + 16, 32) }]}
@@ -270,28 +274,23 @@ const MemoTab = ({ address, onDone }: { address: string; onDone: () => void }) =
           ]}
         >
           <CardSection label="Address" value={intent.pool_address}>
-            <Text
+            <CodeText
+              value={intent.pool_address}
+              minRows={2}
               fontSize={14}
               lineHeight={22}
               color="textPrimary"
-              numberOfLines={2}
-              adjustsFontSizeToFit
-            >
-              {`${intent.pool_address.slice(0, 28)}\n${intent.pool_address.slice(28)}`}
-            </Text>
+            />
           </CardSection>
           <Box height={1} style={{ backgroundColor: theme.colors.inputOutline }} />
           <CardSection label="Memo" value={intent.memo_id} required>
-            <Text
+            <CodeText
+              value={intent.memo_id}
               fontSize={22}
               lineHeight={30}
               {...font('semibold')}
               color="textPrimary"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {intent.memo_id}
-            </Text>
+            />
           </CardSection>
           <Box accessibilityRole="alert" backgroundColor="alertSurface" style={styles.cardWarning}>
             <Text fontSize={14} lineHeight={20} {...font('medium')} color="alertTitle">
