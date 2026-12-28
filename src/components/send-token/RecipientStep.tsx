@@ -1,3 +1,4 @@
+import { MAX_TEXT_SCALE } from '@/src/utils/max-text-scale';
 import { font } from '@/src/theme/fonts';
 import { SetupButton } from '@/src/components/onboarding/SetupChrome';
 import Box from '@/src/components/shared/Box';
@@ -166,6 +167,7 @@ const RecipientStep = ({ onSelectWallet, initialAddress }: Props) => {
             <Image source={PASTE} contentFit="contain" style={styles.pasteIcon} />
           </TouchableOpacity>
           <TextInput
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
             value={address}
             onChangeText={setAddress}
             placeholder="Select or paste address"

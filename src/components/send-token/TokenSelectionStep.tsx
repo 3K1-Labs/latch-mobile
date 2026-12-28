@@ -1,3 +1,4 @@
+import { MAX_TEXT_SCALE } from '@/src/utils/max-text-scale';
 import { font } from '@/src/theme/fonts';
 import Box from '@/src/components/shared/Box';
 import Text from '@/src/components/shared/Text';
@@ -43,6 +44,7 @@ const TokenSelectionStep = ({ tokens, onSelectToken }: Props) => {
       >
         <Image source={SEARCH} contentFit="contain" style={styles.searchIcon} />
         <TextInput
+          maxFontSizeMultiplier={MAX_TEXT_SCALE}
           value={query}
           onChangeText={setQuery}
           placeholder="Search for a token"
