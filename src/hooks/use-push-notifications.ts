@@ -12,12 +12,13 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import Toast from 'react-native-toast-message';
 
 import { NOTIFICATIONS_QUERY_KEY } from '@/src/hooks/use-notifications';
+import { notificationRoute } from '@/src/lib/notification-kinds';
 import { registerDevicePushToken, registerPushToken } from '@/src/lib/push-registration';
 import { useWalletStore } from '@/src/store/wallet';
 
@@ -89,7 +90,7 @@ export function usePushNotifications(): void {
         router.push('/pending-approval');
       } else if (isActivityPush(data)) {
         queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
-        router.push('/notification');
+        router.push((notificationRoute(String(data?.type)) ?? '/notification') as Href);
       }
     });
     return () => {

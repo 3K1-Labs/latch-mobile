@@ -51,8 +51,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 const ICONS = {
   bell: require('@/src/assets/images/home/bell.svg'),
   copy: require('@/src/assets/images/home/copy.svg'),
-  eye: require('@/src/assets/images/home/eye.svg'),
-  eyeOff: require('@/src/assets/images/home/eye-off.svg'),
   chevron: require('@/src/assets/images/home/chevron.svg'),
   emptyMascot: require('@/src/assets/images/home/empty-mascot.svg'),
 };
@@ -402,52 +400,50 @@ const Home = () => {
         <PendingApprovalBanner />
 
         <Box alignItems="center" style={styles.balance}>
+          {/* Touching the balance hides or shows it. */}
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={showBalance ? 'Hide balance' : 'Show balance'}
+            accessibilityHint={showBalance ? 'Hides your balance' : 'Shows your balance'}
+            activeOpacity={0.7}
             onPress={toggleBalance}
             style={styles.balanceToggle}
           >
-            <Image
-              source={showBalance ? ICONS.eyeOff : ICONS.eye}
-              contentFit="contain"
-              style={styles.eye}
-            />
-            <Text variant="p8" {...font('medium')} lineHeight={20} letterSpacing={0} color="textSubheading">
-              Total balance
-            </Text>
+            {/* Until real prices arrive only stablecoins have one, so a total
+                would be wrong, not just early. */}
+            {portfolioLoading || (showBalance && pricesLoading && !isEmptyAccount) ? (
+              <Box my="s">
+                <Skeleton width={180} height={40} borderRadius={10} />
+              </Box>
+            ) : (
+              <Text style={styles.balanceValue} color="textPrimary">
+                {!showBalance
+                  ? '****'
+                  : // No figure at all beats a fabricated one: with nothing fetched
+                    // and nothing cached, "$0.00" would read as an empty wallet.
+                    portfolio && (prices || isEmptyAccount)
+                    ? formatUsdValue(totalUsd).text
+                    : '—'}
+              </Text>
+            )}
+
+            {/* One fixed height, so hiding the balance doesn't move the page. */}
+            {(!showBalance || dayChange) && (
+              <Box height={20} mt="xs" justifyContent="center">
+                <Text variant="p8" lineHeight={20} letterSpacing={0} color="textSubheading">
+                  {!showBalance ? (
+                    '****'
+                  ) : (
+                    <>
+                      <Text variant="p8" style={{ color: dayChange?.color }}>
+                        {dayChange?.text}
+                      </Text>{' '}
+                      in 24 hours
+                    </>
+                  )}
+                </Text>
+              </Box>
+            )}
           </TouchableOpacity>
-
-          {/* Until real prices arrive only stablecoins have one, so a total
-              would be wrong, not just early. */}
-          {portfolioLoading || (showBalance && pricesLoading && !isEmptyAccount) ? (
-            <Box my="s">
-              <Skeleton width={180} height={40} borderRadius={10} />
-            </Box>
-          ) : (
-            <Text style={styles.balanceValue} color="textPrimary">
-              {!showBalance
-                ? '****'
-                : // No figure at all beats a fabricated one: with nothing fetched
-                  // and nothing cached, "$0.00" would read as an empty wallet.
-                  portfolio && (prices || isEmptyAccount)
-                  ? formatUsdValue(totalUsd).text
-                  : '—'}
-            </Text>
-          )}
-
-          {!showBalance ? (
-            <Text variant="p8" lineHeight={20} letterSpacing={0} color="textSubheading" mt="xs">
-              ****
-            </Text>
-          ) : dayChange ? (
-            <Text variant="p8" lineHeight={20} letterSpacing={0} color="textSubheading" mt="xs">
-              <Text variant="p8" style={{ color: dayChange.color }}>
-                {dayChange.text}
-              </Text>{' '}
-              in 24 hours
-            </Text>
-          ) : null}
 
           {/* Freshness, not a spinner. A background refresh has to be visible
               without blocking, and a persisted snapshot must never pass for a
@@ -717,16 +713,7 @@ const styles = StyleSheet.create({
     marginTop: 40,
   },
   balanceToggle: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    marginBottom: 14,
-  },
-  eye: {
-    width: 13.6,
-    height: 13.6,
   },
   balanceValue: {
     ...font('roundedBold'),
