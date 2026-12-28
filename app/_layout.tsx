@@ -108,7 +108,6 @@ function RootLayoutContent() {
         <Stack.Screen name="help-support" options={{ presentation: 'modal' }} />
         <Stack.Screen name="about" options={{ presentation: 'modal' }} />
         <Stack.Screen name="qrcode-scan" options={{ headerShown: false }} />
-        <Stack.Screen name="filter-sheet" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" />
         <Stack.Screen name="account-info" />
         {/* Drawn as a sheet over the list it was opened from (dim + slide are in the screen). */}

@@ -10,7 +10,7 @@ import { FALLBACK_FROM, FALLBACK_TO, tokenColor } from '@/src/components/swap/to
 import TxAuthModal from '@/src/components/shared/TxAuthModal';
 import SwapTokenPickerSheet from '@/src/components/swap/SwapTokenPickerSheet';
 import { swapTokenImage } from '@/src/components/swap/token-image';
-import { STELLAR_NETWORK_PASSPHRASE } from '@/src/constants/config';
+import { getNetworkId, STELLAR_NETWORK_PASSPHRASE, STELLAR_RPC_URL } from '@/src/constants/config';
 import { getWellKnownTokens } from '@/src/constants/known-tokens';
 import { usePortfolio } from '@/src/hooks/use-portfolio';
 import { priceOf } from '@/src/lib/token-trust';
@@ -21,7 +21,16 @@ import type { NetworkFee } from '@/src/api/transaction-build';
 import { activeSigningRaisesBiometricPrompt } from '@/src/lib/cosign-packet-flow';
 import { createSwap } from '@/src/lib/cosign-transport';
 import { isPasskeyCancelled } from '@/src/lib/passkey-failure';
-import { friendlyTxError, retryOnStaleFeeQuote } from '@/src/lib/tx-errors';
+import { settleSend, type Approval } from '@/src/lib/pending-send';
+import {
+  clearPendingSwap,
+  getPendingSwap,
+  savePendingSwap,
+  type PendingSwap,
+  type PendingSwapLeg,
+} from '@/src/lib/pending-swap';
+import { notSwappedMessage, SendUnconfirmedError } from '@/src/lib/send-outcome';
+import { retryOnStaleFeeQuote } from '@/src/lib/tx-errors';
 import {
   estimateSwapFee,
   executeSwapFromPasskeyAccount,
@@ -77,6 +86,12 @@ const fmt = (value: string | number) =>
 // it within Stellar's 7-decimal precision without exponent notation.
 const toAmountString = (value: number) =>
   (Math.floor(value * 1e7) / 1e7).toFixed(7).replace(/\.?0+$/, '');
+
+const withIcon = ({ code, amount, iconUrl }: PendingSwapLeg) => ({
+  code,
+  amount,
+  icon: iconUrl ? { uri: iconUrl } : swapTokenImage(code),
+});
 
 const Swap = () => {
   const theme = useTheme<Theme>();
@@ -200,6 +215,9 @@ const Swap = () => {
   const [showUsdRate, setShowUsdRate] = useState(false);
   const [stage, setStage] = useState<'idle' | 'swapping' | 'approved' | 'done'>('idle');
   const [result, setResult] = useState<SwapResult | null>(null);
+  // Approved, but nothing has said yet whether it went through.
+  const [unsettled, setUnsettled] = useState<PendingSwap | null>(null);
+  const swapInFlight = useRef(false);
 
   const applyCustomSlippage = (pct: string) => {
     setCustomSlippage(pct);
@@ -310,6 +328,63 @@ const Swap = () => {
     ),
   );
 
+  // Pick up a swap from earlier that never got an answer. Nothing else can be
+  // swapped from this account until it has one.
+  useFocusEffect(
+    useCallback(() => {
+      if (!smartAccountAddress) return;
+      let cancelled = false;
+      getPendingSwap(smartAccountAddress, getNetworkId()).then((earlier) => {
+        if (!cancelled && !swapInFlight.current) setUnsettled(earlier);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [smartAccountAddress]),
+  );
+
+  const showSwapped = useCallback(
+    async (from: PendingSwapLeg, to: PendingSwapLeg) => {
+      queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+      queryClient.invalidateQueries({ queryKey: ['stellar-transactions'] });
+      // Let the light close into a full ring before the sheet comes up.
+      setStage('done');
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      formikRef.current.resetForm();
+      setDebouncedAmount('');
+      // The amount received is the quote's, so it is marked as approximate.
+      setResult({ ok: true, from: withIcon(from), to: withIcon({ ...to, amount: `~${to.amount}` }) });
+      setStage('idle');
+    },
+    [queryClient],
+  );
+
+  // Ends in complete or failed, never a guess: a swap that only looks failed
+  // would invite swapping twice. See pending-send.ts.
+  useEffect(() => {
+    if (!unsettled) return;
+    let cancelled = false;
+    const isCancelled = () => cancelled || getNetworkId() !== unsettled.network;
+    settleSend(STELLAR_RPC_URL, unsettled, { isCancelled }).then(async (settled) => {
+      if (isCancelled() || !settled) return;
+      await clearPendingSwap(unsettled.account, unsettled.network).catch(() => {});
+      setUnsettled(null);
+      if (settled.outcome === 'sent') {
+        await showSwapped(unsettled.from, unsettled.to);
+      } else if (settled.outcome === 'not-sent') {
+        setResult({
+          ok: false,
+          message: 'Nothing left your account. It’s safe to try again.',
+          from: withIcon(unsettled.from),
+          to: withIcon(unsettled.to),
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [unsettled, showSwapped]);
+
   const {
     data: quote,
     isFetching: quoteFetching,
@@ -332,7 +407,7 @@ const Swap = () => {
   const fromBalance = parseFloat(balanceOf(fromToken));
   const amountNum = parseFloat(formik.values.amount || '0');
   const insufficient = amountNum > fromBalance;
-  const busy = stage !== 'idle';
+  const busy = stage !== 'idle' || !!unsettled;
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authPromptMessage, setAuthPromptMessage] = useState('');
   const authResolveRef = useRef<((confirmed: boolean) => void) | null>(null);
@@ -425,12 +500,28 @@ const Swap = () => {
     if (!canSwap || !fromToken || !toToken || !quote || !smartAccountAddress) return;
     const swapQuote = quote;
     const amountIn = formik.values.amount;
+    const sold: PendingSwapLeg = {
+      code: fromToken.code,
+      amount: fmt(amountIn),
+      iconUrl: fromIconUrl ?? undefined,
+    };
+    const bought = (amount: string): PendingSwapLeg => ({
+      code: toToken.code,
+      amount: fmtShort(amount),
+      iconUrl: toIconUrl ?? undefined,
+    });
 
     const confirmed = await requestAuth(
       `Swap ${fmt(amountIn)} ${fromToken.code} for about ${fmt(swapQuote.amountOut)} ${toToken.code}`,
     );
     if (!confirmed) return;
 
+    let submitted: PendingSwap | null = null;
+    const forgetSubmitted = async () => {
+      if (submitted) await clearPendingSwap(submitted.account, submitted.network).catch(() => {});
+    };
+
+    swapInFlight.current = true;
     setStage('swapping');
     try {
       const {
@@ -468,7 +559,19 @@ const Swap = () => {
         amountOutMinRaw,
         routerContractId,
         approvedFee,
-        onApproved: () => setStage('approved'),
+        // Saved before it's submitted, so closing the app can't lose track of it.
+        onApproved: async (approval: Approval) => {
+          setStage('approved');
+          submitted = {
+            ...approval,
+            account: smartAccountAddress,
+            network: getNetworkId(),
+            token: { sacContractId: tokenInContractId },
+            from: sold,
+            to: bought(effectiveQuote.amountOut),
+          };
+          await savePendingSwap(submitted).catch(() => {});
+        },
       };
       const attemptSwap = async () => {
         // A retry asks for approval again.
@@ -481,32 +584,34 @@ const Swap = () => {
         return executeSwapFromSmartAccount({ ...swapParams, keypair: wallet.keypair });
       };
 
-      await retryOnStaleFeeQuote(attemptSwap);
-
-      queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-      // Let the light close into a full ring before the sheet comes up.
-      setStage('done');
-      await new Promise((resolve) => setTimeout(resolve, 900));
-      formik.resetForm();
-      setDebouncedAmount('');
-      setResult({
-        ok: true,
-        from: { code: fromToken.code, amount: fmt(amountIn), icon: fromIcon },
-        to: { code: toToken.code, amount: `~${fmtShort(effectiveQuote.amountOut)}`, icon: toIcon },
-      });
+      const { confirmed: settled } = await retryOnStaleFeeQuote(attemptSwap);
+      if (!settled) {
+        setUnsettled(submitted);
+        return;
+      }
+      await forgetSubmitted();
+      await showSwapped(sold, bought(effectiveQuote.amountOut));
     } catch (err) {
       if (__DEV__) {
         console.log('[swap-exec] FAILED:', err instanceof Error ? err.message : err);
       }
+      // It may have gone through, so find out before saying anything or offering
+      // Try again: that could swap twice.
+      if (err instanceof SendUnconfirmedError) {
+        setUnsettled(submitted);
+        return;
+      }
+      await forgetSubmitted();
       // Closing the passkey prompt is a "no", not a failure.
       if (isPasskeyCancelled(err)) return;
       setResult({
         ok: false,
-        message: friendlyTxError(err),
-        from: { code: fromToken.code, amount: fmt(amountIn), icon: fromIcon },
-        to: { code: toToken.code, amount: fmtShort(swapQuote.amountOut), icon: toIcon },
+        message: notSwappedMessage(err),
+        from: withIcon(sold),
+        to: withIcon(bought(swapQuote.amountOut)),
       });
     } finally {
+      swapInFlight.current = false;
       setStage('idle');
     }
   };
@@ -555,7 +660,7 @@ const Swap = () => {
   const buttonLabel =
     stage === 'done'
       ? 'Swapped'
-      : stage === 'swapping' || stage === 'approved'
+      : busy
         ? 'Swapping…'
         : !amountNum
           ? 'Enter an amount'
@@ -746,23 +851,47 @@ const Swap = () => {
 
         <Box style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <RunningLight
-            state={stage === 'idle' ? 'off' : stage === 'swapping' ? 'running' : stage}
+            state={
+              stage === 'swapping'
+                ? 'running'
+                : stage !== 'idle'
+                  ? stage
+                  : unsettled
+                    ? 'approved'
+                    : 'off'
+            }
             from={tokenColor(fromToken?.unverified ? undefined : fromToken?.code, FALLBACK_FROM)}
-            to={tokenColor(toToken?.unverified ? undefined : toToken?.code, FALLBACK_TO)}
+            to={tokenColor(
+              unsettled?.to.code ?? (toToken?.unverified ? undefined : toToken?.code),
+              FALLBACK_TO,
+            )}
           >
             <SetupButton label={buttonLabel} disabled={!canSwap} busy={busy} onPress={handleSwap} />
           </RunningLight>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            disabled={availableProviders.length < 2}
-            onPress={() => setShowRoutePicker(true)}
-            style={styles.provider}
-          >
-            <Image source={provider.icon} style={styles.providerIcon} />
-            <Text fontSize={14} lineHeight={20} color="textSubheading">
-              Swaps through {provider.name}
+          {unsettled ? (
+            <Text
+              fontSize={14}
+              lineHeight={20}
+              color="textSubheading"
+              textAlign="center"
+              style={styles.provider}
+            >
+              Confirming {unsettled.from.amount} {unsettled.from.code} → {unsettled.to.amount}{' '}
+              {unsettled.to.code}. You can leave this screen.
             </Text>
-          </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              disabled={availableProviders.length < 2}
+              onPress={() => setShowRoutePicker(true)}
+              style={styles.provider}
+            >
+              <Image source={provider.icon} style={styles.providerIcon} />
+              <Text fontSize={14} lineHeight={20} color="textSubheading">
+                Swaps through {provider.name}
+              </Text>
+            </TouchableOpacity>
+          )}
         </Box>
       </KeyboardAvoidingView>
 

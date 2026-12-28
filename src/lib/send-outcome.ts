@@ -54,6 +54,14 @@ export function notSentMessage(err: unknown): string {
   return friendlyTxError(err);
 }
 
+/** notSentMessage for a swap: the shared messages are written about transfers. */
+export function notSwappedMessage(err: unknown): string {
+  if (isConnectionError(err)) {
+    return 'We couldn’t connect, so nothing was swapped. Check your internet and try again.';
+  }
+  return friendlyTxError(err).replace(/transfer/g, 'swap');
+}
+
 /** Why the network fee couldn't be worked out. `leavesNothing`: the amount is the whole balance. */
 export function describeFeeError(
   err: unknown,

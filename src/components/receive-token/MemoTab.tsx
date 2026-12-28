@@ -133,22 +133,27 @@ const Point = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-/** Shown each time the memo opens, so nobody copies the address and forgets the memo. */
+/**
+ * Shown each time the memo opens, so nobody copies the address and forgets the
+ * memo. Sliding is the only way past it.
+ */
 const MemoNotice = ({
   visible,
   memo,
-  onClose,
+  onConfirm,
 }: {
   visible: boolean;
   memo: string;
-  onClose: () => void;
+  onConfirm: () => void;
 }) => {
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
   return (
     <BottomSheet
       visible={visible}
-      onClose={onClose}
+      dismissible={false}
+      // It also closes when the app locks, which doesn't count as read.
+      onClose={() => {}}
       // With large text it's taller than the screen, and the slider must stay reachable.
       scrollable
       topInset={insets.top}
@@ -156,19 +161,9 @@ const MemoNotice = ({
       enableContentPanningGesture={false}
       contentContainerStyle={[styles.notice, { paddingBottom: Math.max(insets.bottom + 16, 32) }]}
     >
-      <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-        <Text fontSize={20} lineHeight={28} {...font('semibold')} color="textPrimary">
-          Before you send
-        </Text>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          hitSlop={12}
-          onPress={onClose}
-        >
-          <Ionicons name="close" size={24} color={theme.colors.textPrimary} />
-        </TouchableOpacity>
-      </Box>
+      <Text fontSize={20} lineHeight={28} {...font('semibold')} color="textPrimary">
+        Before you send
+      </Text>
       <Box gap="m">
         <Point>You must enter the memo when making a deposit, or your assets may not arrive.</Point>
         <Point>Send XLM or USDC only. Other assets won’t arrive.</Point>
@@ -189,7 +184,7 @@ const MemoNotice = ({
           {memo}
         </Text>
       </Box>
-      <SlideToConfirm label="Slide to confirm" onConfirm={onClose} />
+      <SlideToConfirm label="Slide to confirm" onConfirm={onConfirm} />
     </BottomSheet>
   );
 };
@@ -330,7 +325,7 @@ const MemoTab = ({ address, onDone }: { address: string; onDone: () => void }) =
       <MemoNotice
         visible={noticeSeenFor !== intent.memo_id && !locked && focused}
         memo={intent.memo_id}
-        onClose={() => setNoticeSeenFor(intent.memo_id)}
+        onConfirm={() => setNoticeSeenFor(intent.memo_id)}
       />
     </>
   );
@@ -410,7 +405,7 @@ const styles = StyleSheet.create({
   },
   notice: {
     paddingHorizontal: 24,
-    paddingTop: 8,
+    paddingTop: 24,
     gap: 24,
   },
   noticeMemo: {

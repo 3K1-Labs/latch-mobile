@@ -17,6 +17,8 @@ import { Theme } from '@/src/theme/theme';
 interface Props extends Omit<BottomSheetModalProps, 'onDismiss' | 'children' | 'ref'> {
   visible: boolean;
   onClose: () => void;
+  /** False when it must be answered: no swiping it down or tapping outside, and no handle. */
+  dismissible?: boolean;
   /** Provide snap points (e.g. ['92%']) for a fixed-height sheet. Omit to use dynamic sizing. */
   snapPoints?: string[];
   /** Render content inside a ScrollView instead of a plain View. */
@@ -35,6 +37,7 @@ interface Props extends Omit<BottomSheetModalProps, 'onDismiss' | 'children' | '
 const BottomSheet = ({
   visible,
   onClose,
+  dismissible = true,
   snapPoints,
   scrollable = false,
   header,
@@ -70,10 +73,10 @@ const BottomSheet = ({
         disappearsOnIndex={-1}
         appearsOnIndex={0}
         opacity={isDark ? 0.7 : 0.35}
-        pressBehavior="close"
+        pressBehavior={dismissible ? 'close' : 'none'}
       />
     ),
-    [isDark],
+    [isDark, dismissible],
   );
 
   // With explicit snap points, keep dynamic sizing off — otherwise gorhom adds a
@@ -95,6 +98,7 @@ const BottomSheet = ({
       backdropComponent={renderBackdrop}
       backgroundStyle={{ backgroundColor: isDark ? theme.colors.bg11 : theme.colors.sheetBg }}
       handleIndicatorStyle={{ backgroundColor: theme.colors.gray800, width: 36, height: 4 }}
+      {...(dismissible ? null : { enablePanDownToClose: false, handleComponent: null })}
       {...rest}
     >
       {scrollable || snapPoints ? header : null}

@@ -27,6 +27,7 @@ import { getWellKnownTokens } from '../constants/known-tokens';
 import { assetInfoFromIdentities, mapHistoryToPayments } from '../lib/history-mapping';
 import { FEE_EVENT, foldNetworkFees, parseFeeEvent } from '../lib/network-fee';
 import { withoutHiddenPayments } from '../lib/hidden-tokens';
+import { foldSwaps } from '@/src/lib/fold-swaps';
 import { writeSnapshot } from '../lib/dashboard-snapshot';
 import { sorobanRpc } from '../lib/soroban-rpc';
 import { identifyTokens, knownTokens, type TokenIdentity } from '../lib/token-identity';
@@ -78,6 +79,11 @@ export interface StellarPayment {
   isNetworkFee?: boolean;
   /** What the wallet paid in network fees for this transaction. */
   networkFee?: { amount: string; code: string };
+  /** Both sides of a swap, once its two payments are shown as one row. */
+  swap?: Record<
+    'from' | 'to',
+    { code: string; issuer?: string; contract?: string; amount: string }
+  >;
 }
 
 // ─── Shared XHR helpers ──────────────────────────────────────────────────────
@@ -820,8 +826,11 @@ export function useStellarTransactions(cAddress: string | null) {
   const shown = useMemo(
     () =>
       data &&
-      withoutHiddenPayments(data, visibility, [...trackedTokens, ...(trustlineTokens ?? [])]),
-    [data, visibility, trackedTokens, trustlineTokens],
+      foldSwaps(
+        withoutHiddenPayments(data, visibility, [...trackedTokens, ...(trustlineTokens ?? [])]),
+        cAddress ?? '',
+      ),
+    [data, visibility, trackedTokens, trustlineTokens, cAddress],
   );
 
   return {

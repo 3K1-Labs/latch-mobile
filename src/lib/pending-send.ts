@@ -26,10 +26,17 @@ export interface Approval {
   networkFee: NetworkFee;
 }
 
-export interface PendingSend<Token extends { sacContractId: string } = { sacContractId: string }>
-  extends Approval {
+/** What the network check needs. pending-swap.ts adds a swap's own details. */
+export interface PendingTx extends Approval {
   account: string;
   network: string;
+  /** The token leaving the account. */
+  token: { sacContractId: string };
+}
+
+export interface PendingSend<
+  Token extends { sacContractId: string } = { sacContractId: string },
+> extends PendingTx {
   token: Token;
   recipient: { address: string; label?: string };
   amount: string;
@@ -76,34 +83,29 @@ function nonceKey(account: string, nonce: string): string {
   );
 }
 
-function usesApproval(envelopeXdr: string, account: string, nonce: string): boolean {
-  const envelope = xdr.TransactionEnvelope.fromXDR(envelopeXdr, 'base64');
-  const tx =
-    envelope.switch().name === 'envelopeTypeTxFeeBump'
-      ? envelope.feeBump().tx().innerTx().v1().tx()
-      : envelope.v1().tx();
-  return tx.operations().some((op) => {
-    if (op.body().switch().name !== 'invokeHostFunction') return false;
-    return op
-      .body()
-      .invokeHostFunctionOp()
-      .auth()
-      .some((entry) => {
-        if (entry.credentials().switch().name !== 'sorobanCredentialsAddress') return false;
-        const credentials = entry.credentials().address();
-        return (
-          Address.fromScAddress(credentials.address()).toString() === account &&
-          credentials.nonce().toString() === nonce
-        );
-      });
-  });
+const toBinary = (bytes: Uint8Array) => Array.from(bytes, (b) => String.fromCharCode(b)).join('');
+
+/**
+ * Looks for the approval's exact bytes (account, one-time code, expiry) rather
+ * than decoding the whole transaction. The network adds value types before the
+ * SDK knows them: SDK 15 can't decode a swap at all, and one swap in the
+ * account's history would leave the answer stuck.
+ */
+function usesApproval(envelopeXdr: string, { account, nonce, expiresAt }: PendingTx): boolean {
+  if (!envelopeXdr) throw new Error('Transaction unavailable');
+  const approval = [
+    new Address(account).toScAddress().toXDR(),
+    xdr.Int64.fromString(nonce).toXDR(),
+    xdr.ScVal.scvU32(expiresAt).toXDR().subarray(4), // after the type tag
+  ];
+  return atob(envelopeXdr).includes(approval.map(toBinary).join(''));
 }
 
 /**
  * The transaction that used this approval, or null if there isn't one. Throws
  * when the search was incomplete, so "couldn't look" never reads as "not there".
  */
-async function findTransaction(rpcUrl: string, send: PendingSend): Promise<string | null> {
+async function findTransaction(rpcUrl: string, send: PendingTx): Promise<string | null> {
   const from = encode(new Address(send.account).toScVal());
   const transfer = [encode(xdr.ScVal.scvSymbol('transfer')), from, '*'];
   const found = await sorobanCall(rpcUrl, 'getEvents', {
@@ -127,14 +129,14 @@ async function findTransaction(rpcUrl: string, send: PendingSend): Promise<strin
   for (const hash of hashes) {
     const tx = await sorobanCall(rpcUrl, 'getTransaction', { hash });
     if (tx?.status !== 'SUCCESS') throw new Error('Transaction unavailable');
-    if (usesApproval(tx.envelopeXdr, send.account, send.nonce)) return hash;
+    if (usesApproval(tx.envelopeXdr, send)) return hash;
   }
   if (!(found.latestLedger > send.expiresAt)) throw new Error('Event search is behind');
   return null;
 }
 
 /** One look at the network. Null means there is no certain answer yet. */
-export async function checkSend(rpcUrl: string, send: PendingSend): Promise<SendResult | null> {
+export async function checkSend(rpcUrl: string, send: PendingTx): Promise<SendResult | null> {
   const recorded = await sorobanCall(rpcUrl, 'getLedgerEntries', {
     keys: [nonceKey(send.account, send.nonce)],
   });
@@ -158,7 +160,7 @@ export async function checkSend(rpcUrl: string, send: PendingSend): Promise<Send
 /** Keeps looking until the answer is certain. Null only when cancelled. */
 export async function settleSend(
   rpcUrl: string,
-  send: PendingSend,
+  send: PendingTx,
   {
     intervalMs = 3000,
     isCancelled = () => false,
@@ -174,35 +176,40 @@ export async function settleSend(
 
 // ─── Remembering it ──────────────────────────────────────────────────────────
 
-const SAVED_UNDER = 'latch.pending-sends.v1';
-const keyFor = (account: string, network: string) => `${network}:${account}`;
-
-async function readAll(): Promise<Record<string, PendingSend>> {
-  try {
-    const saved = JSON.parse((await AsyncStorage.getItem(SAVED_UNDER)) ?? '{}');
-    return saved && typeof saved === 'object' ? saved : {};
-  } catch {
-    return {};
-  }
+/** One unfinished transaction per account and network, kept on the phone. */
+export function pendingStore<T extends PendingTx>(savedUnder: string) {
+  const keyFor = (account: string, network: string) => `${network}:${account}`;
+  const readAll = async (): Promise<Record<string, T>> => {
+    try {
+      const saved = JSON.parse((await AsyncStorage.getItem(savedUnder)) ?? '{}');
+      return saved && typeof saved === 'object' ? saved : {};
+    } catch {
+      return {};
+    }
+  };
+  return {
+    get: async (account: string, network: string): Promise<T | null> =>
+      (await readAll())[keyFor(account, network)] ?? null,
+    save: async (tx: T): Promise<void> => {
+      const saved = await readAll();
+      saved[keyFor(tx.account, tx.network)] = tx;
+      await AsyncStorage.setItem(savedUnder, JSON.stringify(saved));
+    },
+    clear: async (account: string, network: string): Promise<void> => {
+      const saved = await readAll();
+      delete saved[keyFor(account, network)];
+      await AsyncStorage.setItem(savedUnder, JSON.stringify(saved));
+    },
+    forget: () => AsyncStorage.removeItem(savedUnder),
+  };
 }
 
-export async function getPendingSend<Token extends { sacContractId: string }>(
+const sends = pendingStore<PendingSend>('latch.pending-sends.v1');
+
+export const getPendingSend = async <Token extends { sacContractId: string }>(
   account: string,
   network: string,
-): Promise<PendingSend<Token> | null> {
-  return ((await readAll())[keyFor(account, network)] as PendingSend<Token>) ?? null;
-}
-
-export async function savePendingSend(send: PendingSend): Promise<void> {
-  const saved = await readAll();
-  saved[keyFor(send.account, send.network)] = send;
-  await AsyncStorage.setItem(SAVED_UNDER, JSON.stringify(saved));
-}
-
-export async function clearPendingSend(account: string, network: string): Promise<void> {
-  const saved = await readAll();
-  delete saved[keyFor(account, network)];
-  await AsyncStorage.setItem(SAVED_UNDER, JSON.stringify(saved));
-}
-
-export const forgetPendingSends = () => AsyncStorage.removeItem(SAVED_UNDER);
+) => (await sends.get(account, network)) as PendingSend<Token> | null;
+export const savePendingSend = sends.save;
+export const clearPendingSend = sends.clear;
+export const forgetPendingSends = sends.forget;
